@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Constraint:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/MEMORY.md`  
-**Current Release Version:** `v0.8.6-beta` (Stable Target: `v1.0.0`)  
-**Test Suite Status:** 101/101 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.8-beta` (Stable Target: `v1.0.0`)  
+**Test Suite Status:** 104/104 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -100,12 +100,19 @@ flowchart LR
 ├── sample_ui/                   # Authoritative visual reference prototypes
 │   └── MoneyTrack Financial Planner(DEMO).html
 ├── static/
-│   ├── css/custom.css           # Micro-interactions, custom scrollbars, transitions
-│   ├── js/app.js                # Reactive client-side SPA state manager & API client
+│   ├── css/custom.css           # Micro-interactions, custom scrollbars, tabular numerals, transitions
+│   ├── js/
+│   │   ├── dashboard.js         # Modular Dashboard component renderers & Chart.js widgets
+│   │   ├── analytics.js         # Modular Analytics & Financial Trends controller
+│   │   ├── calculators.js       # Modular Financial Calculators & Wealth Planning controller
+│   │   └── app.js               # Reactive client-side SPA state manager & API client
 │   └── vendor/
 │       ├── chart.umd.min.js     # Bundled local Chart.js runtime
 │       └── tailwind.min.js      # Bundled local Tailwind CSS runtime
 ├── templates/
+│   ├── components/analytics/    # Modular Jinja2 partial for Analytics & Financial Trends
+│   ├── components/dashboard/    # Modular Jinja2 partials for Dashboard overview, KPIs, charts, budgets & activity
+│   ├── components/tools/        # Modular Jinja2 partials for Calculators & Wealth Planning (Overview, Calculators, Wealth, My Plans)
 │   ├── index.html               # Authoritative single-page application UI matching reference
 │   └── report.html              # Printer-ready & PDF exportable monthly statement
 ├── tests/                       # Automated test suite (98 tests, 100% pass across 12 suites)
@@ -181,13 +188,16 @@ flowchart LR
 ---
 
 ## 11. Current Development Stage & Milestones
-- **Current Version:** `v0.8.6-beta`
+- **Current Version:** `v0.8.8-beta`
 - **Core Architecture:** 100% Implemented (Flask backend, SQLite schema, Jinja2 views, REST APIs).
-- **Test Matrix:** 101/101 automated tests passing across 12 test suites.
+- **Test Matrix:** 104/104 automated tests passing across 12 test suites.
 - **Phase 8 Milestone Completed:** Savings Goals Dedicated Wallets, user-controlled Add/Withdraw money, non-destructive fund return on goal deletion, full ledger transfer integration, custom GUI modals without native popups, and real-time wallet tracking in Accounts & Wallets.
 - **Phase 9 Milestone Completed:** Financial Planner (Try a Financial Scenario & Check Before You Buy) overhaul — verified real financial data integration, account-specific payment selection, dedicated savings goal protection, recurring commitments & category budget boundaries, green highlight fix, dynamic local Chart.js analytics, and complete test suite (86/86 passing).
 - **Phase 10 Milestone Completed:** Money Calendar & Real-Time Analytics — connected calendar directly to actual ledger transactions, interactive monthly grid with day details drawer, MoM variance delta engine with category breakdown, renamed Category Expense Distribution removing technical library references, multi-period line graphs (Income, Expense, Savings, Day 1..31 cumulative comparison), and complete test suite (98/98 passing).
 - **Phase 11 Milestone Completed:** Financial Calculators & Wealth Planning — verified all math formulas, added Monthly Savings Growth (SIP), implemented category filter pills, educational guidance accordions, quick scenario presets, instant calculation with sub-10ms feedback, and dynamic offline Chart.js visualizations (EMI doughnut, CI line graph, SIP line graph, and inflation retention meter), 101/101 tests passing.
+- **Phase 12 Milestone Completed:** Dashboard UI/UX Redesign — modularized dashboard into Jinja2 component partials (`templates/components/dashboard/`) and dedicated `static/js/dashboard.js` controller, added Quick Actions bar, Portfolio Net Worth chip, All Accounts consolidated view (`?account_id=ALL`), 6-month Cashflow Overview & Spending Breakdown Chart.js charts, Recent Transactions list, and Savings Goals snapshot, 102/102 tests passing.
+- **Phase 13 Milestone Completed:** Financial Calculators & Wealth Planning UI/UX Redesign & Feature Cleanup — reorganized `#view-tools` into 4 focused workspaces (`Overview`, `Calculators`, `Wealth Planning`, `My Plans`) under `templates/components/tools/` and `static/js/calculators.js`, and removed the **Learn & Quizzes** view, navigation item, and `/api/learning/*` API endpoints while preserving existing SQLite schema compatibility (101/101 tests passing).
+- **Phase 14 Milestone Completed:** Analytics & Financial Trends Rebuild — updated `FinancialService.get_analytics_summary()` to return `necessary_optional_trend`, `category_trends`, `what_changed`, `month_options`, and explicit `unclassified` expense handling; rebuilt `#view-analytics` (`templates/components/analytics/analytics_view.html`, `static/js/analytics.js`) with Necessary vs Optional and Expense Distribution 6-month line charts, plain-English What Changed? insights, and dedicated loading/empty/error states (104/104 tests passing).
 - **Offline Packaging:** Vendored offline dependencies verified.
 
 ---

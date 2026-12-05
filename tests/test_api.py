@@ -135,31 +135,23 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(sip_res.get_json()['future_value'], 1161695)
         self.assertEqual(sip_res.get_json()['total_deposited'], 600000)
 
-    def test_learning_and_quizzes(self):
-        # Lessons
+        # Verify modular Financial Calculators & Wealth Planning UI sections render cleanly
+        page = self.client.get('/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'tools-panel-overview', page.data)
+        self.assertIn(b'tools-panel-calculators', page.data)
+        self.assertIn(b'tools-panel-wealth', page.data)
+        self.assertIn(b'tools-panel-plans', page.data)
+        self.assertIn(b'calculators.js', page.data)
+
+    def test_learn_and_quizzes_removed(self):
+        # Learn & Quizzes UI and API endpoints are removed
+        page = self.client.get('/')
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b'view-learn', page.data)
+        self.assertNotIn(b'Learn & Quizzes', page.data)
         res_less = self.client.get('/api/learning/lessons')
-        self.assertEqual(res_less.status_code, 200)
-        self.assertEqual(len(res_less.get_json()['lessons']), 3)
-
-        # Quizzes
-        res_quiz = self.client.get('/api/learning/quizzes/1')
-        self.assertEqual(res_quiz.status_code, 200)
-        quizzes = res_quiz.get_json()['quizzes']
-        self.assertEqual(len(quizzes), 3)
-
-        # Submit answer
-        first_q = quizzes[0]
-        res_sub = self.client.post('/api/learning/quizzes/submit', json={
-            'quiz_id': first_q['id'],
-            'selected_index': first_q['correct_index']
-        })
-        self.assertEqual(res_sub.status_code, 200)
-        self.assertTrue(res_sub.get_json()['is_correct'])
-
-        # Achievements
-        res_ach = self.client.get('/api/learning/achievements')
-        self.assertEqual(res_ach.status_code, 200)
-        self.assertEqual(len(res_ach.get_json()['achievements']), 4)
+        self.assertEqual(res_less.status_code, 404)
 
     def test_backup_export_and_import(self):
         # JSON Export

@@ -302,5 +302,109 @@ class TestMoneyCalendarAndAnalytics(unittest.TestCase):
         self.assertEqual(acc_analytics['current']['expenses'], 1200)
         self.assertEqual(acc_analytics['current']['income'], 0)
 
+    def test_11_analytics_unclassified_and_trends_exclude_income(self):
+        """Verify Necessary/Optional/Unclassified handling, 6-month trends, and strict income exclusion."""
+        pid = self.service.create_user_profile("StrictAnalyticsUser", "₹", "pass123")
+        acc_id = self.service.add_account(profile_id=pid, name="Main", account_type="savings", initial_balance=10000)
+
+        # Income in Salary (must never appear in Expense Distribution or Necessary/Optional)
+        self.service.add_transaction(
+            profile_id=pid, date='2026-11-01', description='Monthly Salary',
+            category_name_or_id='Salary', tx_type='income', amount_rupees=50000, account_id=acc_id
+        )
+        # Necessary expense
+        self.service.add_transaction(
+            profile_id=pid, date='2026-11-05', description='Groceries',
+            category_name_or_id='Food & Dining', tx_type='expense', amount_rupees=3000, account_id=acc_id, type_tag='necessary'
+        )
+        # Optional expense
+        self.service.add_transaction(
+            profile_id=pid, date='2026-11-06', description='Cinema',
+            category_name_or_id='Entertainment', tx_type='expense', amount_rupees=1000, account_id=acc_id, type_tag='optional'
+        )
+        # Debt-tagged expense (classified as unclassified rather than silently forced into necessary/optional)
+        debt_tx_id = self.service.add_transaction(
+            profile_id=pid, date='2026-11-08', description='Loan Repayment',
+            category_name_or_id='Bills & Utilities', tx_type='expense', amount_rupees=1000, account_id=acc_id, type_tag='debt'
+        )
+
+        res = self.service.get_analytics_summary(profile_id=pid, month_year='2026-11')
+        r = res['ratio_50_30_20']
+        self.assertEqual(r['necessary_rupees'], 3000)
+        self.assertEqual(r['optional_rupees'], 1000)
+        self.assertEqual(r['unclassified_rupees'], 1000)
+        self.assertTrue(r['has_unclassified'])
+        self.assertEqual(r['necessary_pct'], 60.0)
+        self.assertEqual(r['optional_pct'], 20.0)
+        self.assertEqual(r['unclassified_pct'], 20.0)
+
+        # Necessary/Optional 6-month trend must be returned
+        self.assertEqual(len(res['necessary_optional_trend']), 6)
+        nov_trend = next(m for m in res['necessary_optional_trend'] if m['month_key'] == '2026-11')
+        self.assertEqual(nov_trend['necessary'], 3000)
+        self.assertEqual(nov_trend['optional'], 1000)
+        self.assertEqual(nov_trend['unclassified'], 1000)
+
+        # Expense Distribution trends must strictly exclude Salary/income and zero-expense categories
+        cat_names = [ds['name'] for ds in res['category_trends']['datasets']]
+        self.assertNotIn('Salary', cat_names)
+        self.assertNotIn('Shopping', cat_names)
+        self.assertIn('Food & Dining', cat_names)
+        self.assertIn('Entertainment', cat_names)
+
+        # Edit and delete updates dynamically
+        self.service.update_transaction(pid, debt_tx_id, amount_rupees=2000)
+        res_edited = self.service.get_analytics_summary(profile_id=pid, month_year='2026-11')
+        self.assertEqual(res_edited['ratio_50_30_20']['unclassified_rupees'], 2000)
+
+        self.service.delete_transaction(pid, debt_tx_id)
+        res_deleted = self.service.get_analytics_summary(profile_id=pid, month_year='2026-11')
+        self.assertFalse(res_deleted['ratio_50_30_20']['has_unclassified'])
+
+    def test_12_what_changed_insights_and_insufficient_data(self):
+        """Verify plain-English What Changed insights and insufficient comparison handling."""
+        pid = self.service.create_user_profile("WhatChangedUser", "₹", "pass123")
+        acc_id = self.service.add_account(profile_id=pid, name="Main", account_type="savings", initial_balance=20000)
+
+        # Only current month data -> insufficient prior month comparison
+        self.service.add_transaction(
+            profile_id=pid, date='2026-11-10', description='Dinner',
+            category_name_or_id='Food & Dining', tx_type='expense', amount_rupees=1500, account_id=acc_id, type_tag='optional'
+        )
+        no_prev = self.service.get_analytics_summary(profile_id=pid, month_year='2026-11')
+        self.assertFalse(no_prev['what_changed']['has_comparison_data'])
+        self.assertIn('October 2026', no_prev['what_changed']['comparison_message'])
+
+        # Add October data so both months have data
+        self.service.add_transaction(
+            profile_id=pid, date='2026-10-10', description='Oct Dinner',
+            category_name_or_id='Food & Dining', tx_type='expense', amount_rupees=1000, account_id=acc_id, type_tag='optional'
+        )
+        with_prev = self.service.get_analytics_summary(profile_id=pid, month_year='2026-11')
+        wc = with_prev['what_changed']
+        self.assertTrue(wc['has_comparison_data'])
+        texts = " ".join(i['text'] for i in wc['insights'])
+        self.assertIn('spent ₹500 more than last month', texts)
+        self.assertIn('Food & Dining spending increased by 50%', texts)
+
+    def test_13_analytics_ui_and_api_contract(self):
+        """Verify rebuilt Analytics UI renders exact Expense Distribution title, states, and API payload."""
+        page = self.client.get('/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Expense Distribution', page.data)
+        self.assertIn(b'analytics-loading-state', page.data)
+        self.assertIn(b'analytics-empty-state', page.data)
+        self.assertIn(b'analytics-error-state', page.data)
+        self.assertIn(b'analytics.js', page.data)
+        self.assertNotIn(b'Offline Chart.js', page.data)
+
+        api_res = self.client.get('/api/analytics/summary?account_id=ALL')
+        self.assertEqual(api_res.status_code, 200)
+        payload = api_res.get_json()
+        self.assertIn('necessary_optional_trend', payload)
+        self.assertIn('category_trends', payload)
+        self.assertIn('what_changed', payload)
+        self.assertIn('month_options', payload)
+
 if __name__ == '__main__':
     unittest.main()

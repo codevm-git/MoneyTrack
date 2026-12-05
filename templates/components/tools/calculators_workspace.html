@@ -1,0 +1,276 @@
+<!-- Tools Tab 2: Borrowing & Living Cost Calculators (Loan EMI & Inflation Impact) -->
+<div id="tools-panel-calculators" class="hidden space-y-5">
+
+  <!-- Focused Tool Sub-Switcher -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 text-xs self-start">
+      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('emi')" id="tools-subtab-emi" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
+        Loan EMI Calculator
+      </button>
+      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('inflation')" id="tools-subtab-inflation" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+        Inflation &amp; Future Cost
+      </button>
+    </div>
+
+    <span class="text-[11px] text-slate-400">Showing one focused calculator at a time for clarity</span>
+  </div>
+
+  <!-- 1. LOAN EMI WORKSPACE (12-col Split: Inputs Left, Results & Chart Right) -->
+  <div id="calc-card-emi" class="calc-card rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+      <!-- Left: Inputs & Controls -->
+      <div class="lg:col-span-5 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Loan EMI Calculator</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Calculate your fixed monthly payment and total interest cost.</p>
+          </div>
+        </div>
+
+        <!-- Compact Example Selector -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <select onchange="MoneyTrackCalculators.applyPresetSelect('emi', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">Custom values</option>
+            <option value="2500000,8.5,240">Home Loan — 25L @ 8.5% for 20 yrs</option>
+            <option value="800000,9.5,60">Car Loan — 8L @ 9.5% for 5 yrs</option>
+            <option value="200000,12.5,36">Personal Loan — 2L @ 12.5% for 3 yrs</option>
+          </select>
+        </div>
+
+        <!-- Core Inputs -->
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="calc-emi-principal" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Loan Amount (<span class="currency-symbol">₹</span>)</label>
+              <span class="text-[11px] text-slate-400">Amount borrowed</span>
+            </div>
+            <input type="number" id="calc-emi-principal" value="500000" min="0" step="1000" oninput="MoneyTrackApp.calculateEMI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-emi-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Interest Rate</label>
+                <span class="text-[11px] text-slate-400">% p.a.</span>
+              </div>
+              <input type="number" step="0.1" id="calc-emi-rate" value="10.5" min="0" max="100" oninput="MoneyTrackApp.calculateEMI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-emi-months" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Tenure</label>
+                <span class="text-[11px] text-slate-400">Months</span>
+              </div>
+              <input type="number" id="calc-emi-months" value="36" min="1" max="600" oninput="MoneyTrackApp.calculateEMI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary & Secondary Actions -->
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" onclick="MoneyTrackApp.calculateEMI()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+            Calculate EMI
+          </button>
+          <button type="button" onclick="MoneyTrackApp.resetEMI()" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+            Reset
+          </button>
+        </div>
+
+        <!-- Optional Beginner Guide (Collapsed by Default) -->
+        <details class="group rounded-xl border border-gray-200/70 dark:border-slate-800/80 bg-gray-50/70 dark:bg-slate-900/40 p-3 text-xs">
+          <summary class="font-medium text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between list-none">
+            <span>How does EMI work?</span>
+            <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <div class="mt-2.5 pt-2 border-t border-gray-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-1.5 text-[11px] leading-relaxed">
+            <p><strong>EMI (Equated Monthly Installment)</strong> is the fixed amount you pay each month until the loan is cleared.</p>
+            <p>Each payment covers part of the borrowed amount (Principal) plus the bank's fee (Interest). Longer tenures reduce monthly EMI but increase total interest paid.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right: Results & Chart -->
+      <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gray-50/80 dark:bg-slate-900/50 border border-gray-200/80 dark:border-slate-800/80 flex flex-col justify-between space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Monthly Payment</span>
+            <div class="text-3xl font-extrabold text-brand-600 dark:text-brand-400 tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-emi-monthly">16,251</span>
+              <span class="text-xs font-medium text-slate-400">/ month</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="text-right mr-2">
+              <span class="text-[11px] text-slate-400 block">Total Payable</span>
+              <span class="text-sm font-bold text-slate-900 dark:text-white tabular-nums"><span class="currency-symbol">₹</span><span id="res-emi-total">585,044</span></span>
+            </div>
+            <button type="button" onclick="MoneyTrackCalculators.saveCurrentPlan('emi')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Save Plan
+            </button>
+          </div>
+        </div>
+
+        <p id="res-emi-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-xl border border-gray-200/70 dark:border-slate-800">
+          For a ₹5,00,000 loan at 10.5% over 36 months, your fixed monthly payment is ₹16,251.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Principal Repaid</div>
+            <div class="text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-emi-principal-display">500,000</span>
+              <span id="res-emi-principal-pct" class="text-[11px] text-brand-600 dark:text-brand-400 font-semibold ml-1">(85.5%)</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Total Interest Cost</div>
+            <div class="text-sm font-bold text-accent-amber tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-emi-interest">85,044</span>
+              <span id="res-emi-interest-pct" class="text-[11px] text-accent-amber font-semibold ml-1">(14.5%)</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+            <span>Principal vs Interest Breakdown</span>
+            <span>Reducing Balance</span>
+          </div>
+          <div class="relative h-48 w-full flex items-center justify-center">
+            <canvas id="calc-emi-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 2. INFLATION IMPACT WORKSPACE -->
+  <div id="calc-card-inflation" class="calc-card hidden rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+      <!-- Left: Inputs -->
+      <div class="lg:col-span-5 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Inflation &amp; Future Cost</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">See how rising prices affect future costs and buying power.</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <select onchange="MoneyTrackCalculators.applyPresetSelect('inflation', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">Custom values</option>
+            <option value="50000,6.0,5">Near Term — 5 years @ 6%</option>
+            <option value="50000,6.0,10">Medium Term — 10 years @ 6%</option>
+            <option value="50000,7.0,20">Long Term — 20 years @ 7%</option>
+          </select>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="calc-inf-cost" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Cost Today (<span class="currency-symbol">₹</span>)</label>
+              <span class="text-[11px] text-slate-400">Current price</span>
+            </div>
+            <input type="number" id="calc-inf-cost" value="50000" min="0" step="500" oninput="MoneyTrackApp.calculateInflation()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-inf-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Inflation Rate</label>
+                <span class="text-[11px] text-slate-400">% p.a.</span>
+              </div>
+              <input type="number" step="0.1" id="calc-inf-rate" value="6.0" min="0" max="50" oninput="MoneyTrackApp.calculateInflation()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-inf-years" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Years Ahead</label>
+                <span class="text-[11px] text-slate-400">Years</span>
+              </div>
+              <input type="number" id="calc-inf-years" value="10" min="1" max="60" oninput="MoneyTrackApp.calculateInflation()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" onclick="MoneyTrackApp.calculateInflation()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+            Calculate Future Cost
+          </button>
+          <button type="button" onclick="MoneyTrackApp.resetInflation()" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+            Reset
+          </button>
+        </div>
+
+        <details class="group rounded-xl border border-gray-200/70 dark:border-slate-800/80 bg-gray-50/70 dark:bg-slate-900/40 p-3 text-xs">
+          <summary class="font-medium text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between list-none">
+            <span>Why does inflation matter?</span>
+            <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <div class="mt-2.5 pt-2 border-t border-gray-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-1.5 text-[11px] leading-relaxed">
+            <p>Inflation gradually increases the price of everyday goods, education, and healthcare.</p>
+            <p>Knowing the future equivalent cost helps you set realistic long-term savings targets instead of under-saving.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right: Results & Retention Meter -->
+      <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gray-50/80 dark:bg-slate-900/50 border border-gray-200/80 dark:border-slate-800/80 flex flex-col justify-between space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Future Equivalent Cost</span>
+            <div class="text-3xl font-extrabold text-accent-rose tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-inf-future">89,542</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span id="res-inf-loss-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-accent-rose/10 text-accent-rose tabular-nums">-44.2%</span>
+            <button type="button" onclick="MoneyTrackCalculators.saveCurrentPlan('inflation')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Save Plan
+            </button>
+          </div>
+        </div>
+
+        <p id="res-inf-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-xl border border-gray-200/70 dark:border-slate-800">
+          An item costing ₹50,000 today will cost ₹89,542 in 10 years at 6.0% inflation.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Current Price</div>
+            <div class="text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-inf-current-display">50,000</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Extra Needed Later</div>
+            <div class="text-sm font-bold text-accent-rose tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-inf-increase">39,542</span>
+              <span id="res-inf-increase-pct" class="text-[11px] text-accent-rose font-semibold ml-1">(+79.1%)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-700 dark:text-slate-300">Buying Power Retained</span>
+            <span id="res-inf-retention-text" class="font-bold text-slate-900 dark:text-white tabular-nums">55.8% retained</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-rose-200 dark:bg-rose-950/70 overflow-hidden flex">
+            <div id="res-inf-retained-bar" class="h-full bg-brand-500 transition-all duration-500" style="width: 55.8%;"></div>
+            <div id="res-inf-lost-bar" class="h-full bg-accent-rose transition-all duration-500" style="width: 44.2%;"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-brand-500"></span>Retained Value (<span id="res-inf-retained-val">55.8%</span>)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-accent-rose"></span>Purchasing Loss (<span id="res-inf-lost-val">44.2%</span>)</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>

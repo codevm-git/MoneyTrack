@@ -134,35 +134,7 @@ class TestEndToEndWorkflows(unittest.TestCase):
         self.fin_service.delete_goal(pid, gid)
         self.assertFalse(any(int(x['id']) == gid for x in self.fin_service.get_goals(pid)))
 
-    # --- 4. Education Workflow (Offline Lesson, Quiz, Score, Persistence) ---
-    def test_education_workflow(self):
-        # 1. Fetch lessons
-        res_less = self.client.get('/api/learning/lessons')
-        self.assertEqual(res_less.status_code, 200)
-        lessons = res_less.get_json()['lessons']
-        self.assertGreaterEqual(len(lessons), 3)
-
-        # 2. Fetch quiz
-        res_quiz = self.client.get('/api/learning/quizzes/1')
-        self.assertEqual(res_quiz.status_code, 200)
-        quizzes = res_quiz.get_json()['quizzes']
-
-        # 3. Complete quiz
-        res_comp = self.client.post('/api/learning/quizzes/complete', json={
-            'lesson_id': 1,
-            'score': 3,
-            'total': 3
-        })
-        self.assertEqual(res_comp.status_code, 200)
-
-        # 4. Verify achievement badge unlocked
-        res_ach = self.client.get('/api/learning/achievements')
-        achs = res_ach.get_json()['achievements']
-        scholar = next((a for a in achs if a['title'] == 'Financial Scholar'), None)
-        if scholar:
-            self.assertTrue(scholar['unlocked'])
-
-    # --- 5. Reporting Workflow (Monthly HTML, CSV, Atomic Backup Rollback) ---
+    # --- 4. Reporting Workflow (Monthly HTML, CSV, Atomic Backup Rollback) ---
     def test_reporting_workflow(self):
         # 1. Monthly Report HTML view
         res_report = self.client.get('/report/monthly?month=2026-10')

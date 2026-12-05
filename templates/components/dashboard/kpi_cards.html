@@ -1,0 +1,80 @@
+<!-- Dashboard Component: Primary KPI Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+  <!-- Current / Net Balance -->
+  <div class="dash-card p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+    <div class="flex items-center justify-between mb-3">
+      <span id="dash-balance-label" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Current Balance</span>
+      <div class="w-9 h-9 rounded-xl bg-accent-purple/10 text-accent-purple flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+      </div>
+    </div>
+    <div>
+      <div class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight">
+        <span class="currency-symbol">₹</span><span id="dash-balance-val">{{ totals.total_balance if totals and totals.total_balance is defined else (totals.balance if totals else '0') }}</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs">
+        <span id="dash-balance-subtext" class="text-slate-500 dark:text-slate-400 font-medium">Available buffer</span>
+        <span id="dash-balance-pill" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Liquid</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Income -->
+  <div class="dash-card p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+    <div class="flex items-center justify-between mb-3">
+      <span id="dash-income-label" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Income</span>
+      <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </div>
+    </div>
+    <div>
+      <div class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight">
+        <span class="currency-symbol">₹</span><span id="dash-income-val">{{ totals.income if totals else '0' }}</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between gap-2 text-xs">
+        <span id="dash-income-subtext" class="text-brand-600 dark:text-brand-400 font-medium truncate">Account inflows</span>
+        <span id="dash-income-trend-pill" class="hidden px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Expenses -->
+  <div class="dash-card p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+    <div class="flex items-center justify-between mb-3">
+      <span id="dash-expense-label" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Expenses</span>
+      <div class="w-9 h-9 rounded-xl bg-accent-rose/10 text-accent-rose flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      </div>
+    </div>
+    <div>
+      <div class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight">
+        <span class="currency-symbol">₹</span><span id="dash-expense-val">{{ totals.expenses if totals else '0' }}</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between gap-2 text-xs">
+        <span id="dash-expense-subtext" class="text-accent-rose font-medium truncate">Account outflows</span>
+        <span id="dash-expense-trend-pill" class="hidden px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Net Savings -->
+  <div class="dash-card p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+    <div class="flex items-center justify-between mb-3">
+      <span id="dash-savings-label" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Net Savings</span>
+      <div class="w-9 h-9 rounded-xl bg-accent-blue/10 text-accent-blue flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      </div>
+    </div>
+    <div>
+      <div class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums leading-tight">
+        <span class="currency-symbol">₹</span><span id="dash-savings-val">{{ totals.savings if totals else '0' }}</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs">
+        <span class="text-slate-500 dark:text-slate-400 font-medium">Savings rate</span>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 tabular-nums">
+          <span id="dash-savings-rate">{{ totals.savings_rate if totals else '0' }}</span>%
+        </span>
+      </div>
+    </div>
+  </div>
+</div>

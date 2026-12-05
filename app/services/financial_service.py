@@ -1725,23 +1725,54 @@ class FinancialService:
             acc_filter = ""
             acc_params = []
             if account_id and str(account_id) != 'ALL' and str(account_id).lower() != 'null':
-                aid = int(account_id)
-                acc_filter = " AND account_id = ?"
-                acc_params = [aid]
+                try:
+                    aid = int(account_id)
+                    acc_filter = " AND account_id = ?"
+                    acc_params = [aid]
+                except (ValueError, TypeError):
+                    acc_filter = ""
+                    acc_params = []
 
-            # 1. Available Months for User Profile
+            # 1. Available Months for User Profile (strictly real income/expense records)
             m_rows = conn.execute("""
                 SELECT DISTINCT strftime('%Y-%m', date) as m
                 FROM transactions
-                WHERE profile_id = ?
+                WHERE profile_id = ? AND type IN ('income', 'expense') AND description NOT LIKE '%Opening Balance%'
+                """ + acc_filter + """
                 ORDER BY m DESC;
-            """, (profile_id,)).fetchall()
-            available_months = [r['m'] for r in m_rows if r['m']]
-            if month_year not in available_months:
-                available_months.insert(0, month_year)
-            if today.strftime('%Y-%m') not in available_months:
-                available_months.insert(0, today.strftime('%Y-%m'))
-            available_months = sorted(list(dict.fromkeys(available_months)), reverse=True)
+            """, [profile_id] + acc_params).fetchall()
+            active_months_set = {r['m'] for r in m_rows if r['m']}
+            active_months_sorted = sorted(active_months_set, reverse=True)
+            latest_active_month = active_months_sorted[0] if active_months_sorted else None
+            latest_active_month_label = (
+                datetime.datetime.strptime(latest_active_month + '-01', '%Y-%m-%d').strftime('%B %Y')
+                if latest_active_month else None
+            )
+
+            # Build last 12 months + any active historical months for dropdown selector
+            rolling_12 = []
+            roll_dt = today.replace(day=1)
+            for _ in range(12):
+                rolling_12.append(roll_dt.strftime('%Y-%m'))
+                roll_dt = (roll_dt - datetime.timedelta(days=1)).replace(day=1)
+
+            available_months = sorted(
+                list(dict.fromkeys(list(active_months_set) + rolling_12 + [month_year])),
+                reverse=True
+            )
+            curr_month_str = today.strftime('%Y-%m')
+            month_options = []
+            for m_str in available_months:
+                try:
+                    m_lbl = datetime.datetime.strptime(m_str + '-01', '%Y-%m-%d').strftime('%B %Y')
+                except ValueError:
+                    m_lbl = m_str
+                month_options.append({
+                    'value': m_str,
+                    'label': m_lbl,
+                    'has_data': m_str in active_months_set,
+                    'is_current': m_str == curr_month_str
+                })
 
             # 2. Current Month Totals
             c_inc_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'income' AND description NOT LIKE '%Opening Balance%'" + acc_filter
@@ -1930,7 +1961,13 @@ class FinancialService:
                 c_exp_rupees = paise_to_rupees(c_exp_paise)
                 p_exp_rupees = paise_to_rupees(p_exp_paise)
                 exp_diff = c_exp_rupees - p_exp_rupees
-                if exp_diff > 0:
+                if c_exp_paise == 0 and p_exp_paise == 0:
+                    insights.append({
+                        'type': 'expense_neutral',
+                        'severity': 'neutral',
+                        'text': "No expenses were recorded in either month."
+                    })
+                elif exp_diff > 0:
                     pct_str = f" (+{exp_pct}%)" if p_exp_rupees > 0 else ""
                     insights.append({
                         'type': 'expense_increase',
@@ -1938,7 +1975,7 @@ class FinancialService:
                         'text': f"You spent {curr}{exp_diff:,.0f} more than last month{pct_str}."
                     })
                 elif exp_diff < 0:
-                    pct_str = f" ({exp_pct}%)" if p_exp_rupees > 0 else ""
+                    pct_str = f" ({abs(exp_pct):.1f}% lower)" if p_exp_rupees > 0 else ""
                     insights.append({
                         'type': 'expense_decrease',
                         'severity': 'positive',
@@ -1948,7 +1985,7 @@ class FinancialService:
                     insights.append({
                         'type': 'expense_neutral',
                         'severity': 'neutral',
-                        'text': "Your total spending was identical to last month."
+                        'text': "Your total spending matched last month."
                     })
 
                 # Optional spending shift
@@ -1976,34 +2013,40 @@ class FinancialService:
                     insights.append({
                         'type': 'necessary_increase',
                         'severity': 'neutral',
-                        'text': f"Essential living expenses increased by {curr}{nec_diff:,.0f}."
+                        'text': f"Your necessary spending increased by {curr}{nec_diff:,.0f} compared to last month."
                     })
                 elif nec_diff < 0 and (p_nec_rupees > 0 or c_nec_rupees > 0):
                     insights.append({
                         'type': 'necessary_decrease',
                         'severity': 'positive',
-                        'text': f"Essential living expenses decreased by {curr}{abs(nec_diff):,.0f}."
+                        'text': f"Your necessary spending decreased by {curr}{abs(nec_diff):,.0f} compared to last month."
                     })
 
-                # Category-specific shifts
+                # Category-specific shifts (top 2 increases, top 2 decreases, 1 new category)
+                inc_count = 0
                 for cd in category_deltas:
-                    if cd['delta'] > 0 and cd['last_month'] > 0 and cd['delta'] >= 100:
+                    if cd['delta'] > 0 and cd['last_month'] > 0:
                         insights.append({
                             'type': 'category_increase',
                             'severity': 'warning',
                             'text': f"Your {cd['name']} spending increased by {cd['delta_pct']:.0f}% (+{curr}{cd['delta']:,.0f})."
                         })
-                        break
+                        inc_count += 1
+                        if inc_count >= 2:
+                            break
+                dec_count = 0
                 for cd in category_deltas:
-                    if cd['delta'] < 0 and cd['last_month'] > 0 and abs(cd['delta']) >= 100:
+                    if cd['delta'] < 0 and cd['last_month'] > 0:
                         insights.append({
                             'type': 'category_decrease',
                             'severity': 'positive',
-                            'text': f"You spent {curr}{abs(cd['delta']):,.0f} less on {cd['name']} this month ({cd['delta_pct']:.0f}%)."
+                            'text': f"You spent {curr}{abs(cd['delta']):,.0f} less on {cd['name']} this month ({abs(cd['delta_pct']):.0f}% lower)."
                         })
-                        break
+                        dec_count += 1
+                        if dec_count >= 2:
+                            break
                 for cd in category_deltas:
-                    if cd['last_month'] == 0 and cd['this_month'] > 0 and cd['this_month'] >= 100:
+                    if cd['last_month'] == 0 and cd['this_month'] > 0:
                         insights.append({
                             'type': 'category_new',
                             'severity': 'neutral',
@@ -2014,6 +2057,8 @@ class FinancialService:
             what_changed = {
                 'has_comparison_data': has_comparison_data,
                 'comparison_message': comparison_message,
+                'current_month_label': curr_dt.strftime('%B %Y'),
+                'previous_month_label': prev_dt.strftime('%B %Y'),
                 'insights': insights,
                 'metrics': {
                     'expense_delta': paise_to_rupees(exp_delta_paise),
@@ -2074,12 +2119,22 @@ class FinancialService:
                     'cum_prev_expense': cum_prev_exp
                 })
 
+            has_period_activity = bool(
+                has_curr_data or any(h['income'] > 0 or h['expenses'] > 0 for h in trend_history)
+            )
+
             return {
                 'current_month': month_year,
                 'previous_month': prev_month_year,
                 'current_month_label': curr_dt.strftime('%B %Y'),
                 'previous_month_label': prev_dt.strftime('%B %Y'),
                 'currency': curr,
+                'available_months': available_months,
+                'month_options': month_options,
+                'latest_active_month': latest_active_month,
+                'latest_active_month_label': latest_active_month_label,
+                'has_any_data': len(active_months_sorted) > 0,
+                'has_period_activity': has_period_activity,
                 'current': {
                     'income': paise_to_rupees(c_inc_paise),
                     'expenses': paise_to_rupees(c_exp_paise),
@@ -2107,13 +2162,19 @@ class FinancialService:
                 },
                 'category_deltas': category_deltas,
                 'category_spending': curr_cats,
+                'category_trends': category_trends,
                 'ratio_50_30_20': {
                     'necessary_rupees': paise_to_rupees(nec_paise),
                     'optional_rupees': paise_to_rupees(opt_paise),
+                    'unclassified_rupees': paise_to_rupees(unclass_paise),
                     'total_expenses_rupees': paise_to_rupees(tot_tagged_paise),
                     'necessary_pct': nec_pct,
-                    'optional_pct': opt_pct
+                    'optional_pct': opt_pct,
+                    'unclassified_pct': unclass_pct,
+                    'has_unclassified': unclass_paise > 0
                 },
+                'necessary_optional_trend': necessary_optional_trend,
+                'what_changed': what_changed,
                 'trend_history': trend_history,
                 'daily_comparison': daily_comparison
             }

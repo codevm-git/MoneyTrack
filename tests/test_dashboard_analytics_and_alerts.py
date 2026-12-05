@@ -227,5 +227,34 @@ class TestDashboardAnalyticsAndAlerts(unittest.TestCase):
         self.assertEqual(acc_res.status_code, 200)
         self.assertIn('account_summaries', acc_res.get_json())
 
+    def test_api_dashboard_extended_widgets_and_all_scope(self):
+        """Test /api/dashboard provides cashflow_trend, recent_transactions, goals, portfolio_summary, and ALL scope."""
+        res_single = self.client.get('/api/dashboard?account_id=1')
+        self.assertEqual(res_single.status_code, 200)
+        data = res_single.get_json()
+
+        self.assertIn('recent_transactions', data)
+        self.assertIsInstance(data['recent_transactions'], list)
+        self.assertLessEqual(len(data['recent_transactions']), 6)
+        self.assertIn('cashflow_trend', data)
+        self.assertEqual(len(data['cashflow_trend']), 6)
+        self.assertIn('goals', data)
+        self.assertIn('portfolio_summary', data)
+        self.assertIn('net_worth', data['portfolio_summary'])
+
+        # Test consolidated ALL scope
+        res_all = self.client.get('/api/dashboard?account_id=ALL')
+        self.assertEqual(res_all.status_code, 200)
+        all_data = res_all.get_json()
+        self.assertEqual(all_data['selected_account_id'], 'ALL')
+        self.assertGreaterEqual(len(all_data['recent_transactions']), len(data['recent_transactions']))
+
+        # Test index page renders modular dashboard sections
+        page = self.client.get('/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Cashflow Overview', page.data)
+        self.assertIn(b'Recent Transactions', page.data)
+        self.assertIn(b'dashboard.js', page.data)
+
 if __name__ == '__main__':
     unittest.main()

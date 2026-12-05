@@ -1,0 +1,123 @@
+<!-- Tools Tab 1: Clean Overview & Guided Entry Directory -->
+<div id="tools-panel-overview" class="space-y-6">
+
+  <!-- Calm Intro Banner -->
+  <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="space-y-1 max-w-2xl">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">Guided Financial Planning</span>
+      <h3 class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">What would you like to plan today?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        Choose a focused tool below. Each planner asks only for the essentials, explains the numbers in plain language, and lets you save scenarios to compare later.
+      </p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" onclick="MoneyTrackCalculators.openTool('emi')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+        Start Calculating
+      </button>
+      <button type="button" onclick="MoneyTrackCalculators.switchSection('plans')" class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+        My Plans (<span id="tools-overview-plans-count">0</span>)
+      </button>
+    </div>
+  </div>
+
+  <!-- Categorized Tool Directory (2 Balanced Columns) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- Category 1: Loans & Living Costs -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Loans &amp; Living Costs</h4>
+        <button type="button" onclick="MoneyTrackCalculators.switchSection('calculators')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">Open Calculators &rarr;</button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Loan EMI Card -->
+        <button type="button" onclick="MoneyTrackCalculators.openTool('emi')" class="dash-card dash-card-interactive w-full text-left p-5 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 hover:border-brand-500/60 shadow-sm flex items-start justify-between gap-4 group">
+          <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+            </div>
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">Loan &amp; EMI Calculator</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Find out your exact monthly payment and total interest for a home, car, or personal loan.</p>
+              <div class="pt-1 text-[11px] font-medium text-slate-400 tabular-nums">
+                Current example: <span id="overview-emi-preview" class="text-slate-700 dark:text-slate-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-brand-600 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <!-- Inflation Card -->
+        <button type="button" onclick="MoneyTrackCalculators.openTool('inflation')" class="dash-card dash-card-interactive w-full text-left p-5 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 hover:border-brand-500/60 shadow-sm flex items-start justify-between gap-4 group">
+          <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-accent-rose/10 text-accent-rose flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M23 6l-9.5 9.5-5-5L1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">Inflation &amp; Future Cost</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">See how rising prices affect what your money can buy in 5, 10, or 20 years.</p>
+              <div class="pt-1 text-[11px] font-medium text-slate-400 tabular-nums">
+                Current example: <span id="overview-inf-preview" class="text-slate-700 dark:text-slate-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-brand-600 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Category 2: Wealth & Investments -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Wealth &amp; Investment Planning</h4>
+        <button type="button" onclick="MoneyTrackCalculators.switchSection('wealth')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">Open Wealth Planning &rarr;</button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Monthly Savings (SIP) Card -->
+        <button type="button" onclick="MoneyTrackCalculators.openTool('sip')" class="dash-card dash-card-interactive w-full text-left p-5 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 hover:border-brand-500/60 shadow-sm flex items-start justify-between gap-4 group">
+          <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">Monthly Savings Growth (SIP)</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Project how saving a steady amount each month builds long-term wealth through compounding.</p>
+              <div class="pt-1 text-[11px] font-medium text-slate-400 tabular-nums">
+                Current example: <span id="overview-sip-preview" class="text-slate-700 dark:text-slate-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-brand-600 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <!-- Compound Interest Card -->
+        <button type="button" onclick="MoneyTrackCalculators.openTool('ci')" class="dash-card dash-card-interactive w-full text-left p-5 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 hover:border-brand-500/60 shadow-sm flex items-start justify-between gap-4 group">
+          <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-accent-blue/10 text-accent-blue flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+            </div>
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">Compound Interest (Lump-Sum)</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Estimate how a one-time deposit in an FD or index fund multiplies over time.</p>
+              <div class="pt-1 text-[11px] font-medium text-slate-400 tabular-nums">
+                Current example: <span id="overview-ci-preview" class="text-slate-700 dark:text-slate-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-brand-600 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Quiet Educational Disclaimer -->
+  <div class="p-4 rounded-xl bg-gray-100/70 dark:bg-slate-900/50 border border-gray-200/70 dark:border-slate-800/70 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+    <span>All calculations run 100% offline using standard banking formulas for educational planning only.</span>
+    <button type="button" onclick="MoneyTrackApp.navigateTo('simulator')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">
+      Try Affordability Check &rarr;
+    </button>
+  </div>
+</div>

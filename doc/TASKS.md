@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Requirement:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/TASKS.md`  
-**Current Release Version:** `v0.8.6-beta` 
-**Test Suite Status:** 101/101 Tests Passing (`python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.8-beta` 
+**Test Suite Status:** 104/104 Tests Passing (`python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -67,6 +67,9 @@ gantt
 | **Phase 9** | Financial Planner (Scenarios & Affordability) | **Completed (100%)** | Real financial data integration, account-specific checking, goal wallet protection, commitments & budget bounds, green highlight fix, local Chart.js analytics, 86/86 tests passing. |
 | **Phase 10** | Money Calendar & Real-Time Analytics | **Completed (100%)** | Pure database ledger querying, daily activity indicators, Sunday-first navigation, selected-date drawer, MoM delta engine, trend visualizer line graph, 98/98 tests passing. |
 | **Phase 11** | Financial Calculators & Wealth Planning | **Completed (100%)** | Verified math formulas, added Monthly Savings Growth (SIP), category filter tabs, educational guidance accordions, quick scenario presets, instant calculation, visual Chart.js graphs, 101/101 tests passing. |
+| **Phase 12** | Dashboard UI/UX Redesign & Modularization | **Completed (100%)** | Modular Jinja2 partials (`templates/components/dashboard/`), `static/js/dashboard.js`, Cashflow Overview & Spending Breakdown Chart.js graphs, Recent Transactions & Goals snapshot, `ALL` account scope, 102/102 tests passing. |
+| **Phase 13** | Financial Calculators & Wealth Planning Redesign & Cleanup | **Completed (100%)** | Reorganized into `Overview`, `Calculators`, `Wealth Planning`, and `My Plans` (`templates/components/tools/`, `static/js/calculators.js`), focused split-pane layouts, collapsed advanced/guide sections, and removed Learn & Quizzes UI/API, 101/101 tests passing. |
+| **Phase 14** | Analytics & Financial Trends Rebuild | **Completed (100%)** | Real-time Necessary vs Optional & Expense Distribution 6-month line charts, explicit unclassified handling, plain-English What Changed? insights, loading/empty/error states (`templates/components/analytics/`, `static/js/analytics.js`), 104/104 tests passing. |
 | **Backlog** | Standalone Desktop Packaging | **Planned** | Standalone PyInstaller / AppImage distribution. |
 
 ---

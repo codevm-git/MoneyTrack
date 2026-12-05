@@ -1,0 +1,18 @@
+<!-- Tools Tab 4: My Plans (Locally Saved Calculations) -->
+<div id="tools-panel-plans" class="hidden space-y-5">
+  <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">My Saved Plans</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Compare calculations you saved locally and reload any plan with one click.</p>
+      </div>
+      <button type="button" id="tools-clear-plans-btn" onclick="MoneyTrackCalculators.clearSavedPlans()" class="hidden px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-accent-rose/10 hover:text-accent-rose dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-300 transition self-start sm:self-auto">
+        Clear All Plans
+      </button>
+    </div>
+
+    <div id="tools-saved-plans-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Dynamically populated locally saved plans -->
+    </div>
+  </div>
+</div>

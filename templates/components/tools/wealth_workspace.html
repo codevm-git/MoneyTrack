@@ -1,0 +1,275 @@
+<!-- Tools Tab 3: Wealth Planning (Monthly Savings SIP & Compound Interest) -->
+<div id="tools-panel-wealth" class="hidden space-y-5">
+
+  <!-- Focused Wealth Sub-Switcher -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 text-xs self-start">
+      <button type="button" onclick="MoneyTrackCalculators.selectWealthTool('sip')" id="tools-subtab-sip" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
+        Monthly Savings (SIP)
+      </button>
+      <button type="button" onclick="MoneyTrackCalculators.selectWealthTool('ci')" id="tools-subtab-ci" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+        Lump-Sum (Compound Interest)
+      </button>
+    </div>
+
+    <span class="text-[11px] text-slate-400">Plan long-term wealth accumulation step by step</span>
+  </div>
+
+  <!-- 1. MONTHLY SAVINGS GROWTH (SIP) WORKSPACE -->
+  <div id="calc-card-sip" class="calc-card rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+      <!-- Left: Inputs -->
+      <div class="lg:col-span-5 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Monthly Savings Growth (SIP)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">See how steady monthly contributions grow over time.</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <select onchange="MoneyTrackCalculators.applyPresetSelect('sip', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">Custom values</option>
+            <option value="3000,12.0,10">Starter SIP — ₹3,000/mo for 10 yrs @ 12%</option>
+            <option value="10000,12.0,15">Balanced SIP — ₹10,000/mo for 15 yrs @ 12%</option>
+            <option value="25000,12.0,20">Wealth SIP — ₹25,000/mo for 20 yrs @ 12%</option>
+          </select>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="calc-sip-deposit" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Monthly Deposit (<span class="currency-symbol">₹</span>)</label>
+              <span class="text-[11px] text-slate-400">Saved every month</span>
+            </div>
+            <input type="number" id="calc-sip-deposit" value="5000" min="0" step="500" oninput="MoneyTrackApp.calculateSavingsGrowth()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-sip-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Expected Return</label>
+                <span class="text-[11px] text-slate-400">% p.a.</span>
+              </div>
+              <input type="number" step="0.1" id="calc-sip-rate" value="12" min="0" max="100" oninput="MoneyTrackApp.calculateSavingsGrowth()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-sip-years" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Duration</label>
+                <span class="text-[11px] text-slate-400">Years</span>
+              </div>
+              <input type="number" id="calc-sip-years" value="10" min="1" max="60" oninput="MoneyTrackApp.calculateSavingsGrowth()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" onclick="MoneyTrackApp.calculateSavingsGrowth()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+            Calculate Savings
+          </button>
+          <button type="button" onclick="MoneyTrackApp.resetSavingsGrowth()" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+            Reset
+          </button>
+        </div>
+
+        <details class="group rounded-xl border border-gray-200/70 dark:border-slate-800/80 bg-gray-50/70 dark:bg-slate-900/40 p-3 text-xs">
+          <summary class="font-medium text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between list-none">
+            <span>Why invest a fixed amount monthly?</span>
+            <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <div class="mt-2.5 pt-2 border-t border-gray-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-1.5 text-[11px] leading-relaxed">
+            <p>Regular monthly investing (SIP or Recurring Deposit) builds discipline without needing a large starting balance.</p>
+            <p>Over long periods, returns earned on earlier deposits compound alongside your new monthly contributions.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right: Results & Chart -->
+      <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gray-50/80 dark:bg-slate-900/50 border border-gray-200/80 dark:border-slate-800/80 flex flex-col justify-between space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Projected Wealth</span>
+            <div class="text-3xl font-extrabold text-brand-600 dark:text-brand-400 tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-sip-total">1,161,695</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span id="res-sip-pct" class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 tabular-nums">+93.6%</span>
+            <button type="button" onclick="MoneyTrackCalculators.saveCurrentPlan('sip')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Save Plan
+            </button>
+          </div>
+        </div>
+
+        <p id="res-sip-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-xl border border-gray-200/70 dark:border-slate-800">
+          Depositing ₹5,000 every month for 10 years generates ₹5,61,695 in returns at 12% p.a.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Total Deposited</div>
+            <div class="text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-sip-deposited">600,000</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Estimated Returns</div>
+            <div class="text-sm font-bold text-brand-600 dark:text-brand-400 tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-sip-gain">561,695</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+            <span>Wealth Growth Trajectory</span>
+            <span>Deposited vs Projected Value</span>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="calc-sip-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 2. COMPOUND INTEREST (LUMP-SUM) WORKSPACE -->
+  <div id="calc-card-ci" class="calc-card hidden rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+      <!-- Left: Inputs -->
+      <div class="lg:col-span-5 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Compound Interest (Lump-Sum)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Project how a one-time investment multiplies over time.</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <select onchange="MoneyTrackCalculators.applyPresetSelect('ci', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">Custom values</option>
+            <option value="100000,7.0,5,1">Fixed Deposit — 1L @ 7% for 5 yrs</option>
+            <option value="100000,12.0,10,1">Index Fund — 1L @ 12% for 10 yrs</option>
+            <option value="500000,12.0,20,1">Long-Term — 5L @ 12% for 20 yrs</option>
+          </select>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="calc-ci-principal" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Initial Deposit (<span class="currency-symbol">₹</span>)</label>
+              <span class="text-[11px] text-slate-400">One-time amount</span>
+            </div>
+            <input type="number" id="calc-ci-principal" value="100000" min="0" step="1000" oninput="MoneyTrackApp.calculateCI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-ci-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Annual Rate</label>
+                <span class="text-[11px] text-slate-400">% p.a.</span>
+              </div>
+              <input type="number" step="0.1" id="calc-ci-rate" value="12" min="0" max="100" oninput="MoneyTrackApp.calculateCI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="calc-ci-years" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Time Period</label>
+                <span class="text-[11px] text-slate-400">Years</span>
+              </div>
+              <input type="number" id="calc-ci-years" value="10" min="1" max="100" oninput="MoneyTrackApp.calculateCI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+          </div>
+
+          <!-- Advanced Settings Collapsed by Default -->
+          <details class="group rounded-xl border border-gray-200/70 dark:border-slate-800/80 bg-gray-50/70 dark:bg-slate-900/40 p-3 text-xs">
+            <summary class="font-medium text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between list-none">
+              <span>Advanced Options (Compounding Frequency)</span>
+              <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div class="mt-2.5 pt-2 border-t border-gray-200/70 dark:border-slate-800">
+              <label for="calc-ci-freq" class="block text-[11px] text-slate-500 mb-1">Interest Compounded</label>
+              <select id="calc-ci-freq" onchange="MoneyTrackApp.calculateCI()" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="1" selected>Annually (1x / year)</option>
+                <option value="2">Semi-annually (2x / year)</option>
+                <option value="4">Quarterly (4x / year)</option>
+                <option value="12">Monthly (12x / year)</option>
+              </select>
+            </div>
+          </details>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" onclick="MoneyTrackApp.calculateCI()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+            Calculate Growth
+          </button>
+          <button type="button" onclick="MoneyTrackApp.resetCI()" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+            Reset
+          </button>
+        </div>
+
+        <details class="group rounded-xl border border-gray-200/70 dark:border-slate-800/80 bg-gray-50/70 dark:bg-slate-900/40 p-3 text-xs">
+          <summary class="font-medium text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between list-none">
+            <span>How does compound growth work?</span>
+            <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <div class="mt-2.5 pt-2 border-t border-gray-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-1.5 text-[11px] leading-relaxed">
+            <p>With compound interest, your returns stay invested and generate additional returns of their own each year.</p>
+            <p>Giving your money more years to grow usually has a bigger effect than chasing a slightly higher rate.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right: Results & Chart -->
+      <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gray-50/80 dark:bg-slate-900/50 border border-gray-200/80 dark:border-slate-800/80 flex flex-col justify-between space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Projected Maturity Value</span>
+            <div class="text-3xl font-extrabold text-accent-blue tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-ci-total">310,585</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span id="res-ci-multiplier" class="text-xs font-bold px-2.5 py-1 rounded-full bg-accent-blue/10 text-accent-blue tabular-nums">3.11x</span>
+            <button type="button" onclick="MoneyTrackCalculators.saveCurrentPlan('ci')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Save Plan
+            </button>
+          </div>
+        </div>
+
+        <p id="res-ci-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-xl border border-gray-200/70 dark:border-slate-800">
+          Your ₹1,00,000 initial deposit multiplies to ₹3,10,585 in 10 years.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Initial Deposit</div>
+            <div class="text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-ci-principal-display">100,000</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-gray-200/70 dark:border-slate-800">
+            <div class="text-[11px] text-slate-400">Interest Earned</div>
+            <div class="text-sm font-bold text-brand-600 dark:text-brand-400 tabular-nums mt-0.5">
+              <span class="currency-symbol">₹</span><span id="res-ci-interest">210,585</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+            <span>Wealth Accumulation Curve</span>
+            <span>Principal vs Future Value</span>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="calc-ci-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>

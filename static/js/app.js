@@ -77,10 +77,6 @@ const MoneyTrackApp = {
     transactions: [],
     goals: [],
     calendarEvents: [],
-    achievements: [],
-    lessons: [],
-    activeQuiz: null,
-    quizState: { lessonId: null, currentQ: 0, score: 0, questions: [] },
     selectedDashboardAccountId: null,
     accountSummaries: [],
     activeDashboardData: null,
@@ -160,6 +156,9 @@ const MoneyTrackApp = {
       };
 
       this.renderAppVersionInfo();
+      if (window.MoneyTrackCalculators) {
+        MoneyTrackCalculators.renderSavedPlans();
+      }
       this.initTheme();
       this.initCalculators();
       this.initCalendar();
@@ -625,8 +624,8 @@ const MoneyTrackApp = {
     if (this.state.lastAffordData) {
       this.renderAffordChart(this.state.lastAffordData);
     }
-    if (this.state.currentTab === 'analytics' && this.state.analyticsState.data) {
-      this.renderAnalyticsCharts(this.state.analyticsState.data);
+    if (this.state.currentTab === 'analytics' && window.MoneyTrackAnalytics) {
+      MoneyTrackAnalytics.onThemeChanged(this);
     }
     if (this.state.currentTab === 'calendar' && this.state.calendarState.data) {
       this.renderCalendarGrid(this.state.calendarState.data);
@@ -634,10 +633,11 @@ const MoneyTrackApp = {
         this.renderCalendarSelectedDate(this.state.calendarState.selectedDate);
       }
     }
-    if (this.state.currentTab === 'tools') {
-      if (this.state.lastEmiData) this.renderEmiChart(this.state.lastEmiData);
-      if (this.state.lastCiData) this.renderCiChart(this.state.lastCiData);
-      if (this.state.lastSipData) this.renderSavingsGrowthChart(this.state.lastSipData);
+    if (this.state.currentTab === 'tools' && window.MoneyTrackCalculators) {
+      MoneyTrackCalculators.onThemeChanged(this);
+    }
+    if (window.MoneyTrackDashboard) {
+      MoneyTrackDashboard.onThemeChanged(this);
     }
   },
 
@@ -711,18 +711,14 @@ const MoneyTrackApp = {
       fetch('/api/transactions').then(r => r.json()),
       fetch('/api/accounts').then(r => r.json()),
       fetch('/api/goals').then(r => r.json()),
-      fetch('/api/calendar').then(r => r.json()),
-      fetch('/api/learning/lessons').then(r => r.json()),
-      fetch('/api/learning/achievements').then(r => r.json())
-    ]).then(([dashData, txData, accData, goalData, calData, lessData, achData]) => {
+      fetch('/api/calendar').then(r => r.json())
+    ]).then(([dashData, txData, accData, goalData, calData]) => {
       this.state.user = dashData.user;
       this.state.transactions = txData.transactions;
       this.state.accounts = accData.accounts || [];
       this.state.accountTypes = accData.account_types || {};
       this.state.goals = goalData.goals;
       this.state.calendarEvents = calData.events;
-      this.state.lessons = lessData.lessons;
-      this.state.achievements = achData.achievements;
       this.state.accountSummaries = dashData.account_summaries || [];
       this.state.activeDashboardData = dashData;
       this.state.diagnosticsData = dashData.diagnostics || null;
@@ -739,8 +735,10 @@ const MoneyTrackApp = {
       this.renderTransactionsTable();
       this.renderGoals();
       this.renderCalendar();
-      this.renderAchievements();
       this.renderAppVersionInfo();
+      if (window.MoneyTrackCalculators) {
+        MoneyTrackCalculators.renderSavedPlans();
+      }
       if (this.state.currentTab === 'simulator') {
         this.initSimulatorView();
       }
@@ -763,15 +761,20 @@ const MoneyTrackApp = {
   selectDashboardAccount: function(accountId) {
     this.state.selectedDashboardAccountId = String(accountId);
     this.showInAppLoader();
-    fetch(`/api/dashboard?account_id=${accountId}`)
+    fetch(`/api/dashboard?account_id=${encodeURIComponent(accountId)}`)
       .then(r => r.json())
       .then(dashData => {
         this.state.activeDashboardData = dashData;
+        this.state.alertsData = dashData.alerts || [];
         this.renderDashboard(dashData);
         this.hideInAppLoader();
-        const acc = (dashData.account_summaries || []).find(a => String(a.id) === String(accountId));
-        if (acc) {
-          this.showToast('Account View Switched', `Now viewing analytics for ${acc.name}.`, 'info', 2500);
+        if (String(accountId) === 'ALL') {
+          this.showToast('Account View Switched', 'Now viewing consolidated analytics across all accounts.', 'info', 2500);
+        } else {
+          const acc = (dashData.account_summaries || []).find(a => String(a.id) === String(accountId));
+          if (acc) {
+            this.showToast('Account View Switched', `Now viewing analytics for ${acc.name}.`, 'info', 2500);
+          }
         }
       })
       .catch(err => {
@@ -802,327 +805,8 @@ const MoneyTrackApp = {
   },
 
   renderDashboard: function(data) {
-    const selectedAid = String(data.selected_account_id || this.state.selectedDashboardAccountId || '');
-
-    // 1. Render Account Switcher Pills
-    const pillsContainer = document.getElementById('dash-account-selector-pills');
-    if (pillsContainer) {
-      pillsContainer.innerHTML = '';
-      (data.account_summaries || []).forEach(acc => {
-        const isSelected = String(acc.id) === selectedAid;
-        const activeClass = isSelected
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-500';
-        const primaryTag = acc.is_primary ? `<span class="ml-1 px-1.5 py-0.5 text-[9px] rounded font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-brand-50 dark:bg-brand-900/40 text-brand-600'}">PRIMARY</span>` : '';
-        pillsContainer.innerHTML += `
-          <button onclick="MoneyTrackApp.selectDashboardAccount('${acc.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center space-x-1.5 ${activeClass}">
-            <span>${this.escapeHtml(acc.name)}</span>
-            ${primaryTag}
-          </button>
-        `;
-      });
-    }
-
-    // 2. Render All Accounts & Wallets Separate Financial Summaries Grid
-    const summaryGrid = document.getElementById('dash-accounts-summary-grid');
-    if (summaryGrid) {
-      summaryGrid.innerHTML = '';
-      const typeIcons = {
-        'savings': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 3l9 5H3l9-5z"/></svg>',
-        'current': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6z"/></svg>',
-        'cash': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
-        'credit_card': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
-        'wallet': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M20 7h-7m-4 0H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 13h.01"/></svg>',
-        'investment': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
-      };
-
-      (data.account_summaries || []).forEach(acc => {
-        const isSelected = String(acc.id) === selectedAid;
-        const icon = typeIcons[acc.account_type] || typeIcons['savings'];
-        const isCredit = acc.account_type === 'credit_card';
-        const balLabel = isCredit ? (acc.current_balance > 0 ? 'Outstanding Due' : 'Paid in Full') : (acc.current_balance < 0 ? 'Overdrawn' : 'Available Balance');
-        const balColor = isCredit ? (acc.current_balance > 0 ? 'text-accent-rose' : 'text-brand-600') : (acc.current_balance < 0 ? 'text-accent-rose' : 'text-slate-900 dark:text-white');
-        const borderClass = isSelected ? 'ring-2 ring-brand-500 border-brand-500 bg-brand-50/20 dark:bg-brand-950/20' : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-gray-300 dark:hover:border-slate-700';
-
-        const primaryBadge = acc.is_primary ? `
-          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 border border-brand-200 dark:border-brand-800">PRIMARY</span>
-        ` : '';
-
-        summaryGrid.innerHTML += `
-          <div onclick="MoneyTrackApp.selectDashboardAccount('${acc.id}')" class="p-4 rounded-2xl border ${borderClass} transition cursor-pointer shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <span class="p-1.5 rounded-lg text-white" style="background-color: ${acc.color}">${icon}</span>
-                <div>
-                  <div class="text-xs font-bold text-slate-900 dark:text-white">${this.escapeHtml(acc.name)}</div>
-                  <div class="text-[10px] text-slate-400 capitalize">${acc.type_label}</div>
-                </div>
-              </div>
-              <div class="flex items-center space-x-1">
-                ${primaryBadge}
-                ${isSelected ? '<span class="w-2 h-2 rounded-full bg-brand-500 inline-block" title="Active"></span>' : ''}
-              </div>
-            </div>
-
-            <div class="pt-1">
-              <div class="text-lg font-black ${balColor}">${this.state.user.currency}${Math.abs(acc.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              <div class="text-[10px] font-medium text-slate-400">${balLabel}</div>
-            </div>
-
-            <div class="pt-2 border-t border-gray-100 dark:border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
-              <div>
-                <span class="text-slate-400">Total Inflow:</span>
-                <span class="font-bold text-brand-600 block">${this.state.user.currency}${acc.income.toLocaleString()}</span>
-              </div>
-              <div>
-                <span class="text-slate-400">Total Outflow:</span>
-                <span class="font-bold text-accent-rose block">${this.state.user.currency}${acc.expenses.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1">
-              <span>Health: <strong class="text-slate-800 dark:text-slate-200">${acc.health_score}/100</strong></span>
-              <span class="text-brand-600 dark:text-brand-400 font-semibold">${isSelected ? 'Active View' : 'Select \u2192'}</span>
-            </div>
-          </div>
-        `;
-      });
-    }
-
-    // Active Account Context Header
-    const activeAcc = (data.account_summaries || []).find(a => String(a.id) === selectedAid);
-    const activeBadge = document.getElementById('dash-active-account-badge');
-    const subtitleEl = document.getElementById('dash-account-subtitle');
-    if (activeAcc && activeBadge) {
-      activeBadge.textContent = `${activeAcc.name} ${activeAcc.is_primary ? '(Primary)' : ''}`;
-    }
-    if (activeAcc && subtitleEl) {
-      subtitleEl.textContent = `Viewing separate financial data, health score (${activeAcc.health_score}/100), and budget limits for ${activeAcc.name}.`;
-    }
-
-    // 3. Render 4 Primary Metric Cards
-    const totals = data.totals;
-    document.getElementById('dash-income-val').textContent = totals.income.toLocaleString();
-    document.getElementById('dash-expense-val').textContent = totals.expenses.toLocaleString();
-    document.getElementById('dash-savings-val').textContent = totals.savings.toLocaleString();
-    const netBalance = totals.total_balance !== undefined ? totals.total_balance : totals.balance;
-    document.getElementById('dash-balance-val').textContent = netBalance.toLocaleString();
-
-    const savRateEl = document.getElementById('dash-savings-rate');
-    if (savRateEl && totals.savings_rate !== undefined) {
-      savRateEl.textContent = totals.savings_rate;
-    }
-
-    // Contextual metric subtexts
-    const isCredit = activeAcc && activeAcc.account_type === 'credit_card';
-    const balLabel = document.getElementById('dash-balance-label');
-    const balSubtext = document.getElementById('dash-balance-subtext');
-    if (balLabel) balLabel.textContent = isCredit ? 'Outstanding Due' : 'Current Balance';
-    if (balSubtext) balSubtext.textContent = isCredit ? (netBalance > 0 ? 'Card balance due' : 'Paid in full') : (netBalance < 0 ? 'Account overdrawn' : 'Available buffer');
-
-    // 4. Render Financial Health
-    const health = data.health;
-    const scoreNum = document.getElementById('health-score-num');
-    if (scoreNum) scoreNum.textContent = health.score;
-
-    const scoreBar = document.getElementById('health-score-bar');
-    if (scoreBar) {
-      scoreBar.style.width = `${health.score}%`;
-      scoreBar.className = `${health.bar_color} h-full rounded-full transition-all duration-700`;
-    }
-
-    const badge = document.getElementById('health-status-badge');
-    if (badge) {
-      badge.textContent = health.status;
-      badge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${health.badge_class}`;
-    }
-
-    document.getElementById('health-sav-rate').textContent = health.savings_rate;
-    document.getElementById('health-sav-bar').style.width = `${health.savings_bar_pct}%`;
-    document.getElementById('health-bud-ctrl').textContent = health.budget_control;
-    document.getElementById('health-bud-bar').style.width = `${health.budget_bar_pct}%`;
-    document.getElementById('health-emg-res').textContent = health.emergency_reserve;
-    document.getElementById('health-emg-bar').style.width = `${health.emergency_bar_pct}%`;
-
-    // 5. Render Category Spending Breakdown & Donut Chart
-    const donutSvg = document.getElementById('dashboard-donut-svg');
-    const legendContainer = document.getElementById('dashboard-spending-legend');
-    const topCatLbl = document.getElementById('donut-top-category-lbl');
-    const centerTotalEl = document.getElementById('donut-center-total');
-    const catSpendings = data.category_spending || [];
-    const totalSpent = catSpendings.reduce((sum, c) => sum + (c.spent || 0), 0);
-
-    if (centerTotalEl) {
-      centerTotalEl.innerHTML = `<span class="currency-symbol">${this.state.user.currency}</span>${totalSpent.toLocaleString()}`;
-    }
-
-    if (legendContainer) {
-      legendContainer.innerHTML = '';
-
-      if (catSpendings.length === 0) {
-        legendContainer.innerHTML = '<div class="text-xs text-slate-400 py-2">No expenses recorded for this account yet.</div>';
-        if (topCatLbl) topCatLbl.textContent = 'None (0%)';
-        if (donutSvg) {
-          donutSvg.innerHTML = '<path class="text-gray-100 dark:text-slate-800" stroke-width="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />';
-        }
-      } else {
-        const topCat = catSpendings[0];
-        if (topCatLbl) {
-          topCatLbl.textContent = `${topCat.name} (${Math.round(topCat.percentage)}%)`;
-        }
-
-        // SVG Donut Path generation
-        if (donutSvg) {
-          let svgHtml = '<path class="text-gray-100 dark:text-slate-800" stroke-width="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />';
-          let accumulatedOffset = 0;
-          catSpendings.forEach(cat => {
-            const pct = Math.max(0, Math.min(100, cat.percentage));
-            svgHtml += `<path style="stroke: ${cat.color}" stroke-dasharray="${pct}, 100" stroke-dashoffset="-${accumulatedOffset}" stroke-width="3.8" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />`;
-            accumulatedOffset += pct;
-          });
-          donutSvg.innerHTML = svgHtml;
-        }
-
-        // Legend Rendering with clean wrapping
-        catSpendings.forEach(cat => {
-          legendContainer.innerHTML += `
-            <div class="flex items-center justify-between py-1">
-              <div class="flex items-center space-x-2 min-w-0 flex-1 mr-2">
-                <span class="w-3 h-3 rounded-full shrink-0 inline-block" style="background-color: ${cat.color}"></span>
-                <span class="text-slate-700 dark:text-slate-200 font-medium break-words text-xs">${this.escapeHtml(cat.name)} <span class="text-slate-400 font-normal">(${Math.round(cat.percentage)}%)</span></span>
-              </div>
-              <span class="font-bold text-slate-900 dark:text-white shrink-0">${this.state.user.currency}${cat.spent.toLocaleString()}</span>
-            </div>
-          `;
-        });
-      }
-    }
-
-    // 6. Dynamic Spending Insights Box
-    const insightEl = document.getElementById('dashboard-spending-insight-text');
-    if (insightEl) {
-      insightEl.textContent = data.spending_insight || "Analyzing actual monthly spending trends...";
-    }
-
-    // 7. Render Budgets Overview
-    const budgetContainer = document.getElementById('budget-items-list');
-    if (budgetContainer) {
-      budgetContainer.innerHTML = '';
-      if (!data.budgets || data.budgets.length === 0) {
-        budgetContainer.innerHTML = `
-          <div class="p-4 rounded-xl border border-dashed border-gray-200 dark:border-slate-800 text-center text-xs text-slate-400">
-            No category budgets set for this month. Click "Manage" to configure budget limits.
-          </div>
-        `;
-      } else {
-        data.budgets.forEach(b => {
-          const rem = b.remaining !== undefined ? b.remaining : Math.max(0, b.limit - b.spent);
-          budgetContainer.innerHTML += `
-            <div class="space-y-1.5 text-xs">
-              <div class="flex justify-between items-center font-semibold">
-                <span class="text-slate-800 dark:text-slate-200">${this.escapeHtml(b.name)}</span>
-                <div class="flex items-center space-x-2">
-                  <span class="text-slate-500">${this.state.user.currency}${b.spent.toLocaleString()} / ${this.state.user.currency}${b.limit.toLocaleString()}</span>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${b.badge_color}">${b.status}</span>
-                </div>
-              </div>
-              <div class="w-full bg-gray-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                <div class="${b.bar_color} h-full transition-all duration-500" style="width: ${b.pct}%"></div>
-              </div>
-              <div class="flex justify-between text-[10px] text-slate-400">
-                <span>Remaining: <strong class="${rem > 0 ? 'text-brand-600' : 'text-accent-rose'}">${this.state.user.currency}${rem.toLocaleString()}</strong></span>
-                <span>${b.pct}% spent</span>
-              </div>
-            </div>
-          `;
-        });
-      }
-    }
-
-    // 8. Render Financial Alerts & Warnings
-    const alertsContainer = document.getElementById('dashboard-alerts-list');
-    if (alertsContainer) {
-      alertsContainer.innerHTML = '';
-      const visibleAlerts = (data.alerts || []).filter(a => !this.state.dismissedAlertIds.has(a.id));
-      if (visibleAlerts.length === 0) {
-        alertsContainer.innerHTML = `
-          <div class="p-3 rounded-xl border border-brand-200 dark:border-brand-900/40 bg-brand-50/50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 text-xs flex items-center space-x-3">
-            <svg class="w-4 h-4 shrink-0 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <span class="font-medium text-slate-700 dark:text-slate-300">All accounts and budgets are currently in healthy standing. No live warnings detected.</span>
-          </div>
-        `;
-      } else {
-        visibleAlerts.forEach(a => {
-          const isDanger = a.type === 'danger';
-          const isWarning = a.type === 'warning';
-          const bg = isDanger ? 'bg-accent-rose/10 border-accent-rose/20 text-accent-rose'
-                     : (isWarning ? 'bg-accent-amber/10 border-accent-amber/20 text-accent-amber' : 'bg-brand-50 dark:bg-brand-900/30 border-brand-200 dark:border-brand-900/40 text-brand-600');
-          alertsContainer.innerHTML += `
-            <div class="p-3 rounded-xl border ${bg} text-xs flex items-start justify-between space-x-3">
-              <div class="flex items-start space-x-2.5">
-                <svg class="w-4 h-4 shrink-0 stroke-current fill-none stroke-2 mt-0.5" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <div>
-                  <div class="font-bold text-slate-900 dark:text-white">${this.escapeHtml(a.title)}</div>
-                  <div class="text-slate-700 dark:text-slate-300 mt-0.5">${this.escapeHtml(a.message)}</div>
-                </div>
-              </div>
-              <button onclick="MoneyTrackApp.dismissAlert('${a.id}')" class="text-slate-400 hover:text-slate-600 p-0.5" title="Dismiss">&times;</button>
-            </div>
-          `;
-        });
-      }
-    }
-
-    // 9. Render Notifications Modal List
-    const notifContainer = document.getElementById('notifications-modal-list');
-    const notifCountBadge = document.getElementById('notif-tab-alerts-count');
-    if (notifContainer) {
-      notifContainer.innerHTML = '';
-      const visibleAlerts = (data.alerts || []).filter(a => !this.state.dismissedAlertIds.has(a.id));
-      if (notifCountBadge) notifCountBadge.textContent = visibleAlerts.filter(a => a.type !== 'success').length;
-
-      if (visibleAlerts.length === 0) {
-        notifContainer.innerHTML = `
-          <div class="p-5 rounded-xl border border-gray-100 dark:border-slate-800 text-center space-y-1.5">
-            <svg class="w-8 h-8 mx-auto stroke-current fill-none stroke-2 text-brand-500" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <p class="font-bold text-xs text-slate-800 dark:text-white">Zero Active Risk Alerts</p>
-            <p class="text-[11px] text-slate-400">Your accounts, budgets, and bills are all on schedule.</p>
-          </div>
-        `;
-      } else {
-        visibleAlerts.forEach(a => {
-          const isDanger = a.type === 'danger';
-          const isWarning = a.type === 'warning';
-          const cardBorder = isDanger ? 'border-accent-rose/30 bg-accent-rose/5' : (isWarning ? 'border-accent-amber/30 bg-accent-amber/5' : 'border-brand-500/20 bg-brand-50/5');
-          const badgeClass = isDanger ? 'bg-accent-rose text-white' : (isWarning ? 'bg-accent-amber text-white' : 'bg-brand-600 text-white');
-          notifContainer.innerHTML += `
-            <div class="p-3.5 rounded-xl border ${cardBorder} space-y-1.5 flex items-start justify-between">
-              <div class="space-y-1 flex-1 pr-2">
-                <div class="flex items-center justify-between">
-                  <span class="font-bold text-xs text-slate-900 dark:text-white">${this.escapeHtml(a.title)}</span>
-                  <span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${badgeClass}">${a.type}</span>
-                </div>
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${this.escapeHtml(a.message)}</p>
-              </div>
-              <button onclick="MoneyTrackApp.dismissAlert('${a.id}')" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1" title="Dismiss Alert">&times;</button>
-            </div>
-          `;
-        });
-      }
-    }
-
-    // 10. Update Notification Bell Count
-    const bellBadge = document.getElementById('alert-badge-count');
-    if (bellBadge) {
-      const warningCount = (data.alerts || []).filter(a => a.type !== 'success' && !this.state.dismissedAlertIds.has(a.id)).length;
-      bellBadge.textContent = warningCount;
-      if (warningCount > 0) {
-        bellBadge.classList.remove('hidden');
-        bellBadge.style.display = 'flex';
-      } else {
-        bellBadge.classList.add('hidden');
-        bellBadge.style.display = 'none';
-      }
+    if (window.MoneyTrackDashboard) {
+      MoneyTrackDashboard.render(this, data);
     }
   },
 
@@ -3693,604 +3377,59 @@ const MoneyTrackApp = {
   // Financial Calculators & Wealth Planning
   // ==========================================
   initCalculators: function() {
-    this.calculateEMI();
-    this.calculateCI();
-    this.calculateSavingsGrowth();
-    this.calculateInflation();
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.init();
   },
 
   filterCalculators: function(category) {
-    const tabs = ['all', 'emi', 'ci', 'sip', 'inflation'];
-    tabs.forEach(tab => {
-      const btn = document.getElementById(`calc-tab-${tab}`);
-      if (btn) {
-        if (tab === category) {
-          btn.className = 'calc-tab-btn px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition-all';
-        } else {
-          btn.className = 'calc-tab-btn px-3 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-        }
-      }
-    });
-
-    const cards = [
-      { id: 'calc-card-emi', cat: 'emi' },
-      { id: 'calc-card-ci', cat: 'ci' },
-      { id: 'calc-card-sip', cat: 'sip' },
-      { id: 'calc-card-inflation', cat: 'inflation' }
-    ];
-
-    cards.forEach(card => {
-      const el = document.getElementById(card.id);
-      if (!el) return;
-      if (category === 'all' || category === card.cat) {
-        el.classList.remove('hidden');
-      } else {
-        el.classList.add('hidden');
-      }
-    });
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.filterCalculators(category);
   },
 
   setCalcPreset: function(type, val1, val2, val3, val4) {
-    if (type === 'emi') {
-      const pEl = document.getElementById('calc-emi-principal');
-      const rEl = document.getElementById('calc-emi-rate');
-      const mEl = document.getElementById('calc-emi-months');
-      if (pEl) pEl.value = val1;
-      if (rEl) rEl.value = val2;
-      if (mEl) mEl.value = val3;
-      this.calculateEMI();
-    } else if (type === 'ci') {
-      const pEl = document.getElementById('calc-ci-principal');
-      const rEl = document.getElementById('calc-ci-rate');
-      const yEl = document.getElementById('calc-ci-years');
-      const fEl = document.getElementById('calc-ci-freq');
-      if (pEl) pEl.value = val1;
-      if (rEl) rEl.value = val2;
-      if (yEl) yEl.value = val3;
-      if (fEl && val4) fEl.value = val4;
-      this.calculateCI();
-    } else if (type === 'sip') {
-      const dEl = document.getElementById('calc-sip-deposit');
-      const rEl = document.getElementById('calc-sip-rate');
-      const yEl = document.getElementById('calc-sip-years');
-      if (dEl) dEl.value = val1;
-      if (rEl) rEl.value = val2;
-      if (yEl) yEl.value = val3;
-      this.calculateSavingsGrowth();
-    } else if (type === 'inflation') {
-      const cEl = document.getElementById('calc-inf-cost');
-      const rEl = document.getElementById('calc-inf-rate');
-      const yEl = document.getElementById('calc-inf-years');
-      if (cEl) cEl.value = val1;
-      if (rEl) rEl.value = val2;
-      if (yEl) yEl.value = val3;
-      this.calculateInflation();
-    }
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.setCalcPreset(type, val1, val2, val3, val4);
   },
 
-  // 1. EMI Calculator
   calculateEMI: function() {
-    const pEl = document.getElementById('calc-emi-principal');
-    const rEl = document.getElementById('calc-emi-rate');
-    const mEl = document.getElementById('calc-emi-months');
-    if (!pEl || !rEl || !mEl) return;
-    const principal = Math.max(0, parseFloat(pEl.value) || 0);
-    const rate = Math.max(0, parseFloat(rEl.value) || 0);
-    const months = Math.max(1, parseInt(mEl.value) || 1);
-
-    fetch('/api/calculators/emi', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ principal, rate, months })
-    }).then(r => r.json()).then(res => {
-      this.state.lastEmiData = res;
-      const mRes = document.getElementById('res-emi-monthly');
-      const iRes = document.getElementById('res-emi-interest');
-      const tRes = document.getElementById('res-emi-total');
-      const pDisp = document.getElementById('res-emi-principal-display');
-      const pPct = document.getElementById('res-emi-principal-pct');
-      const iPct = document.getElementById('res-emi-interest-pct');
-      const desc = document.getElementById('res-emi-desc');
-
-      if (mRes) mRes.textContent = (res.monthly_emi || 0).toLocaleString();
-      if (iRes) iRes.textContent = (res.total_interest || 0).toLocaleString();
-      if (tRes) tRes.textContent = (res.total_payable || 0).toLocaleString();
-      if (pDisp) pDisp.textContent = (res.principal || 0).toLocaleString();
-      if (pPct) pPct.textContent = `(${res.principal_pct || 0}%)`;
-      if (iPct) iPct.textContent = `(${res.interest_pct || 0}%)`;
-      if (desc) {
-        desc.textContent = `For a ₹${(res.principal || 0).toLocaleString()} loan at ${rate}% over ${months} months, your fixed monthly payment is ₹${(res.monthly_emi || 0).toLocaleString()} (Total interest: ₹${(res.total_interest || 0).toLocaleString()}).`;
-      }
-
-      this.renderEmiChart(res);
-    }).catch(e => console.warn('EMI calculation error:', e));
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.calculateEMI();
   },
 
   resetEMI: function() {
-    const pEl = document.getElementById('calc-emi-principal');
-    const rEl = document.getElementById('calc-emi-rate');
-    const mEl = document.getElementById('calc-emi-months');
-    if (pEl) pEl.value = 500000;
-    if (rEl) rEl.value = 10.5;
-    if (mEl) mEl.value = 36;
-    this.calculateEMI();
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.resetEMI();
   },
 
   renderEmiChart: function(res) {
-    const ctx = document.getElementById('calc-emi-chart');
-    if (!ctx || typeof Chart === 'undefined') return;
-    if (this.state.calcCharts && this.state.calcCharts.emi) {
-      this.state.calcCharts.emi.destroy();
-      this.state.calcCharts.emi = null;
-    }
-
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-
-    const p = res.principal || 0;
-    const i = res.total_interest || 0;
-
-    this.state.calcCharts.emi = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: ['Principal Loan', 'Total Interest'],
-        datasets: [{
-          data: [p, i],
-          backgroundColor: ['#16a34a', '#f59e0b'],
-          borderColor: isDark ? '#020617' : '#ffffff',
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '65%',
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 12,
-              padding: 12,
-              color: textColor,
-              font: { size: 11, weight: '500' }
-            }
-          },
-          tooltip: {
-            callbacks: {
-              label: function(item) {
-                const total = p + i;
-                const pct = total > 0 ? ((item.parsed / total) * 100).toFixed(1) : 0;
-                return ` ${item.label}: ₹${item.parsed.toLocaleString()} (${pct}%)`;
-              }
-            }
-          }
-        }
-      }
-    });
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.renderEmiChart(res);
   },
 
-  // 2. Compound Interest Calculator
   calculateCI: function() {
-    const pEl = document.getElementById('calc-ci-principal');
-    const rEl = document.getElementById('calc-ci-rate');
-    const yEl = document.getElementById('calc-ci-years');
-    const fEl = document.getElementById('calc-ci-freq');
-    if (!pEl || !rEl || !yEl) return;
-    const principal = Math.max(0, parseFloat(pEl.value) || 0);
-    const rate = Math.max(0, parseFloat(rEl.value) || 0);
-    const years = Math.max(0, parseFloat(yEl.value) || 0);
-    const freq = fEl ? (parseInt(fEl.value) || 1) : 1;
-
-    fetch('/api/calculators/ci', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ principal, rate, years, compound_freq: freq })
-    }).then(r => r.json()).then(res => {
-      this.state.lastCiData = res;
-      const tRes = document.getElementById('res-ci-total');
-      const iRes = document.getElementById('res-ci-interest');
-      const pDisp = document.getElementById('res-ci-principal-display');
-      const mult = document.getElementById('res-ci-multiplier');
-      const desc = document.getElementById('res-ci-desc');
-
-      if (tRes) tRes.textContent = (res.future_value || 0).toLocaleString();
-      if (iRes) iRes.textContent = (res.interest_earned || 0).toLocaleString();
-      if (pDisp) pDisp.textContent = (res.initial_principal || 0).toLocaleString();
-      if (mult) mult.textContent = `${res.growth_multiplier || 1}x`;
-      if (desc) {
-        desc.textContent = `Your ₹${(res.initial_principal || 0).toLocaleString()} initial deposit multiplies to ₹${(res.future_value || 0).toLocaleString()} in ${years} years, gaining ₹${(res.interest_earned || 0).toLocaleString()} in compound interest.`;
-      }
-
-      this.renderCiChart(res);
-    }).catch(e => console.warn('CI calculation error:', e));
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.calculateCI();
   },
 
   resetCI: function() {
-    const pEl = document.getElementById('calc-ci-principal');
-    const rEl = document.getElementById('calc-ci-rate');
-    const yEl = document.getElementById('calc-ci-years');
-    const fEl = document.getElementById('calc-ci-freq');
-    if (pEl) pEl.value = 100000;
-    if (rEl) rEl.value = 12;
-    if (yEl) yEl.value = 10;
-    if (fEl) fEl.value = 1;
-    this.calculateCI();
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.resetCI();
   },
 
   renderCiChart: function(res) {
-    const ctx = document.getElementById('calc-ci-chart');
-    if (!ctx || typeof Chart === 'undefined') return;
-    if (this.state.calcCharts && this.state.calcCharts.ci) {
-      this.state.calcCharts.ci.destroy();
-      this.state.calcCharts.ci = null;
-    }
-
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-    const gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.6)';
-
-    const schedule = res.yearly_schedule || [];
-    const labels = schedule.map(s => `Yr ${s.year}`);
-    const principals = schedule.map(s => s.principal);
-    const values = schedule.map(s => s.value);
-
-    this.state.calcCharts.ci = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels.length ? labels : ['Yr 0'],
-        datasets: [
-          {
-            label: 'Initial Principal',
-            data: principals.length ? principals : [res.initial_principal || 0],
-            borderColor: '#94a3b8',
-            borderDash: [4, 4],
-            pointRadius: 2,
-            borderWidth: 2,
-            fill: false
-          },
-          {
-            label: 'Total Future Value',
-            data: values.length ? values : [res.future_value || 0],
-            borderColor: '#3b82f6',
-            backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.08)',
-            pointRadius: 3,
-            pointHoverRadius: 5,
-            borderWidth: 2.5,
-            fill: true,
-            tension: 0.25
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 12,
-              padding: 10,
-              color: textColor,
-              font: { size: 10, weight: '500' }
-            }
-          },
-          tooltip: {
-            callbacks: {
-              label: item => ` ${item.dataset.label}: ₹${item.parsed.y.toLocaleString()}`
-            }
-          }
-        },
-        scales: {
-          x: {
-            ticks: { color: textColor, font: { size: 10 } },
-            grid: { color: gridColor }
-          },
-          y: {
-            ticks: {
-              color: textColor,
-              font: { size: 10 },
-              callback: v => '₹' + (v >= 100000 ? (v / 100000).toFixed(1) + 'L' : v.toLocaleString())
-            },
-            grid: { color: gridColor }
-          }
-        }
-      }
-    });
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.renderCiChart(res);
   },
 
-  // 3. Monthly Savings Growth (SIP) Calculator
   calculateSavingsGrowth: function() {
-    const dEl = document.getElementById('calc-sip-deposit');
-    const rEl = document.getElementById('calc-sip-rate');
-    const yEl = document.getElementById('calc-sip-years');
-    if (!dEl || !rEl || !yEl) return;
-    const deposit = Math.max(0, parseFloat(dEl.value) || 0);
-    const rate = Math.max(0, parseFloat(rEl.value) || 0);
-    const years = Math.max(0, parseFloat(yEl.value) || 0);
-
-    fetch('/api/calculators/savings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deposit, rate, years })
-    }).then(r => r.json()).then(res => {
-      this.state.lastSipData = res;
-      const tRes = document.getElementById('res-sip-total');
-      const dRes = document.getElementById('res-sip-deposited');
-      const gRes = document.getElementById('res-sip-gain');
-      const pRes = document.getElementById('res-sip-pct');
-      const desc = document.getElementById('res-sip-desc');
-
-      if (tRes) tRes.textContent = (res.future_value || 0).toLocaleString();
-      if (dRes) dRes.textContent = (res.total_deposited || 0).toLocaleString();
-      if (gRes) gRes.textContent = (res.interest_earned || 0).toLocaleString();
-      if (pRes) pRes.textContent = `+${res.growth_pct || 0}%`;
-      if (desc) {
-        desc.textContent = `Depositing ₹${(res.monthly_deposit || 0).toLocaleString()} every month for ${years} years (total deposited ₹${(res.total_deposited || 0).toLocaleString()}) generates ₹${(res.interest_earned || 0).toLocaleString()} in returns at ${rate}% p.a.`;
-      }
-
-      this.renderSavingsGrowthChart(res);
-    }).catch(e => console.warn('Savings growth calculation error:', e));
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.calculateSavingsGrowth();
   },
 
   resetSavingsGrowth: function() {
-    const dEl = document.getElementById('calc-sip-deposit');
-    const rEl = document.getElementById('calc-sip-rate');
-    const yEl = document.getElementById('calc-sip-years');
-    if (dEl) dEl.value = 5000;
-    if (rEl) rEl.value = 12;
-    if (yEl) yEl.value = 10;
-    this.calculateSavingsGrowth();
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.resetSavingsGrowth();
   },
 
   renderSavingsGrowthChart: function(res) {
-    const ctx = document.getElementById('calc-sip-chart');
-    if (!ctx || typeof Chart === 'undefined') return;
-    if (this.state.calcCharts && this.state.calcCharts.sip) {
-      this.state.calcCharts.sip.destroy();
-      this.state.calcCharts.sip = null;
-    }
-
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-    const gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.6)';
-
-    const schedule = res.yearly_schedule || [];
-    const labels = schedule.map(s => `Yr ${s.year}`);
-    const deposits = schedule.map(s => s.deposited);
-    const values = schedule.map(s => s.future_value);
-
-    this.state.calcCharts.sip = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels.length ? labels : ['Yr 1'],
-        datasets: [
-          {
-            label: 'Total Deposited',
-            data: deposits.length ? deposits : [res.total_deposited || 0],
-            borderColor: '#64748b',
-            borderDash: [3, 3],
-            pointRadius: 2,
-            borderWidth: 2,
-            fill: false
-          },
-          {
-            label: 'Projected Wealth',
-            data: values.length ? values : [res.future_value || 0],
-            borderColor: '#10b981',
-            backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.08)',
-            pointRadius: 3,
-            pointHoverRadius: 5,
-            borderWidth: 2.5,
-            fill: true,
-            tension: 0.25
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 12,
-              padding: 10,
-              color: textColor,
-              font: { size: 10, weight: '500' }
-            }
-          },
-          tooltip: {
-            callbacks: {
-              label: item => ` ${item.dataset.label}: ₹${item.parsed.y.toLocaleString()}`
-            }
-          }
-        },
-        scales: {
-          x: {
-            ticks: { color: textColor, font: { size: 10 } },
-            grid: { color: gridColor }
-          },
-          y: {
-            ticks: {
-              color: textColor,
-              font: { size: 10 },
-              callback: v => '₹' + (v >= 100000 ? (v / 100000).toFixed(1) + 'L' : v.toLocaleString())
-            },
-            grid: { color: gridColor }
-          }
-        }
-      }
-    });
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.renderSavingsGrowthChart(res);
   },
 
-  // 4. Inflation & Future Cost Calculator
   calculateInflation: function() {
-    const cEl = document.getElementById('calc-inf-cost');
-    const rEl = document.getElementById('calc-inf-rate');
-    const yEl = document.getElementById('calc-inf-years');
-    if (!cEl || !rEl || !yEl) return;
-    const cost = Math.max(0, parseFloat(cEl.value) || 0);
-    const rate = Math.max(0, parseFloat(rEl.value) || 0);
-    const years = Math.max(0, parseFloat(yEl.value) || 0);
-
-    fetch('/api/calculators/inflation', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cost, rate, years })
-    }).then(r => r.json()).then(res => {
-      const fRes = document.getElementById('res-inf-future');
-      const cDisp = document.getElementById('res-inf-current-display');
-      const iRes = document.getElementById('res-inf-increase');
-      const iPct = document.getElementById('res-inf-increase-pct');
-      const lBadge = document.getElementById('res-inf-loss-badge');
-      const retText = document.getElementById('res-inf-retention-text');
-      const retBar = document.getElementById('res-inf-retained-bar');
-      const lostBar = document.getElementById('res-inf-lost-bar');
-      const retVal = document.getElementById('res-inf-retained-val');
-      const lostVal = document.getElementById('res-inf-lost-val');
-      const desc = document.getElementById('res-inf-desc');
-
-      const futureCost = res.future_cost || 0;
-      const currentCost = res.current_cost || cost;
-      const priceInc = res.price_increase || Math.max(0, futureCost - currentCost);
-      const lossPct = res.purchasing_power_loss_pct || 0;
-      const retainedPct = Math.max(0, (100 - lossPct)).toFixed(1);
-      const incPct = currentCost > 0 ? ((priceInc / currentCost) * 100).toFixed(1) : '0.0';
-
-      if (fRes) fRes.textContent = futureCost.toLocaleString();
-      if (cDisp) cDisp.textContent = currentCost.toLocaleString();
-      if (iRes) iRes.textContent = priceInc.toLocaleString();
-      if (iPct) iPct.textContent = `(+${incPct}%)`;
-      if (lBadge) lBadge.textContent = `-${lossPct}%`;
-      if (retText) retText.textContent = `${retainedPct}% retained`;
-      if (retBar) retBar.style.width = `${retainedPct}%`;
-      if (lostBar) lostBar.style.width = `${lossPct}%`;
-      if (retVal) retVal.textContent = `${retainedPct}%`;
-      if (lostVal) lostVal.textContent = `${lossPct}%`;
-      if (desc) {
-        desc.textContent = `An item costing ₹${currentCost.toLocaleString()} today will require ₹${futureCost.toLocaleString()} in ${years} years at ${rate}% annual inflation (a +${incPct}% price increase).`;
-      }
-    }).catch(e => console.warn('Inflation calculation error:', e));
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.calculateInflation();
   },
 
   resetInflation: function() {
-    const cEl = document.getElementById('calc-inf-cost');
-    const rEl = document.getElementById('calc-inf-rate');
-    const yEl = document.getElementById('calc-inf-years');
-    if (cEl) cEl.value = 50000;
-    if (rEl) rEl.value = 6.0;
-    if (yEl) yEl.value = 10;
-    this.calculateInflation();
-  },
-
-  // Quizzes & Learning
-  startQuiz: function(lessonIdx) {
-    const lessonId = lessonIdx + 1;
-    fetch(`/api/learning/quizzes/${lessonId}`)
-      .then(r => r.json())
-      .then(res => {
-        this.state.quizState = {
-          lessonId: lessonId,
-          currentQ: 0,
-          score: 0,
-          questions: res.quizzes || []
-        };
-        const container = document.getElementById('quiz-active-container');
-        container.classList.remove('hidden');
-        this.renderCurrentQuestion();
-        container.scrollIntoView({ behavior: 'smooth' });
-      });
-  },
-
-  renderCurrentQuestion: function() {
-    const state = this.state.quizState;
-    const q = state.questions[state.currentQ];
-    if (!q) return;
-
-    document.getElementById('quiz-progress-text').textContent = `Question ${state.currentQ + 1} of ${state.questions.length}`;
-    document.getElementById('quiz-score-live').textContent = `Score: ${state.score}`;
-    document.getElementById('quiz-question-title').textContent = q.question;
-
-    const optList = document.getElementById('quiz-options-list');
-    optList.innerHTML = '';
-    document.getElementById('quiz-feedback-box').classList.add('hidden');
-    document.getElementById('quiz-next-btn').classList.add('hidden');
-
-    q.options.forEach((opt, idx) => {
-      optList.innerHTML += `
-        <button onclick="MoneyTrackApp.selectQuizOption(${idx})" class="quiz-opt-btn w-full p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-left text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-brand-500 transition">
-          ${opt}
-        </button>
-      `;
-    });
-  },
-
-  selectQuizOption: function(selectedIdx) {
-    const state = this.state.quizState;
-    const q = state.questions[state.currentQ];
-    const isCorrect = (selectedIdx === q.correct_index);
-
-    if (isCorrect) state.score++;
-    document.getElementById('quiz-score-live').textContent = `Score: ${state.score}`;
-
-    const buttons = document.querySelectorAll('.quiz-opt-btn');
-    buttons.forEach((btn, idx) => {
-      btn.disabled = true;
-      if (idx === q.correct_index) {
-        btn.classList.add('bg-brand-50', 'dark:bg-brand-900/40', 'border-brand-500', 'text-brand-700', 'dark:text-brand-300');
-      } else if (idx === selectedIdx && !isCorrect) {
-        btn.classList.add('bg-accent-rose/10', 'border-accent-rose', 'text-accent-rose');
-      }
-    });
-
-    const feedback = document.getElementById('quiz-feedback-box');
-    feedback.textContent = q.explanation;
-    feedback.classList.remove('hidden');
-
-    const nextBtn = document.getElementById('quiz-next-btn');
-    nextBtn.textContent = (state.currentQ + 1 < state.questions.length) ? 'Next Question' : 'Finish Quiz';
-    nextBtn.classList.remove('hidden');
-  },
-
-  nextQuestion: function() {
-    const state = this.state.quizState;
-    if (state.currentQ + 1 < state.questions.length) {
-      state.currentQ++;
-      this.renderCurrentQuestion();
-    } else {
-      // Completed!
-      fetch('/api/learning/quizzes/complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lesson_id: state.lessonId, score: state.score, total: state.questions.length })
-      }).then(() => {
-        alert(`Quiz Complete! Final Score: ${state.score} / ${state.questions.length}`);
-        document.getElementById('quiz-active-container').classList.add('hidden');
-        this.refreshAllData();
-      });
-    }
-  },
-
-  renderAchievements: function() {
-    const grid = document.getElementById('achievements-badges-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
-
-    this.state.achievements.forEach(ach => {
-      const stateStyle = ach.unlocked
-        ? 'border-brand-500/40 bg-brand-50/40 dark:bg-brand-950/20 text-slate-900 dark:text-white'
-        : 'border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/30 opacity-50';
-
-      grid.innerHTML += `
-        <div class="p-4 rounded-xl border ${stateStyle} space-y-2 text-center">
-          <div class="w-8 h-8 rounded-full bg-brand-600 text-white mx-auto flex items-center justify-center">
-            <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          </div>
-          <div class="font-bold text-xs">${ach.title}</div>
-          <p class="text-[10px] text-slate-400 leading-tight">${ach.desc}</p>
-        </div>
-      `;
-    });
+    if (window.MoneyTrackCalculators) MoneyTrackCalculators.resetInflation();
   },
 
   // Settings
@@ -4407,369 +3546,19 @@ const MoneyTrackApp = {
   // REAL-TIME ANALYTICS & FINANCIAL TRENDS
   // ==========================================
   initAnalytics: function() {
-    // Populate month filter dropdown with past 12 months
-    const monthSelect = document.getElementById('analytics-month-filter');
-    if (monthSelect) {
-      monthSelect.innerHTML = '';
-      const today = new Date();
-      let cur = new Date(today.getFullYear(), today.getMonth(), 1);
-      for (let i = 0; i < 12; i++) {
-        const y = cur.getFullYear();
-        const m = String(cur.getMonth() + 1).padStart(2, '0');
-        const mKey = `${y}-${m}`;
-        const lbl = cur.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        monthSelect.innerHTML += `<option value="${mKey}">${lbl}${i === 0 ? ' (Current)' : ''}</option>`;
-        cur.setMonth(cur.getMonth() - 1);
-      }
-    }
+    if (window.MoneyTrackAnalytics) MoneyTrackAnalytics.init(this);
   },
 
   onAnalyticsFilterChange: function() {
-    const accEl = document.getElementById('analytics-account-filter');
-    const monthEl = document.getElementById('analytics-month-filter');
-    if (accEl) this.state.analyticsState.accountId = accEl.value;
-    if (monthEl) this.state.analyticsState.monthYear = monthEl.value;
-    this.loadAnalyticsView();
-  },
-
-  setAnalyticsTrendMode: function(mode) {
-    this.state.analyticsState.trendMode = mode;
-    document.querySelectorAll('.trend-mode-btn').forEach(btn => {
-      btn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
-      btn.classList.add('text-slate-600', 'dark:text-slate-400');
-    });
-
-    const activeBtn = document.getElementById(`btn-trend-${mode}`);
-    if (activeBtn) {
-      activeBtn.classList.remove('text-slate-600', 'dark:text-slate-400');
-      activeBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
-    }
-
-    if (this.state.analyticsState.data) {
-      this.renderAnalyticsTrendLineChart(this.state.analyticsState.data);
-    }
+    if (window.MoneyTrackAnalytics) MoneyTrackAnalytics.onFilterChange(this);
   },
 
   loadAnalyticsView: function() {
-    const s = this.state.analyticsState;
-    const url = `/api/analytics/summary?account_id=${s.accountId || 'ALL'}&month_year=${s.monthYear || ''}`;
-
-    fetch(url)
-      .then(r => r.json())
-      .then(data => {
-        this.state.analyticsState.data = data;
-        const cur = data.currency || '₹';
-
-        // 1. KPI Cards
-        const incEl = document.getElementById('analytics-kpi-income');
-        const incDeltaEl = document.getElementById('analytics-kpi-income-delta');
-        const expEl = document.getElementById('analytics-kpi-expenses');
-        const expDeltaEl = document.getElementById('analytics-kpi-expense-delta');
-        const netEl = document.getElementById('analytics-kpi-net');
-        const netDeltaEl = document.getElementById('analytics-kpi-net-delta');
-        const savRateEl = document.getElementById('analytics-kpi-savings-rate');
-        const savEl = document.getElementById('analytics-kpi-savings');
-
-        if (incEl) incEl.textContent = Number(data.current.income || 0).toLocaleString();
-        if (incDeltaEl) {
-          const d = data.delta.income || 0;
-          const pct = data.delta.income_pct || 0;
-          incDeltaEl.textContent = `vs last month: ${d >= 0 ? '+' : ''}${cur}${d.toLocaleString()} (${pct >= 0 ? '+' : ''}${pct}%)`;
-          incDeltaEl.className = d >= 0 ? 'text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block' : 'text-[11px] font-semibold text-slate-500 block';
-        }
-
-        if (expEl) expEl.textContent = Number(data.current.expenses || 0).toLocaleString();
-        if (expDeltaEl) {
-          const d = data.delta.expenses || 0;
-          const pct = data.delta.expenses_pct || 0;
-          expDeltaEl.textContent = `vs last month: ${d >= 0 ? '+' : ''}${cur}${d.toLocaleString()} (${pct >= 0 ? '+' : ''}${pct}%)`;
-          expDeltaEl.className = d <= 0 ? 'text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block' : 'text-[11px] font-semibold text-rose-600 dark:text-rose-400 block';
-        }
-
-        if (netEl) netEl.textContent = Number(data.current.net_cashflow || 0).toLocaleString();
-        if (netDeltaEl) {
-          const net = data.current.net_cashflow || 0;
-          netDeltaEl.textContent = net >= 0 ? 'Positive Net Cashflow' : 'Negative Net Cashflow (Deficit)';
-          netDeltaEl.className = net >= 0 ? 'text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block' : 'text-[11px] font-semibold text-rose-600 dark:text-rose-400 block';
-        }
-
-        if (savRateEl) savRateEl.textContent = `${data.current.savings_rate || 0}%`;
-        if (savEl) {
-          const s = data.current.savings || 0;
-          const spct = data.delta.savings_pct || 0;
-          savEl.textContent = `Savings: ${cur}${s.toLocaleString()} (${spct >= 0 ? '+' : ''}${spct}%)`;
-        }
-
-        // 2. 50/30/20 Necessary vs Optional
-        const r = data.ratio_50_30_20;
-        const necEl = document.getElementById('analytics-needs-text');
-        const optEl = document.getElementById('analytics-wants-text');
-        const necBar = document.getElementById('analytics-needs-bar');
-        const optBar = document.getElementById('analytics-wants-bar');
-        const periodEl = document.getElementById('analytics-50-30-20-period');
-
-        if (periodEl) periodEl.textContent = `${data.current_month_label}`;
-        if (necEl) necEl.textContent = `Necessary Needs: ${r.necessary_pct}% (${cur}${Number(r.necessary_rupees || 0).toLocaleString()})`;
-        if (optEl) optEl.textContent = `Optional Wants: ${r.optional_pct}% (${cur}${Number(r.optional_rupees || 0).toLocaleString()})`;
-        if (necBar) necBar.style.width = `${r.necessary_pct}%`;
-        if (optBar) optBar.style.width = `${r.optional_pct}%`;
-
-        // 3. "What Changed?" English Summary Banner & Pills
-        const bannerEl = document.getElementById('analytics-mom-summary-banner');
-        const momSubEl = document.getElementById('analytics-mom-subtitle');
-        if (momSubEl) momSubEl.textContent = `Comparing ${data.current_month_label} vs ${data.previous_month_label}`;
-
-        if (bannerEl) {
-          const incDelta = data.delta.income;
-          const expDelta = data.delta.expenses;
-          const incText = incDelta > 0 ? `Income increased by ${cur}${incDelta.toLocaleString()} (${data.delta.income_pct}%)` : (incDelta < 0 ? `Income decreased by ${cur}${Math.abs(incDelta).toLocaleString()} (${Math.abs(data.delta.income_pct)}%)` : `Income remained unchanged`);
-          const expText = expDelta > 0 ? `Expenses increased by ${cur}${expDelta.toLocaleString()} (${data.delta.expenses_pct}%)` : (expDelta < 0 ? `Expenses decreased by ${cur}${Math.abs(expDelta).toLocaleString()} (${Math.abs(data.delta.expenses_pct)}%)` : `Expenses remained unchanged`);
-          bannerEl.textContent = `${incText}. ${expText}.`;
-        }
-
-        const momIncPill = document.getElementById('mom-income-pill');
-        const momExpPill = document.getElementById('mom-expense-pill');
-        const momSavPill = document.getElementById('mom-savings-pill');
-        const momNetPill = document.getElementById('mom-net-pill');
-
-        if (momIncPill) momIncPill.textContent = `${data.delta.income >= 0 ? '+' : ''}${cur}${Number(data.delta.income).toLocaleString()} (${data.delta.income_pct >= 0 ? '+' : ''}${data.delta.income_pct}%)`;
-        if (momExpPill) momExpPill.textContent = `${data.delta.expenses >= 0 ? '+' : ''}${cur}${Number(data.delta.expenses).toLocaleString()} (${data.delta.expenses_pct >= 0 ? '+' : ''}${data.delta.expenses_pct}%)`;
-        if (momSavPill) momSavPill.textContent = `${data.delta.savings >= 0 ? '+' : ''}${cur}${Number(data.delta.savings).toLocaleString()} (${data.delta.savings_pct >= 0 ? '+' : ''}${data.delta.savings_pct}%)`;
-        if (momNetPill) momNetPill.textContent = `${data.delta.net_cashflow >= 0 ? '+' : ''}${cur}${Number(data.delta.net_cashflow).toLocaleString()}`;
-
-        // 4. MoM Category Spending Table
-        const momTable = document.getElementById('analytics-mom-table-body');
-        if (momTable) {
-          momTable.innerHTML = '';
-          const cats = data.category_deltas || [];
-          if (cats.length === 0) {
-            momTable.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">No category spending records found for this period.</td></tr>`;
-          } else {
-            cats.forEach(c => {
-              const dAmt = c.delta;
-              const dPct = c.delta_pct;
-              const isUp = dAmt > 0;
-              const isDown = dAmt < 0;
-              const deltaColor = isDown ? 'text-emerald-600 dark:text-emerald-400' : (isUp ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500');
-              const trendBadge = isDown
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">Decreased</span>`
-                : (isUp
-                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">Increased</span>`
-                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Unchanged</span>`);
-
-              momTable.innerHTML += `
-                <tr>
-                  <td class="py-2.5 flex items-center space-x-2">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${c.color};"></span>
-                    <span class="font-bold text-slate-900 dark:text-white">${this.escapeHtml(c.name)}</span>
-                  </td>
-                  <td class="py-2.5 text-slate-500">${cur}${Number(c.last_month).toLocaleString()}</td>
-                  <td class="py-2.5 text-slate-900 dark:text-white font-semibold">${cur}${Number(c.this_month).toLocaleString()}</td>
-                  <td class="py-2.5 font-bold ${deltaColor}">${dAmt >= 0 ? '+' : ''}${cur}${Number(dAmt).toLocaleString()} (${dPct >= 0 ? '+' : ''}${dPct}%)</td>
-                  <td class="py-2.5 text-right">${trendBadge}</td>
-                </tr>
-              `;
-            });
-          }
-        }
-
-        // 5. Render Charts
-        this.renderAnalyticsCharts(data);
-      })
-      .catch(err => {
-        console.error("Error loading analytics summary:", err);
-      });
+    if (window.MoneyTrackAnalytics) MoneyTrackAnalytics.load(this);
   },
 
   renderAnalyticsCharts: function(data) {
-    this.renderCategoryExpenseChart(data);
-    this.renderAnalyticsTrendLineChart(data);
-  },
-
-  renderCategoryExpenseChart: function(data) {
-    const ctx = document.getElementById('analytics-chart-canvas');
-    if (!ctx || typeof Chart === 'undefined') return;
-
-    if (this.state.analyticsState.categoryChart) {
-      this.state.analyticsState.categoryChart.destroy();
-      this.state.analyticsState.categoryChart = null;
-    }
-
-    const categories = data.category_spending || [];
-    const breakdownEl = document.getElementById('analytics-category-breakdown');
-    if (breakdownEl) {
-      breakdownEl.innerHTML = '';
-      if (categories.length === 0) {
-        breakdownEl.innerHTML = `<div class="p-4 text-center text-slate-400 text-xs">No category expenses recorded for ${data.current_month_label}.</div>`;
-      } else {
-        categories.forEach(c => {
-          breakdownEl.innerHTML += `
-            <div class="p-2.5 rounded-xl border border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs">
-              <div class="flex items-center space-x-2">
-                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${c.color};"></span>
-                <span class="font-semibold text-slate-800 dark:text-slate-200">${this.escapeHtml(c.name)}</span>
-              </div>
-              <div class="text-right">
-                <span class="font-bold text-slate-900 dark:text-white">${data.currency}${Number(c.spent).toLocaleString()}</span>
-                <span class="text-[10px] text-slate-400 block">${c.percentage}%</span>
-              </div>
-            </div>
-          `;
-        });
-      }
-    }
-
-    const labels = categories.length > 0 ? categories.map(c => c.name) : ['No Expenses'];
-    const values = categories.length > 0 ? categories.map(c => c.spent) : [1];
-    const colors = categories.length > 0 ? categories.map(c => c.color || '#3b82f6') : ['#94a3b8'];
-
-    this.state.analyticsState.categoryChart = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: labels,
-        datasets: [{
-          data: values,
-          backgroundColor: colors,
-          borderWidth: 2,
-          borderColor: this.state.theme === 'dark' ? '#090d16' : '#ffffff'
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: function(item) {
-                if (categories.length === 0) return 'No Expenses Logged';
-                return ` ${item.label}: ${data.currency}${item.raw.toLocaleString()}`;
-              }
-            }
-          }
-        },
-        cutout: '68%'
-      }
-    });
-  },
-
-  renderAnalyticsTrendLineChart: function(data) {
-    const ctx = document.getElementById('analytics-trend-line-chart');
-    if (!ctx || typeof Chart === 'undefined') return;
-
-    if (this.state.analyticsState.lineChart) {
-      this.state.analyticsState.lineChart.destroy();
-      this.state.analyticsState.lineChart = null;
-    }
-
-    const mode = this.state.analyticsState.trendMode || 'income';
-    const isDark = this.state.theme === 'dark';
-    const gridColor = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(226, 232, 240, 0.8)';
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-
-    let chartData = {};
-    if (mode === 'comparison') {
-      const daily = data.daily_comparison || [];
-      chartData = {
-        labels: daily.map(d => `Day ${d.day}`),
-        datasets: [
-          {
-            label: `${data.current_month_label} Cumulative (₹)`,
-            data: daily.map(d => d.cum_curr_expense),
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.1)',
-            fill: true,
-            tension: 0.3,
-            borderWidth: 2.5,
-            pointRadius: 2
-          },
-          {
-            label: `${data.previous_month_label} Cumulative (₹)`,
-            data: daily.map(d => d.cum_prev_expense),
-            borderColor: '#94a3b8',
-            borderDash: [5, 5],
-            backgroundColor: 'transparent',
-            fill: false,
-            tension: 0.3,
-            borderWidth: 2,
-            pointRadius: 1
-          }
-        ]
-      };
-    } else {
-      const history = data.trend_history || [];
-      let label = 'Monthly Income (₹)';
-      let color = '#10b981';
-      let bg = 'rgba(16, 185, 129, 0.1)';
-      let values = history.map(h => h.income);
-
-      if (mode === 'expense') {
-        label = 'Monthly Expenses (₹)';
-        color = '#f43f5e';
-        bg = 'rgba(244, 63, 94, 0.1)';
-        values = history.map(h => h.expenses);
-      } else if (mode === 'savings') {
-        label = 'Monthly Savings (₹)';
-        color = '#3b82f6';
-        bg = 'rgba(59, 130, 246, 0.1)';
-        values = history.map(h => h.savings);
-      }
-
-      chartData = {
-        labels: history.map(h => h.label),
-        datasets: [{
-          label: label,
-          data: values,
-          borderColor: color,
-          backgroundColor: bg,
-          fill: true,
-          tension: 0.35,
-          borderWidth: 2.5,
-          pointRadius: 4,
-          pointBackgroundColor: color
-        }]
-      };
-    }
-
-    this.state.analyticsState.lineChart = new Chart(ctx, {
-      type: 'line',
-      data: chartData,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: true,
-            position: 'top',
-            labels: { color: textColor, boxWidth: 12, font: { size: 11, weight: 'bold' } }
-          },
-          tooltip: {
-            callbacks: {
-              label: function(item) {
-                return ` ${item.dataset.label}: ${data.currency}${Number(item.raw).toLocaleString()}`;
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: textColor, font: { size: 10 } }
-          },
-          y: {
-            grid: { color: gridColor },
-            ticks: {
-              color: textColor,
-              font: { size: 10 },
-              callback: function(v) {
-                if (v >= 1000) return `${data.currency}${(v / 1000).toFixed(0)}k`;
-                return `${data.currency}${v}`;
-              }
-            }
-          }
-        }
-      }
-    });
+    if (window.MoneyTrackAnalytics && data) MoneyTrackAnalytics.renderAll(this, data);
   },
 
   initChart: function() {

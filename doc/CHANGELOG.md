@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.8-beta] - 2026-12-05
+
+### Changed
+- **Analytics & Financial Trends Rebuild (Real-Time, Line-Chart Driven & Modular):**
+  - **Backend Analytics Accuracy (`app/services/financial_service.py` & `app/routes/api.py`):**
+    - Updated `FinancialService.get_analytics_summary()` to return `necessary_optional_trend`, `category_trends`, `what_changed`, `month_options`, `latest_active_month`, `has_any_data`, and `has_period_activity`.
+    - Added explicit `unclassified_rupees`, `unclassified_pct`, and `has_unclassified` handling in `ratio_50_30_20` instead of silently forcing untagged/debt/savings expenses into Necessary or Optional.
+    - Enhanced `what_changed` plain-English insights to cover total spending shifts, necessary/optional shifts, top category changes, and honest insufficient-data explanations.
+    - Wrapped `/api/analytics/summary` error handling in `app/routes/api.py` to return a clean JSON error without exposing technical details.
+  - **Clean Modular UI (`templates/components/analytics/analytics_view.html` & `static/js/analytics.js`):**
+    - Rebuilt `#view-analytics` with dedicated Loading, Error, and Empty states (including a jump button to the latest month with activity when available).
+    - Replaced static bars/doughnut clutter with a 6-month **Necessary vs Optional Spending Ratio** line graph and an **Expense Distribution** multi-category line graph (strictly expense records only, excluding income, transfers, and zero-expense categories).
+    - Rebuilt **What Changed?** with plain-English insight cards and a clean category comparison table.
+  - **Verification:** Added tests `test_11_analytics_unclassified_and_trends_exclude_income`, `test_12_what_changed_insights_and_insufficient_data`, and `test_13_analytics_ui_and_api_contract` in `tests/test_money_calendar_and_analytics.py`; full suite passes 104/104 tests.
+
+---
+
+## [0.8.7-beta] - 2026-12-05
+
+### Changed
+- **Dashboard UI/UX Redesign (Modern, Minimal & Modular):**
+  - **Modular Component Architecture:** Extracted `#view-dashboard` into 5 reusable Jinja2 partial templates under `templates/components/dashboard/` (`overview_header.html`, `kpi_cards.html`, `charts_row.html`, `health_budgets_row.html`, `activity_alerts_row.html`) and a dedicated client controller `static/js/dashboard.js` (`MoneyTrackDashboard`).
+  - **Overview Header & Account Scope:** Added Quick Actions bar (`Add Income`, `Add Expense`, `Transfer`, `Report`), Portfolio Net Worth summary chip, consolidated `All Accounts` switcher option (`?account_id=ALL`), and compact scannable Account Mini-Cards strip.
+  - **KPI & Visual Hierarchy:** Refined 4 KPI summary cards (`Current Balance`, `Total Income`, `Total Expenses`, `Net Savings`) with `tabular-nums` alignment and Month-over-Month delta pills.
+  - **Offline Chart.js Visualizations:** Added a 6-month **Cashflow Overview** grouped bar + net savings line chart and upgraded **Spending Breakdown** to a theme-aware Chart.js doughnut with category progress micro-bars and dynamic Spending Insight callout.
+  - **Recent Transactions & Goals Snapshot:** Added a **Recent Transactions** widget with quick edit actions and a **Savings Goals Snapshot** widget with quick deposit actions alongside **Category Budget Limits** and **Alerts & Watchlist**.
+  - **Backend API Enrichment (`GET /api/dashboard`):** Added additive fields (`recent_transactions`, `cashflow_trend`, `goals`, `portfolio_summary`, `mom_delta`, `mom_current`, `current_month_label`) and `account_id=ALL` support while preserving all existing response keys.
+  - **Verification:** Added `test_api_dashboard_extended_widgets_and_all_scope` in `tests/test_dashboard_analytics_and_alerts.py`; full suite passes 102/102 tests.
+- **Financial Calculators & Wealth Planning UI/UX Redesign:**
+  - **Decluttered Information Architecture:** Reorganized `#view-tools` into 4 focused sections (`Overview`, `Calculators`, `Wealth Planning`, `My Plans`) backed by modular partials in `templates/components/tools/` (`overview.html`, `calculators_workspace.html`, `wealth_workspace.html`, `my_plans.html`) and `static/js/calculators.js` (`MoneyTrackCalculators`).
+  - **Focused Split-Pane Workspaces:** Displays one active calculator at a time in a 12-column split (essential inputs + example selector + collapsed advanced/beginner guides on the left; results, plain-English summary, and Chart.js visualizations on the right), removing multi-colored gradient clutter and repeated buttons.
+  - **My Plans (Offline Saved Scenarios):** Added local `localStorage` plan saving, reloading, and deletion scoped by user profile while preserving all backend API endpoints (`/api/calculators/*`) and mathematical formulas.
+  - **Verification:** Added UI render assertions in `tests/test_api.py`; full suite passes 101/101 tests.
+
+### Removed
+- **Learn & Quizzes Feature:**
+  - Removed the `Learn & Quizzes` sidebar navigation item and `#view-learn` section from `templates/index.html`.
+  - Removed quiz state, `/api/learning/*` fetches, and quiz/achievement UI handlers from `static/js/app.js`.
+  - Removed `/api/learning/lessons`, `/api/learning/quizzes/*`, and `/api/learning/achievements` endpoints from `app/routes/api.py` (while preserving existing SQLite database tables non-destructively for backward compatibility).
+  - Updated `tests/test_api.py` (`test_learn_and_quizzes_removed`) and `tests/test_e2e_workflows.py`; full suite passes 101/101 tests.
+
+---
+
 ## [0.8.6-beta] - 2026-11-21
 
 ### Added

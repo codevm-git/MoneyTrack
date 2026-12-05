@@ -1,14 +1,12 @@
 from flask import Blueprint, request, jsonify, Response, session
-from app.services.financial_service import FinancialService
+from app.services.financial_service import FinancialService, paise_to_rupees
 from app.services.calculator_service import calculate_emi, calculate_compound_interest, calculate_inflation, calculate_savings_growth
-from app.services.learning_service import LearningService
 from app.services.backup_service import BackupService
 import json
 from datetime import datetime, timedelta
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
 fin_service = FinancialService()
-learn_service = LearningService()
 backup_service = BackupService()
 
 def get_current_profile_id():
@@ -138,7 +136,8 @@ def get_dashboard():
     profile_id = get_current_profile_id()
     account_param = request.args.get('account_id')
     account_id = None
-    if account_param and account_param != 'ALL' and account_param.lower() != 'null' and account_param != '':
+    is_all_accounts = (account_param == 'ALL')
+    if account_param and not is_all_accounts and account_param.lower() != 'null' and account_param != '':
         try:
             account_id = int(account_param)
         except ValueError:
@@ -146,20 +145,31 @@ def get_dashboard():
 
     user = fin_service.get_user_profile(profile_id)
     accounts = fin_service.get_accounts(profile_id)
-    
+
     # Identify primary account
     primary_acc = next((a for a in accounts if a.get('is_default') or a.get('is_primary')), None)
     if not primary_acc and accounts:
         primary_acc = accounts[0]
     primary_id = int(primary_acc['id']) if primary_acc else None
 
-    # Determine active account: use explicitly requested account_id, or default to primary account
-    active_account_id = account_id if account_id is not None else primary_id
+    # Determine active account: 'ALL', explicitly requested account_id, or default to primary account
+    if is_all_accounts:
+        active_account_id = 'ALL'
+    else:
+        active_account_id = account_id if account_id is not None else primary_id
 
     # Build individual account-wise & wallet-wise summaries
     account_summaries = []
+    total_assets_paise = 0
+    total_liabilities_paise = 0
     for acc in accounts:
         aid = int(acc['id'])
+        bal_paise = acc.get('current_balance_paise', 0)
+        if acc.get('account_type') == 'credit_card':
+            total_liabilities_paise += bal_paise
+        else:
+            total_assets_paise += bal_paise
+
         acc_totals = fin_service.get_ledger_totals(profile_id, account_id=aid)
         acc_health = fin_service.calculate_health_score(profile_id, account_id=aid)
         account_summaries.append({
@@ -172,6 +182,7 @@ def get_dashboard():
             'icon': acc.get('icon', 'bank'),
             'is_default': bool(acc.get('is_default')),
             'is_primary': bool(acc.get('is_default')),
+            'is_savings_wallet': bool(acc.get('is_savings_wallet')),
             'initial_balance': acc.get('initial_balance', 0),
             'current_balance': acc.get('current_balance', 0),
             'income': acc_totals['income'],
@@ -194,6 +205,17 @@ def get_dashboard():
     spending_insight = fin_service.generate_spending_insights(profile_id, account_id=active_account_id)
     alerts = fin_service.get_financial_alerts(profile_id, account_id=active_account_id)
     diagnostics = fin_service.run_system_diagnostics(profile_id)
+    recent_transactions = fin_service.get_transactions(profile_id, account_id=active_account_id)[:6]
+    goals = fin_service.get_goals(profile_id)
+    analytics_summary = fin_service.get_analytics_summary(profile_id, account_id=active_account_id)
+
+    net_worth_paise = total_assets_paise - total_liabilities_paise
+    portfolio_summary = {
+        'total_assets': paise_to_rupees(total_assets_paise),
+        'total_liabilities': paise_to_rupees(total_liabilities_paise),
+        'net_worth': paise_to_rupees(net_worth_paise),
+        'accounts_count': len(accounts)
+    }
 
     return jsonify({
         'user': user,
@@ -207,7 +229,14 @@ def get_dashboard():
         'health': health,
         'spending_insight': spending_insight,
         'alerts': alerts,
-        'diagnostics': diagnostics
+        'diagnostics': diagnostics,
+        'recent_transactions': recent_transactions,
+        'goals': goals,
+        'cashflow_trend': analytics_summary.get('trend_history', []),
+        'mom_delta': analytics_summary.get('delta', {}),
+        'mom_current': analytics_summary.get('current', {}),
+        'current_month_label': analytics_summary.get('current_month_label', ''),
+        'portfolio_summary': portfolio_summary
     })
 
 # --- Accounts & Account Types ---
@@ -595,8 +624,11 @@ def get_analytics_summary():
     profile_id = get_current_profile_id()
     account_id = request.args.get('account_id')
     month_year = request.args.get('month_year')
-    data = fin_service.get_analytics_summary(profile_id, account_id=account_id, month_year=month_year)
-    return jsonify(data)
+    try:
+        data = fin_service.get_analytics_summary(profile_id, account_id=account_id, month_year=month_year)
+        return jsonify(data)
+    except Exception:
+        return jsonify({'error': 'Unable to load analytics right now.'}), 500
 
 # --- Financial Planner (Simulations & Affordability) ---
 @api_bp.route('/simulate/baseline', methods=['GET'])
@@ -679,42 +711,6 @@ def calc_savings_api():
         return jsonify(calculate_savings_growth(d, r, t))
     except Exception as e:
         return jsonify({'error': str(e)}), 400
-
-# --- Learning & Quizzes ---
-@api_bp.route('/learning/lessons', methods=['GET'])
-def list_lessons():
-    lessons = learn_service.get_lessons()
-    return jsonify({'lessons': lessons})
-
-@api_bp.route('/learning/quizzes/<int:lesson_id>', methods=['GET'])
-def get_quizzes(lesson_id):
-    quizzes = learn_service.get_quizzes_for_lesson(lesson_id)
-    return jsonify({'quizzes': quizzes})
-
-@api_bp.route('/learning/quizzes/submit', methods=['POST'])
-def submit_quiz_answer():
-    profile_id = get_current_profile_id()
-    data = request.get_json() or {}
-    quiz_id = data.get('quiz_id')
-    selected_idx = data.get('selected_index')
-    res = learn_service.submit_quiz_answer(profile_id, quiz_id, selected_idx)
-    return jsonify(res)
-
-@api_bp.route('/learning/quizzes/complete', methods=['POST'])
-def complete_quiz():
-    profile_id = get_current_profile_id()
-    data = request.get_json() or {}
-    lesson_id = data.get('lesson_id')
-    score = int(data.get('score', 0))
-    total = int(data.get('total', 3))
-    learn_service.record_quiz_completion(profile_id, lesson_id, score, total)
-    return jsonify({'success': True})
-
-@api_bp.route('/learning/achievements', methods=['GET'])
-def list_achievements():
-    profile_id = get_current_profile_id()
-    achs = learn_service.get_achievements(profile_id)
-    return jsonify({'achievements': achs})
 
 # --- Settings & Offline Backup ---
 @api_bp.route('/settings/profile', methods=['GET'])
