@@ -8,6 +8,7 @@ sample_ui/
 vendor/
 issues/
 git-key.txt
+description of project/
 
 # Python Byte-compiled / Cached Files
 __pycache__/
