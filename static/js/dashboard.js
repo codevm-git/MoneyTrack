@@ -1,207 +1,546 @@
 /**
- * MoneyTrack Modular Dashboard Controller
- * Renders all Dashboard UI components cleanly with zero external dependencies.
+ * MoneyTrack Dashboard Engine (Fast, Clean, 100% Offline)
+ * - Direct app reference binding (fixes window.MoneyTrackApp undefined bug)
+ * - Component-scoped instant updates (no unnecessary full-dashboard re-renders)
+ * - Cached theme tokens & zero-allocation pointermove hover scrubbing
+ * - Guarded ResizeObserver (only redraws on real >=2px size changes when visible)
+ * - Monotone Cubic Hermite Spline SVG line graph + inline KPI sparklines
+ * - Redesigned Spending Breakdown (All | Needs | Wants proportional bar)
+ * - Persistent eye/eye-off privacy masking across all Dashboard values
  */
 (function(global) {
   'use strict';
 
-  const ACCOUNT_TYPE_ICONS = {
-    savings: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 3l9 5H3l9-5z"/></svg>',
-    current: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6z"/></svg>',
-    cash: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
-    credit_card: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
-    wallet: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M20 7h-7m-4 0H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 13h.01"/></svg>',
-    investment: '<svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
-  };
+  const MASK_TEXT = '••••••';
+  const PRIVACY_STORAGE_KEY = 'moneytrack_dashboard_privacy';
+  const inrFull = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  const inrExact = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  function formatMoney(currency, value, decimals = 0) {
-    const num = Number(value || 0);
-    return `${currency}${num.toLocaleString('en-IN', {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals
-    })}`;
+  function loadPrivacyPref() {
+    try {
+      return localStorage.getItem(PRIVACY_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function savePrivacyPref(val) {
+    try {
+      localStorage.setItem(PRIVACY_STORAGE_KEY, val ? 'true' : 'false');
+    } catch (_) { /* ignore */ }
+  }
+
+  function formatMoney(currency, val, decimals = 0) {
+    const num = Number(val || 0);
+    const abs = Math.abs(num);
+    const formatted = decimals > 0 ? inrExact.format(abs) : inrFull.format(Math.round(abs));
+    return `${num < 0 ? '-' : ''}${currency}${formatted}`;
+  }
+
+  function formatCompact(currency, val) {
+    const num = Number(val || 0);
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    if (abs >= 10000000) return `${sign}${currency}${(abs / 10000000).toFixed(1).replace(/\.0$/, '')}Cr`;
+    if (abs >= 100000) return `${sign}${currency}${(abs / 100000).toFixed(1).replace(/\.0$/, '')}L`;
+    if (abs >= 1000) return `${sign}${currency}${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+    return `${sign}${currency}${Math.round(abs)}`;
+  }
+
+  function formatDateShort(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    const parts = iso.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return iso;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[parts[1] - 1] || ''} ${parts[2]}, ${parts[0]}`;
+  }
+
+  function pctDelta(curr, prev) {
+    if (!prev) return curr === 0 ? 0 : null;
+    return ((curr - prev) / Math.abs(prev)) * 100;
+  }
+
+  function maskCurrencyInText(text) {
+    if (!text) return '';
+    return String(text).replace(/(?:₹|\$|€|£|¥|Rs\.?)\s?[\d,]+(?:\.\d+)?/gi, MASK_TEXT);
+  }
+
+  // Monotone Cubic Hermite Spline (Fritsch-Carlson)
+  function buildMonotonePath(pts) {
+    const n = pts.length;
+    if (n === 0) return '';
+    if (n === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    if (n === 2) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} L ${pts[1].x.toFixed(1)} ${pts[1].y.toFixed(1)}`;
+
+    const dx = new Array(n - 1);
+    const dy = new Array(n - 1);
+    const m = new Array(n - 1);
+    for (let i = 0; i < n - 1; i++) {
+      dx[i] = pts[i + 1].x - pts[i].x;
+      dy[i] = pts[i + 1].y - pts[i].y;
+      m[i] = dx[i] === 0 ? 0 : dy[i] / dx[i];
+    }
+
+    const tangents = new Array(n).fill(0);
+    tangents[0] = m[0];
+    tangents[n - 1] = m[n - 2];
+
+    for (let i = 1; i < n - 1; i++) {
+      tangents[i] = (m[i - 1] * m[i] <= 0) ? 0 : (m[i - 1] + m[i]) / 2;
+    }
+
+    for (let i = 0; i < n - 1; i++) {
+      if (m[i] === 0) {
+        tangents[i] = 0;
+        tangents[i + 1] = 0;
+      } else {
+        const a = tangents[i] / m[i];
+        const b = tangents[i + 1] / m[i];
+        const s = a * a + b * b;
+        if (s > 9) {
+          const t = 3 / Math.sqrt(s);
+          tangents[i] = t * a * m[i];
+          tangents[i + 1] = t * b * m[i];
+        }
+      }
+    }
+
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const h = dx[i] / 3;
+      d += ` C ${(pts[i].x + h).toFixed(1)} ${(pts[i].y + tangents[i] * h).toFixed(1)}, ${(pts[i + 1].x - h).toFixed(1)} ${(pts[i + 1].y - tangents[i + 1] * h).toFixed(1)}, ${pts[i + 1].x.toFixed(1)} ${pts[i + 1].y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function niceTicks(maxVal, count = 4) {
+    if (maxVal <= 0) return { max: 10000, ticks: [0, 2500, 5000, 7500, 10000] };
+    const rough = maxVal / count;
+    const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+    const frac = rough / pow;
+    const niceFrac = frac <= 1 ? 1 : (frac <= 2 ? 2 : (frac <= 2.5 ? 2.5 : (frac <= 5 ? 5 : 10)));
+    const step = niceFrac * pow;
+    const max = Math.ceil(maxVal / step) * step;
+    const ticks = [];
+    for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(Math.round(v));
+    return { max, ticks };
+  }
+
+  function positionSegmentThumb(container) {
+    if (!container) return;
+    const thumb = container.querySelector('.mt-segmented__thumb');
+    const active = container.querySelector('.mt-segmented__btn.is-active');
+    if (!thumb || !active || active.offsetWidth === 0) return;
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+  }
+
+  function syncAllThumbs() {
+    document.querySelectorAll('.mt-dash .mt-segmented').forEach(positionSegmentThumb);
+  }
+
+  function txIconSVG(type) {
+    if (type === 'income') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+    }
+    if (type === 'transfer') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
   }
 
   const MoneyTrackDashboard = {
-    charts: {
-      cashflow: null,
-      spending: null
+    privacyMasked: loadPrivacyPref(),
+    chartMode: 'cashflow',   // 'cashflow' | 'networth' | 'expenses'
+    chartRange: 6,           // 3 | 6 | 12
+    hiddenSeries: new Set(),
+    breakdownFilter: 'all',  // 'all' | 'necessary' | 'optional'
+    highlightedCategory: null,
+    searchQuery: '',
+    lastChartGeom: null,
+    _app: null,
+    _data: null,
+    _themeTokens: null,
+    _lastRenderedAccountId: null,
+    _accountsSig: null,
+    _lastHoverIdx: -1,
+    _lastStageW: 0,
+    _lastStageH: 0,
+    _resizeObserver: null,
+    _chartHitboxBound: false,
+    _chartAnimRaf: null,
+
+    getApp: function() {
+      return this._app || global.MoneyTrackApp || null;
+    },
+
+    getData: function() {
+      if (this._data) return this._data;
+      const app = this.getApp();
+      return (app && app.state && app.state.activeDashboardData) || null;
+    },
+
+    getThemeTokens: function(forceRefresh = false) {
+      if (this._themeTokens && !forceRefresh) return this._themeTokens;
+      const isDark = document.documentElement.classList.contains('dark');
+      this._themeTokens = isDark
+        ? { brand: '#10b981', expense: '#fb7185', sky: '#38bdf8', violet: '#a78bfa', amber: '#fbbf24' }
+        : { brand: '#059669', expense: '#e11d48', sky: '#0284c7', violet: '#7c3aed', amber: '#d97706' };
+      return this._themeTokens;
+    },
+
+    maskMoney: function(currency, value, decimals = 0) {
+      if (this.privacyMasked) return MASK_TEXT;
+      return formatMoney(currency, value, decimals);
+    },
+
+    togglePrivacyMask: function() {
+      this.privacyMasked = !this.privacyMasked;
+      savePrivacyPref(this.privacyMasked);
+      this.syncPrivacyButtons();
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && data) {
+        this.render(app, data);
+      }
+    },
+
+    syncPrivacyButtons: function() {
+      const app = this.getApp();
+      const isDashboard = !app || !app.state || app.state.currentTab === 'dashboard';
+      ['dash-privacy-toggle-desktop', 'dash-privacy-toggle-mobile'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.toggle('hidden', !isDashboard);
+        const eyeOpen = btn.querySelector('.icon-eye-open');
+        const eyeOff = btn.querySelector('.icon-eye-off');
+        if (eyeOpen) eyeOpen.classList.toggle('hidden', this.privacyMasked);
+        if (eyeOff) eyeOff.classList.toggle('hidden', !this.privacyMasked);
+        btn.setAttribute('aria-pressed', this.privacyMasked ? 'true' : 'false');
+        btn.setAttribute('title', this.privacyMasked ? 'Show amounts' : 'Hide amounts');
+      });
+    },
+
+    // Component-scoped control handlers (instant response, zero full-dashboard re-render)
+    setChartMode: function(mode) {
+      if (!['cashflow', 'networth', 'expenses'].includes(mode)) return;
+      if (this.chartMode === mode && this.hiddenSeries.size === 0) return;
+      this.chartMode = mode;
+      this.hiddenSeries.clear();
+      document.querySelectorAll('#mt-chart-mode-seg .mt-segmented__btn').forEach(btn => {
+        const active = btn.dataset.chartMode === mode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      positionSegmentThumb(document.getElementById('mt-chart-mode-seg'));
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && data) {
+        this.renderHeroLineGraph(app, data, true);
+      }
+    },
+
+    setChartRange: function(range) {
+      const r = Number(range);
+      if (![3, 6, 12].includes(r) || this.chartRange === r) return;
+      this.chartRange = r;
+      document.querySelectorAll('#mt-chart-range-seg .mt-segmented__btn').forEach(btn => {
+        const active = Number(btn.dataset.range) === r;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      positionSegmentThumb(document.getElementById('mt-chart-range-seg'));
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && data) {
+        this.renderHeroLineGraph(app, data, true);
+      }
+    },
+
+    setBreakdownFilter: function(filter) {
+      if (!['all', 'necessary', 'optional'].includes(filter) || this.breakdownFilter === filter) return;
+      this.breakdownFilter = filter;
+      this.highlightedCategory = null;
+      this.syncBreakdownTabs();
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && data) {
+        this.renderSpendingBreakdown(app, data);
+      }
+    },
+
+    syncBreakdownTabs: function() {
+      document.querySelectorAll('#breakdown-filter-tabs .mt-segmented__btn').forEach(btn => {
+        const active = btn.dataset.bf === this.breakdownFilter;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      positionSegmentThumb(document.getElementById('breakdown-filter-tabs'));
+    },
+
+    setTransactionSearch: function(query) {
+      const next = String(query || '');
+      if (this.searchQuery === next) return;
+      this.searchQuery = next;
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && data) {
+        const selectedAid = String(data.selected_account_id || app.state.selectedDashboardAccountId || 'ALL');
+        const activeAcc = selectedAid === 'ALL'
+          ? null
+          : (data.account_summaries || []).find(a => String(a.id) === selectedAid) || null;
+        this.renderRecentTransactions(app, data, selectedAid, activeAcc);
+      }
+    },
+
+    restoreAlerts: function() {
+      const app = this.getApp();
+      const data = this.getData();
+      if (app && app.state) {
+        app.state.dismissedAlertIds.clear();
+        if (data) this.renderAlertsAndNotifications(app, data);
+      }
+    },
+
+    getMonthlySeries: function(data) {
+      if (Array.isArray(data.monthly_series_12m) && data.monthly_series_12m.length > 0) {
+        return data.monthly_series_12m;
+      }
+      return (data.cashflow_trend || []).map(m => ({
+        month_year: m.month_year || m.label,
+        short: (m.label || '').split(' ')[0],
+        full: m.label || '',
+        income: Number(m.income || 0),
+        expenses: Number(m.expenses || 0),
+        net: Number(m.savings || (Number(m.income || 0) - Number(m.expenses || 0))),
+        necessary: 0,
+        optional: 0,
+        net_worth: 0
+      }));
+    },
+
+    ensureResizeObserver: function() {
+      if (this._resizeObserver) return;
+      const stage = document.getElementById('mt-line-chart-stage');
+      if (!stage || typeof ResizeObserver === 'undefined') return;
+      let raf = null;
+      this._resizeObserver = new ResizeObserver(() => {
+        if (raf) cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => {
+          if (stage.offsetParent === null) return;
+          const rect = stage.getBoundingClientRect();
+          const w = Math.round(rect.width);
+          const h = Math.round(rect.height);
+          if (w < 100 || (Math.abs(w - this._lastStageW) < 2 && Math.abs(h - this._lastStageH) < 2)) {
+            return;
+          }
+          const app = this.getApp();
+          const data = this.getData();
+          if (app && data) {
+            this.renderHeroLineGraph(app, data);
+          }
+          syncAllThumbs();
+        });
+      });
+      this._resizeObserver.observe(stage);
+    },
+
+    onShown: function() {
+      requestAnimationFrame(() => {
+        syncAllThumbs();
+        const app = this.getApp();
+        const data = this.getData();
+        if (app && data) {
+          this.renderHeroLineGraph(app, data);
+        }
+      });
     },
 
     render: function(app, data) {
-      if (!data) return;
+      if (!app || !data) return;
+      this._app = app;
+      this._data = data;
+      this.getThemeTokens(true);
+
       const selectedAid = String(data.selected_account_id || app.state.selectedDashboardAccountId || 'ALL');
+      if (this._lastRenderedAccountId !== selectedAid) {
+        this.highlightedCategory = null;
+        this._lastRenderedAccountId = selectedAid;
+      }
+
       const summaries = data.account_summaries || [];
       const activeAcc = selectedAid === 'ALL'
         ? null
         : summaries.find(a => String(a.id) === selectedAid) || null;
 
+      this.syncPrivacyButtons();
       this.renderAccountSwitcher(app, data, selectedAid, activeAcc);
       this.renderKpiCards(app, data, activeAcc, selectedAid);
-      this.renderCashflowChart(app, data);
-      this.renderSpendingDonut(app, data);
+      this.renderHeroLineGraph(app, data);
       this.renderHealthScore(app, data);
+      this.renderSpendingBreakdown(app, data);
       this.renderBudgets(app, data);
       this.renderRecentTransactions(app, data, selectedAid, activeAcc);
       this.renderGoalsSnapshot(app, data);
       this.renderAlertsAndNotifications(app, data);
+
+      this.ensureResizeObserver();
     },
 
     renderAccountSwitcher: function(app, data, selectedAid, activeAcc) {
       const currency = (app.state.user && app.state.user.currency) || '₹';
       const summaries = data.account_summaries || [];
 
-      // Portfolio Net Worth Chip
+      const activeBadge = document.getElementById('dash-active-account-badge');
+      const subtitleEl = document.getElementById('dash-account-subtitle');
+      const healthScore = (data.health && data.health.score !== undefined) ? data.health.score : 0;
+      const txTotal = activeAcc
+        ? activeAcc.transaction_count
+        : summaries.reduce((s, a) => s + Number(a.transaction_count || 0), 0);
+
+      if (activeBadge) {
+        activeBadge.textContent = selectedAid === 'ALL'
+          ? 'All Accounts'
+          : (activeAcc ? `${activeAcc.name}${activeAcc.is_primary ? ' · Primary' : ''}` : 'Account');
+      }
+      if (subtitleEl) {
+        const scopeText = selectedAid === 'ALL'
+          ? `${summaries.length} accounts combined`
+          : (activeAcc ? `Scoped to ${activeAcc.name}` : 'Selected account');
+        subtitleEl.textContent = `${scopeText} · Health ${healthScore}/100 · ${txTotal} ${txTotal === 1 ? 'entry' : 'entries'}`;
+      }
+
       const netWorthEl = document.getElementById('dash-portfolio-networth');
       if (netWorthEl && data.portfolio_summary) {
         const nw = Number(data.portfolio_summary.net_worth || 0);
-        netWorthEl.textContent = `${nw < 0 ? '-' : ''}${formatMoney(currency, Math.abs(nw))}`;
-        netWorthEl.className = `font-bold tabular-nums ${nw < 0 ? 'text-accent-rose' : 'text-slate-900 dark:text-white'}`;
+        netWorthEl.textContent = this.privacyMasked ? MASK_TEXT : formatMoney(currency, nw);
+        netWorthEl.className = `mt-tabular ${!this.privacyMasked && nw < 0 ? 'is-neg' : ''}`;
       }
 
-      // Account Selector Pills (All Accounts + Individual Accounts)
-      const pillsContainer = document.getElementById('dash-account-selector-pills');
-      if (pillsContainer) {
-        const isAllSelected = selectedAid === 'ALL';
-        const allBtnClass = isAllSelected
-          ? 'bg-brand-600 text-white shadow-sm border border-brand-600'
-          : 'bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-brand-500/60';
-
-        let pillsHtml = `
-          <button type="button" onclick="MoneyTrackApp.selectDashboardAccount('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center space-x-1.5 ${allBtnClass}">
-            <span>All Accounts</span>
-          </button>
-        `;
-
-        summaries.forEach(acc => {
-          const isSelected = String(acc.id) === selectedAid;
-          const activeClass = isSelected
-            ? 'bg-brand-600 text-white shadow-sm border border-brand-600'
-            : 'bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-brand-500/60';
-          const primaryTag = acc.is_primary
-            ? `<span class="px-1.5 py-0.5 text-[9px] rounded font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400'}">PRIMARY</span>`
-            : '';
-          pillsHtml += `
-            <button type="button" onclick="MoneyTrackApp.selectDashboardAccount('${acc.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center space-x-1.5 ${activeClass}">
-              <span>${app.escapeHtml(acc.name)}</span>
-              ${primaryTag}
-            </button>
-          `;
-        });
-        pillsContainer.innerHTML = pillsHtml;
-      }
-
-      // Compact Account Mini-Cards Strip
-      const summaryGrid = document.getElementById('dash-accounts-summary-grid');
-      if (summaryGrid) {
-        if (summaries.length === 0) {
-          summaryGrid.innerHTML = `
-            <div class="col-span-full p-4 rounded-2xl border border-dashed border-gray-200 dark:border-slate-800 text-center text-xs text-slate-400">
-              No accounts yet. Create one in Money &amp; Transactions to get started.
-            </div>
-          `;
-        } else {
-          let cardsHtml = '';
+      // Rebuild segmented tabs only if the account list actually changed
+      const segContainer = document.getElementById('mt-account-segmented');
+      if (segContainer) {
+        const sig = summaries.map(a => `${a.id}:${a.name}`).join('|');
+        if (this._accountsSig !== sig) {
+          this._accountsSig = sig;
+          let html = '<span class="mt-segmented__thumb" aria-hidden="true"></span>';
+          html += `<button type="button" class="mt-segmented__btn" data-account="ALL" role="tab" aria-selected="false" onclick="MoneyTrackApp.selectDashboardAccount('ALL')">All Accounts</button>`;
           summaries.forEach(acc => {
-            const isSelected = String(acc.id) === selectedAid;
-            const icon = ACCOUNT_TYPE_ICONS[acc.account_type] || ACCOUNT_TYPE_ICONS.savings;
+            const safeId = app.escapeHtml(String(acc.id));
+            html += `<button type="button" class="mt-segmented__btn" data-account="${safeId}" role="tab" aria-selected="false" onclick="MoneyTrackApp.selectDashboardAccount('${safeId}')">${app.escapeHtml(acc.name)}</button>`;
+          });
+          segContainer.innerHTML = html;
+        }
+        segContainer.querySelectorAll('.mt-segmented__btn').forEach(btn => {
+          const isSel = btn.dataset.account === selectedAid;
+          btn.classList.toggle('is-active', isSel);
+          btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        });
+        positionSegmentThumb(segContainer);
+      }
+
+      // Account mini-cards strip
+      const strip = document.getElementById('dash-accounts-summary-grid');
+      if (strip) {
+        if (summaries.length === 0) {
+          strip.innerHTML = '<div class="mt-empty-inline" style="grid-column: 1 / -1;">No accounts yet. Create one in Money &amp; Transactions.</div>';
+        } else {
+          strip.innerHTML = summaries.map(acc => {
+            const isSel = String(acc.id) === selectedAid;
             const isCredit = acc.account_type === 'credit_card';
             const bal = Number(acc.current_balance || 0);
-            const balLabel = isCredit
-              ? (bal > 0 ? 'Outstanding due' : 'Paid in full')
-              : (bal < 0 ? 'Overdrawn' : 'Available');
-            const balColor = isCredit
-              ? (bal > 0 ? 'text-accent-rose' : 'text-brand-600 dark:text-brand-400')
-              : (bal < 0 ? 'text-accent-rose' : 'text-slate-900 dark:text-white');
-            const borderClass = isSelected
-              ? 'ring-1 ring-brand-500 border-brand-500 bg-brand-50/30 dark:bg-brand-950/20'
-              : 'border-gray-200/90 dark:border-slate-800/90 bg-white dark:bg-slate-950 hover:border-gray-300 dark:hover:border-slate-700';
-
-            const tagBadge = acc.is_primary
-              ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">PRIMARY</span>'
-              : (acc.is_savings_wallet
-                ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">GOAL</span>'
-                : '');
-
-            cardsHtml += `
-              <div onclick="MoneyTrackApp.selectDashboardAccount('${acc.id}')" class="dash-card dash-card-interactive p-3.5 rounded-2xl border ${borderClass} cursor-pointer shadow-sm flex flex-col justify-between gap-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center space-x-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-white" style="background-color: ${app.escapeHtml(acc.color || '#3b82f6')}">${icon}</span>
-                    <div class="min-w-0">
-                      <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${app.escapeHtml(acc.name)}</div>
-                      <div class="text-[10px] text-slate-400 truncate">${app.escapeHtml(acc.type_label)}</div>
+            const isNeg = isCredit ? bal > 0 : bal < 0;
+            const tag = acc.is_primary
+              ? '<span class="mt-account-tag">Primary</span>'
+              : (acc.is_savings_wallet ? '<span class="mt-account-tag mt-account-tag--goal">Goal</span>' : '');
+            const targetScope = isSel ? 'ALL' : String(acc.id);
+            return `
+              <button type="button" class="mt-account-card ${isSel ? 'is-selected' : ''}" onclick="MoneyTrackApp.selectDashboardAccount('${app.escapeHtml(targetScope)}')">
+                <div class="mt-account-card__left">
+                  <span class="mt-account-dot" style="background: ${app.escapeHtml(acc.color || '#10b981')};"></span>
+                  <div style="min-width:0;">
+                    <div class="mt-account-card__name">
+                      <span>${app.escapeHtml(acc.name)}</span>
+                      ${tag}
                     </div>
-                  </div>
-                  <div class="flex items-center space-x-1.5 shrink-0">
-                    ${tagBadge}
-                    ${isSelected ? '<span class="w-2 h-2 rounded-full bg-brand-500"></span>' : ''}
+                    <div class="mt-account-card__type">${app.escapeHtml(acc.type_label || acc.account_type)}</div>
                   </div>
                 </div>
-                <div class="flex items-baseline justify-between pt-1 border-t border-gray-100 dark:border-slate-800/70">
-                  <span class="text-sm font-bold ${balColor} tabular-nums">${bal < 0 && !isCredit ? '-' : ''}${formatMoney(currency, Math.abs(bal), 2)}</span>
-                  <span class="text-[10px] text-slate-400 font-medium">${balLabel}</span>
-                </div>
-              </div>
+                <strong class="mt-account-card__bal mt-tabular ${!this.privacyMasked && isNeg ? 'is-neg' : ''}">${this.maskMoney(currency, bal, 2)}</strong>
+              </button>
             `;
-          });
-          summaryGrid.innerHTML = cardsHtml;
-        }
-      }
-
-      // Active Account Context Header
-      const activeBadge = document.getElementById('dash-active-account-badge');
-      const subtitleEl = document.getElementById('dash-account-subtitle');
-      if (activeBadge) {
-        if (selectedAid === 'ALL') {
-          activeBadge.textContent = 'All Accounts';
-        } else if (activeAcc) {
-          activeBadge.textContent = `${activeAcc.name}${activeAcc.is_primary ? ' (Primary)' : ''}`;
-        }
-      }
-      if (subtitleEl) {
-        if (selectedAid === 'ALL') {
-          subtitleEl.textContent = `Consolidated financial cockpit across ${summaries.length} accounts & wallets.`;
-        } else if (activeAcc) {
-          subtitleEl.textContent = `Scoped to ${activeAcc.name} · Health score ${activeAcc.health_score}/100 · ${activeAcc.transaction_count} transactions`;
+          }).join('');
         }
       }
     },
 
+    renderSparkline: function(svgId, values, color, fillId) {
+      const svg = document.getElementById(svgId);
+      if (!svg) return;
+      const w = 88;
+      const h = 24;
+      const pad = 3;
+      if (!values || values.length === 0) {
+        svg.innerHTML = '';
+        return;
+      }
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const span = max - min || 1;
+      const pts = values.map((v, i) => ({
+        x: pad + (i / Math.max(1, values.length - 1)) * (w - pad * 2),
+        y: h - pad - ((v - min) / span) * (h - pad * 2)
+      }));
+      const d = buildMonotonePath(pts);
+      const areaD = `${d} L ${pts[pts.length - 1].x.toFixed(1)} ${h} L ${pts[0].x.toFixed(1)} ${h} Z`;
+      const last = pts[pts.length - 1];
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="${areaD}" fill="url(#${fillId})" />
+        <path d="${d}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2" fill="${color}" />
+      `;
+    },
+
     renderKpiCards: function(app, data, activeAcc, selectedAid) {
       const totals = data.totals || {};
-      const incomeValEl = document.getElementById('dash-income-val');
-      const expenseValEl = document.getElementById('dash-expense-val');
-      const savingsValEl = document.getElementById('dash-savings-val');
-      const balanceValEl = document.getElementById('dash-balance-val');
-      const savRateEl = document.getElementById('dash-savings-rate');
+      const netBalance = Number(totals.total_balance !== undefined ? totals.total_balance : (totals.balance || 0));
+      const income = Number(totals.income || 0);
+      const expenses = Number(totals.expenses || 0);
+      const savings = Number(totals.savings || 0);
+      const savRate = Number(totals.savings_rate || 0);
 
-      const netBalance = totals.total_balance !== undefined ? totals.total_balance : (totals.balance || 0);
-      if (incomeValEl) incomeValEl.textContent = Number(totals.income || 0).toLocaleString('en-IN');
-      if (expenseValEl) expenseValEl.textContent = Number(totals.expenses || 0).toLocaleString('en-IN');
-      if (savingsValEl) savingsValEl.textContent = Number(totals.savings || 0).toLocaleString('en-IN');
-      if (balanceValEl) balanceValEl.textContent = Number(netBalance || 0).toLocaleString('en-IN');
-      if (savRateEl && totals.savings_rate !== undefined) {
-        savRateEl.textContent = totals.savings_rate;
-      }
+      document.querySelectorAll('.dash-kpi-currency').forEach(el => {
+        el.classList.toggle('hidden', this.privacyMasked);
+      });
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = this.privacyMasked ? MASK_TEXT : inrFull.format(Math.round(val));
+      };
+      setText('dash-balance-val', netBalance);
+      setText('dash-income-val', income);
+      setText('dash-expense-val', expenses);
+      setText('dash-savings-val', savings);
 
       const isCredit = activeAcc && activeAcc.account_type === 'credit_card';
       const balLabel = document.getElementById('dash-balance-label');
-      const balSubtext = document.getElementById('dash-balance-subtext');
+      const balSub = document.getElementById('dash-balance-subtext');
       const balPill = document.getElementById('dash-balance-pill');
-      if (balLabel) {
-        balLabel.textContent = isCredit ? 'Outstanding Due' : (selectedAid === 'ALL' ? 'Liquid Cash Total' : 'Current Balance');
-      }
-      if (balSubtext) {
-        balSubtext.textContent = isCredit
+      if (balLabel) balLabel.textContent = isCredit ? 'Outstanding Due' : (activeAcc ? `${activeAcc.name} Balance` : 'Net Balance');
+      if (balSub) {
+        balSub.textContent = isCredit
           ? (netBalance > 0 ? 'Card balance due' : 'Paid in full')
-          : (netBalance < 0 ? 'Account overdrawn' : 'Available balance');
+          : (activeAcc ? (activeAcc.type_label || 'Account balance') : 'Liquid across accounts');
       }
       if (balPill) {
         balPill.textContent = isCredit ? 'Liability' : (selectedAid === 'ALL' ? 'Portfolio' : 'Available');
-        balPill.className = isCredit
-          ? 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-accent-rose/10 text-accent-rose'
-          : 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        balPill.className = `mt-delta-pill ${isCredit ? 'mt-delta-pill--neg' : 'mt-delta-pill--neutral'}`;
       }
 
       const incSub = document.getElementById('dash-income-subtext');
@@ -209,264 +548,411 @@
       if (incSub) incSub.textContent = selectedAid === 'ALL' ? 'All account inflows' : 'Account inflows';
       if (expSub) expSub.textContent = selectedAid === 'ALL' ? 'All account outflows' : 'Account outflows';
 
-      // Optional MoM trend badges if current/previous month activity exists
       const mom = data.mom_delta || {};
-      const momCurr = data.mom_current || {};
-      const incTrendEl = document.getElementById('dash-income-trend-pill');
-      const expTrendEl = document.getElementById('dash-expense-trend-pill');
-
-      if (incTrendEl) {
-        if (momCurr.transaction_count > 0 && mom.income_pct !== undefined && mom.income_pct !== 0) {
-          const pos = mom.income_pct > 0;
-          incTrendEl.textContent = `${pos ? '+' : ''}${mom.income_pct}% MoM`;
-          incTrendEl.className = `px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 tabular-nums ${pos ? 'bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
-          incTrendEl.classList.remove('hidden');
+      const momPrev = data.mom_previous || {};
+      const incPill = document.getElementById('dash-income-trend-pill');
+      if (incPill) {
+        if (Number(momPrev.income || 0) > 0 && mom.income_pct !== undefined && mom.income_pct !== 0) {
+          const pos = Number(mom.income_pct) > 0;
+          incPill.textContent = `${pos ? '+' : ''}${Number(mom.income_pct).toFixed(0)}% MoM`;
+          incPill.className = `mt-delta-pill ${pos ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
         } else {
-          incTrendEl.classList.add('hidden');
+          incPill.textContent = 'Steady';
+          incPill.className = 'mt-delta-pill mt-delta-pill--neutral';
         }
       }
 
-      if (expTrendEl) {
-        if (momCurr.transaction_count > 0 && mom.expenses_pct !== undefined && mom.expenses_pct !== 0) {
-          const up = mom.expenses_pct > 0;
-          expTrendEl.textContent = `${up ? '+' : ''}${mom.expenses_pct}% MoM`;
-          expTrendEl.className = `px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 tabular-nums ${up ? 'bg-accent-rose/10 text-accent-rose' : 'bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'}`;
-          expTrendEl.classList.remove('hidden');
+      const expPill = document.getElementById('dash-expense-trend-pill');
+      if (expPill) {
+        if (Number(momPrev.expenses || 0) > 0 && mom.expenses_pct !== undefined && mom.expenses_pct !== 0) {
+          const up = Number(mom.expenses_pct) > 0;
+          expPill.textContent = `${up ? '+' : ''}${Number(mom.expenses_pct).toFixed(0)}% MoM`;
+          expPill.className = `mt-delta-pill ${up ? 'mt-delta-pill--neg' : 'mt-delta-pill--pos'}`;
         } else {
-          expTrendEl.classList.add('hidden');
+          expPill.textContent = expenses === 0 ? (this.privacyMasked ? MASK_TEXT : '0 spent') : 'Steady';
+          expPill.className = 'mt-delta-pill mt-delta-pill--neutral';
         }
       }
+
+      const savRateEl = document.getElementById('dash-savings-rate');
+      const savPill = document.getElementById('dash-savings-rate-pill');
+      if (savRateEl) savRateEl.textContent = savRate;
+      if (savPill) {
+        savPill.className = `mt-delta-pill ${savRate >= 20 ? 'mt-delta-pill--pos' : (savRate >= 0 ? 'mt-delta-pill--neutral' : 'mt-delta-pill--neg')}`;
+      }
+
+      const last6 = this.getMonthlySeries(data).slice(-6);
+      const t = this.getThemeTokens();
+      this.renderSparkline('mt-spark-balance', last6.map(d => d.net_worth), t.violet, 'mt-sg-bal');
+      this.renderSparkline('mt-spark-income', last6.map(d => d.income), t.brand, 'mt-sg-inc');
+      this.renderSparkline('mt-spark-expense', last6.map(d => d.expenses), t.expense, 'mt-sg-exp');
+      this.renderSparkline('mt-spark-savings', last6.map(d => d.net), t.sky, 'mt-sg-sav');
     },
 
-    renderCashflowChart: function(app, data) {
-      const canvas = document.getElementById('dash-cashflow-chart');
-      const emptyEl = document.getElementById('dash-cashflow-empty');
-      if (!canvas || typeof Chart === 'undefined') return;
-
-      if (this.charts.cashflow) {
-        this.charts.cashflow.destroy();
-        this.charts.cashflow = null;
+    getChartSeriesConfig: function() {
+      const t = this.getThemeTokens();
+      if (this.chartMode === 'networth') {
+        return {
+          title: 'Net Worth Trajectory',
+          primaryKey: 'net_worth',
+          series: [{ key: 'net_worth', label: 'Net Worth', color: t.brand, area: true }]
+        };
       }
-
-      const trend = data.cashflow_trend || [];
-      const hasActivity = trend.some(m => (m.income || 0) > 0 || (m.expenses || 0) > 0);
-      if (!hasActivity) {
-        if (emptyEl) emptyEl.classList.remove('hidden');
-        return;
-      }
-      if (emptyEl) emptyEl.classList.add('hidden');
-
-      const currency = (app.state.user && app.state.user.currency) || '₹';
-      const isDark = app.state.theme === 'dark';
-      const gridColor = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(226, 232, 240, 0.8)';
-      const textColor = isDark ? '#94a3b8' : '#64748b';
-
-      this.charts.cashflow = new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels: trend.map(m => m.label),
-          datasets: [
-            {
-              type: 'line',
-              label: 'Net Savings',
-              data: trend.map(m => m.savings || 0),
-              borderColor: '#3b82f6',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              borderWidth: 2,
-              pointRadius: 3,
-              pointHoverRadius: 5,
-              pointBackgroundColor: '#3b82f6',
-              tension: 0.35,
-              order: 0
-            },
-            {
-              label: 'Income',
-              data: trend.map(m => m.income || 0),
-              backgroundColor: isDark ? 'rgba(34, 197, 94, 0.85)' : 'rgba(22, 163, 74, 0.85)',
-              borderRadius: 6,
-              barPercentage: 0.65,
-              categoryPercentage: 0.7,
-              order: 1
-            },
-            {
-              label: 'Expenses',
-              data: trend.map(m => m.expenses || 0),
-              backgroundColor: isDark ? 'rgba(244, 63, 94, 0.75)' : 'rgba(244, 63, 94, 0.8)',
-              borderRadius: 6,
-              barPercentage: 0.65,
-              categoryPercentage: 0.7,
-              order: 2
-            }
+      if (this.chartMode === 'expenses') {
+        return {
+          title: 'Expense Pace',
+          primaryKey: 'expenses',
+          series: [
+            { key: 'expenses', label: 'Total Spend', color: t.expense, area: true },
+            { key: 'necessary', label: 'Necessary', color: t.sky, area: false },
+            { key: 'optional', label: 'Optional', color: t.amber, area: false }
           ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 320 },
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: isDark ? '#0f172a' : '#ffffff',
-              titleColor: isDark ? '#f8fafc' : '#0f172a',
-              bodyColor: isDark ? '#cbd5e1' : '#334155',
-              borderColor: isDark ? '#1e293b' : '#e2e8f0',
-              borderWidth: 1,
-              padding: 10,
-              callbacks: {
-                label: function(ctx) {
-                  return ` ${ctx.dataset.label}: ${formatMoney(currency, ctx.raw)}`;
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              border: { display: false },
-              ticks: { color: textColor, font: { size: 11 } }
-            },
-            y: {
-              beginAtZero: true,
-              border: { display: false },
-              grid: { color: gridColor, drawTicks: false },
-              ticks: {
-                color: textColor,
-                font: { size: 11 },
-                padding: 8,
-                callback: function(v) {
-                  if (v >= 100000) return `${currency}${(v / 100000).toFixed(1)}L`;
-                  if (v >= 1000) return `${currency}${(v / 1000).toFixed(0)}k`;
-                  return `${currency}${v}`;
-                }
-              }
-            }
-          }
-        }
-      });
+        };
+      }
+      return {
+        title: 'Cashflow Overview',
+        primaryKey: 'income',
+        series: [
+          { key: 'income', label: 'Income', color: t.brand, area: true },
+          { key: 'expenses', label: 'Expenses', color: t.expense, area: false },
+          { key: 'net', label: 'Net Savings', color: t.sky, area: false }
+        ]
+      };
     },
 
-    renderSpendingDonut: function(app, data) {
+    renderHeroLineGraph: function(app, data, animate = false) {
+      const stage = document.getElementById('mt-line-chart-stage');
+      const svg = document.getElementById('mt-line-chart-svg');
+      const emptyEl = document.getElementById('mt-chart-empty');
+      const legendEl = document.getElementById('mt-chart-legend');
+      const statsEl = document.getElementById('mt-chart-stats-bar');
+      const titleEl = document.getElementById('mt-chart-title');
+      const headlineEl = document.getElementById('mt-chart-headline-val');
+      const deltaEl = document.getElementById('mt-chart-headline-delta');
+      const monthTagEl = document.getElementById('mt-chart-active-month-tag');
+      if (!stage || !svg) return;
+
+      this._lastHoverIdx = -1;
+      const tooltip = document.getElementById('mt-chart-tooltip');
+      if (tooltip) tooltip.classList.add('hidden');
+
       const currency = (app.state.user && app.state.user.currency) || '₹';
-      const canvas = document.getElementById('dash-spending-chart');
-      const legendContainer = document.getElementById('dashboard-spending-legend');
-      const topCatLbl = document.getElementById('donut-top-category-lbl');
-      const centerTotalEl = document.getElementById('donut-center-total');
-      const insightEl = document.getElementById('dashboard-spending-insight-text');
+      const fullSeries = this.getMonthlySeries(data);
+      const slice = fullSeries.slice(-this.chartRange);
+      const config = this.getChartSeriesConfig();
 
-      const catSpendings = data.category_spending || [];
-      const totalSpent = catSpendings.reduce((sum, c) => sum + (c.spent || 0), 0);
+      if (titleEl) titleEl.textContent = config.title;
+      if (monthTagEl) monthTagEl.textContent = '';
 
-      if (centerTotalEl) {
-        centerTotalEl.textContent = formatMoney(currency, totalSpent);
-      }
+      // Sync chart control tabs & sliding thumbs
+      document.querySelectorAll('#mt-chart-mode-seg .mt-segmented__btn').forEach(btn => {
+        const active = btn.dataset.chartMode === this.chartMode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('#mt-chart-range-seg .mt-segmented__btn').forEach(btn => {
+        const active = Number(btn.dataset.range) === this.chartRange;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      positionSegmentThumb(document.getElementById('mt-chart-mode-seg'));
+      positionSegmentThumb(document.getElementById('mt-chart-range-seg'));
 
-      if (insightEl) {
-        insightEl.textContent = data.spending_insight || 'Analyzing actual monthly spending trends...';
-      }
+      const activeSeries = config.series.filter(s => !this.hiddenSeries.has(s.key));
+      const displaySeries = activeSeries.length ? activeSeries : [config.series[0]];
 
-      if (this.charts.spending) {
-        this.charts.spending.destroy();
-        this.charts.spending = null;
-      }
-
-      const isDark = app.state.theme === 'dark';
-      if (canvas && typeof Chart !== 'undefined') {
-        const hasData = catSpendings.length > 0 && totalSpent > 0;
-        const labels = hasData ? catSpendings.map(c => c.name) : ['No Expenses'];
-        const values = hasData ? catSpendings.map(c => c.spent) : [1];
-        const colors = hasData
-          ? catSpendings.map(c => c.color || '#3b82f6')
-          : [isDark ? '#1e293b' : '#e2e8f0'];
-
-        this.charts.spending = new Chart(canvas, {
-          type: 'doughnut',
-          data: {
-            labels: labels,
-            datasets: [{
-              data: values,
-              backgroundColor: colors,
-              borderWidth: 2,
-              borderColor: isDark ? '#020617' : '#ffffff',
-              hoverOffset: hasData ? 4 : 0
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '73%',
-            animation: { duration: 320 },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                enabled: hasData,
-                backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                titleColor: isDark ? '#f8fafc' : '#0f172a',
-                bodyColor: isDark ? '#cbd5e1' : '#334155',
-                borderColor: isDark ? '#1e293b' : '#e2e8f0',
-                borderWidth: 1,
-                callbacks: {
-                  label: function(item) {
-                    const pct = catSpendings[item.dataIndex]?.percentage || 0;
-                    return ` ${item.label}: ${formatMoney(currency, item.raw)} (${Math.round(pct)}%)`;
-                  }
-                }
-              }
+      if (legendEl) {
+        legendEl.innerHTML = config.series.map(s => {
+          const isShown = displaySeries.some(d => d.key === s.key);
+          return `
+            <button type="button" class="mt-legend-pill ${isShown ? '' : 'is-muted'}" data-series-key="${s.key}">
+              <span class="mt-legend-swatch" style="background: ${s.color};"></span>
+              <span>${s.label}</span>
+            </button>
+          `;
+        }).join('');
+        legendEl.querySelectorAll('.mt-legend-pill').forEach(btn => {
+          btn.onclick = () => {
+            const key = btn.dataset.seriesKey;
+            if (this.hiddenSeries.has(key)) {
+              this.hiddenSeries.delete(key);
+            } else if (config.series.filter(s => !this.hiddenSeries.has(s.key)).length > 1) {
+              this.hiddenSeries.add(key);
             }
-          }
+            this.renderHeroLineGraph(app, data);
+          };
         });
       }
 
-      if (legendContainer) {
-        if (catSpendings.length === 0) {
-          legendContainer.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">No expenses recorded for this selection yet.</div>';
-          if (topCatLbl) topCatLbl.textContent = 'None (0%)';
-        } else {
-          const topCat = catSpendings[0];
-          if (topCatLbl) {
-            topCatLbl.textContent = `${topCat.name} (${Math.round(topCat.percentage)}%)`;
-          }
-          let html = '';
-          catSpendings.forEach(cat => {
-            const pct = Math.max(0, Math.min(100, Math.round(cat.percentage)));
-            html += `
-              <div class="space-y-1">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center space-x-2 min-w-0">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${app.escapeHtml(cat.color || '#3b82f6')}"></span>
-                    <span class="text-slate-700 dark:text-slate-200 font-medium truncate">${app.escapeHtml(cat.name)}</span>
-                  </div>
-                  <div class="flex items-center space-x-2 shrink-0 tabular-nums">
-                    <span class="text-[11px] text-slate-400">${pct}%</span>
-                    <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(currency, cat.spent)}</span>
-                  </div>
-                </div>
-                <div class="w-full h-1 rounded-full bg-gray-100 dark:bg-slate-800 overflow-hidden">
-                  <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${app.escapeHtml(cat.color || '#3b82f6')};"></div>
-                </div>
-              </div>
-            `;
-          });
-          legendContainer.innerHTML = html;
+      // Headline & delta badge
+      const primaryVals = slice.map(d => Number(d[config.primaryKey] || 0));
+      const latest = slice[slice.length - 1] || { income: 0, expenses: 0, net: 0, net_worth: 0 };
+      const earliest = slice[0] || { income: 0, expenses: 0, net: 0, net_worth: 0 };
+      let headlineFormatted = this.maskMoney(currency, 0);
+
+      if (this.chartMode === 'networth') {
+        headlineFormatted = this.maskMoney(currency, latest.net_worth);
+        const diff = Number(latest.net_worth || 0) - Number(earliest.net_worth || 0);
+        const pct = Number(earliest.net_worth || 0) > 0 ? ((diff / Number(earliest.net_worth)) * 100).toFixed(1) : null;
+        if (deltaEl) {
+          deltaEl.className = `mt-delta-pill ${diff >= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
+          deltaEl.textContent = pct !== null
+            ? `${diff >= 0 ? '+' : ''}${pct}% over ${this.chartRange}M`
+            : (this.privacyMasked ? `${this.chartRange}M trend` : `${diff >= 0 ? '+' : ''}${formatCompact(currency, diff)}`);
+        }
+      } else if (this.chartMode === 'expenses') {
+        const sum = slice.reduce((a, b) => a + Number(b.expenses || 0), 0);
+        headlineFormatted = this.maskMoney(currency, sum);
+        const avg = slice.length > 0 ? sum / slice.length : 0;
+        const lastDiff = pctDelta(Number(latest.expenses || 0), avg);
+        if (deltaEl) {
+          deltaEl.className = `mt-delta-pill ${(lastDiff || 0) <= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
+          deltaEl.textContent = lastDiff !== null ? `${lastDiff >= 0 ? '+' : ''}${lastDiff.toFixed(0)}% vs avg` : 'Tracking';
+        }
+      } else {
+        const totalNet = slice.reduce((a, b) => a + Number(b.net || 0), 0);
+        const totalInc = slice.reduce((a, b) => a + Number(b.income || 0), 0);
+        const rate = totalInc > 0 ? Math.round((totalNet / totalInc) * 100) : 0;
+        headlineFormatted = this.maskMoney(currency, totalNet);
+        if (deltaEl) {
+          deltaEl.className = `mt-delta-pill ${totalNet >= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
+          deltaEl.textContent = `${rate}% net margin`;
         }
       }
+      if (headlineEl) headlineEl.textContent = headlineFormatted;
+
+      // Period stats footer
+      if (statsEl) {
+        const high = primaryVals.length ? Math.max(...primaryVals) : 0;
+        const avg = primaryVals.length ? primaryVals.reduce((a, b) => a + b, 0) / primaryVals.length : 0;
+        const latestVal = primaryVals.length ? primaryVals[primaryVals.length - 1] : 0;
+        statsEl.innerHTML = `
+          <div class="mt-chart-stat-item"><span>Peak (${this.chartRange}M)</span><strong>${this.maskMoney(currency, high)}</strong></div>
+          <div class="mt-chart-stat-item"><span>Average / mo</span><strong>${this.maskMoney(currency, avg)}</strong></div>
+          <div class="mt-chart-stat-item"><span>Current Month</span><strong>${this.maskMoney(currency, latestVal)}</strong></div>
+        `;
+      }
+
+      // Empty state check (mutually exclusive with SVG graph)
+      const maxAbs = Math.max(0, ...slice.flatMap(d => displaySeries.map(s => Math.abs(Number(d[s.key] || 0)))));
+      if (slice.length === 0 || maxAbs === 0) {
+        svg.innerHTML = '';
+        svg.classList.add('hidden');
+        if (emptyEl) {
+          emptyEl.classList.remove('hidden');
+          emptyEl.style.display = 'flex';
+        }
+        this.lastChartGeom = null;
+        return;
+      }
+      svg.classList.remove('hidden');
+      if (emptyEl) {
+        emptyEl.classList.add('hidden');
+        emptyEl.style.display = 'none';
+      }
+
+      const rect = stage.getBoundingClientRect();
+      const W = Math.max(300, Math.round(rect.width || 640));
+      const H = Math.max(200, Math.round(rect.height || 260));
+      this._lastStageW = Math.round(rect.width || 0);
+      this._lastStageH = Math.round(rect.height || 0);
+
+      const pad = { top: 16, right: 14, bottom: 26, left: this.privacyMasked ? 44 : 52 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+      const maxAny = Math.max(0, ...slice.flatMap(d => displaySeries.map(s => Number(d[s.key] || 0))));
+      const minAny = Math.min(0, ...slice.flatMap(d => displaySeries.map(s => Number(d[s.key] || 0))));
+      const rangeTop = niceTicks(Math.max(100, maxAny * 1.08), 4);
+      const yMin = minAny < 0 ? minAny * 1.12 : 0;
+      const yMax = rangeTop.max;
+      const ySpan = yMax - yMin || 1;
+
+      const xAt = (i) => pad.left + (i / Math.max(1, slice.length - 1)) * plotW;
+      const yAt = (v) => pad.top + plotH - ((v - yMin) / ySpan) * plotH;
+
+      const gridHTML = rangeTop.ticks.map(t => {
+        const y = yAt(t).toFixed(1);
+        const label = this.privacyMasked ? '••••' : formatCompact(currency, t);
+        return `<line class="mt-chart-grid-line" x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" /><text class="mt-chart-axis-text" x="${pad.left - 10}" y="${Number(y) + 4}" text-anchor="end">${label}</text>`;
+      }).join('');
+
+      const xLabelHTML = slice.map((d, i) => `<text class="mt-chart-axis-text" data-x-idx="${i}" x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : (i === slice.length - 1 ? 'end' : 'middle')}">${app.escapeHtml(d.short)}</text>`).join('');
+
+      const gradDefs = displaySeries.filter(s => s.area).map((s, idx) => `<linearGradient id="mtAreaGrad-${idx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.color}" stop-opacity="0.20"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join('');
+
+      const areaPaths = [];
+      const linePaths = [];
+      const seriesPoints = {};
+      const baselineY = yAt(Math.max(0, yMin));
+
+      displaySeries.forEach((s, idx) => {
+        const pts = slice.map((d, i) => ({ x: xAt(i), y: yAt(Number(d[s.key] || 0)) }));
+        seriesPoints[s.key] = pts;
+        const dPath = buildMonotonePath(pts);
+        if (s.area) {
+          areaPaths.push(`<path d="${dPath} L ${pts[pts.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z" fill="url(#mtAreaGrad-${idx})" />`);
+        }
+        const endPt = pts[pts.length - 1];
+        linePaths.push(`<path class="mt-chart-series-line" d="${dPath}" stroke="${s.color}" /><circle cx="${endPt.x.toFixed(1)}" cy="${endPt.y.toFixed(1)}" r="3.2" fill="${s.color}" />`);
+      });
+
+      if (this._chartAnimRaf) {
+        cancelAnimationFrame(this._chartAnimRaf);
+        this._chartAnimRaf = null;
+      }
+
+      const prefersReduced = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const shouldAnimate = animate && !prefersReduced;
+
+      svg.innerHTML = `<defs>${gradDefs}<clipPath id="mtRevealClip"><rect id="mtRevealClipRect" x="${pad.left - 4}" y="0" width="${shouldAnimate ? 0 : plotW + 16}" height="${H}" /></clipPath></defs>${gridHTML}${xLabelHTML}<g clip-path="url(#mtRevealClip)">${areaPaths.join('')}${linePaths.join('')}</g><line id="mt-chart-crosshair" class="mt-chart-crosshair" x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" style="opacity:0;" /><g id="mt-chart-hover-nodes"></g>`;
+
+      if (shouldAnimate) {
+        const clipRect = document.getElementById('mtRevealClipRect');
+        if (clipRect) {
+          const targetW = plotW + 16;
+          const start = performance.now();
+          const dur = 360;
+          const step = (now) => {
+            const p = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            clipRect.setAttribute('width', (targetW * eased).toFixed(1));
+            if (p < 1) {
+              this._chartAnimRaf = requestAnimationFrame(step);
+            } else {
+              this._chartAnimRaf = null;
+            }
+          };
+          this._chartAnimRaf = requestAnimationFrame(step);
+        }
+      }
+
+      this.lastChartGeom = {
+        slice,
+        displaySeries,
+        seriesPoints,
+        pad,
+        plotW,
+        plotH,
+        W,
+        H,
+        xAt,
+        config,
+        currency,
+        defaultHeadline: headlineFormatted
+      };
+
+      this.bindChartInteractions();
+    },
+
+    bindChartInteractions: function() {
+      if (this._chartHitboxBound) return;
+      const stage = document.getElementById('mt-line-chart-stage');
+      if (!stage) return;
+      this._chartHitboxBound = true;
+
+      const self = this;
+      const updateHover = (clientX) => {
+        const g = self.lastChartGeom;
+        if (!g || g.slice.length === 0) return;
+        const rect = stage.getBoundingClientRect();
+        const relX = clientX - rect.left;
+        const norm = Math.max(0, Math.min(1, (relX - g.pad.left) / Math.max(1, g.plotW)));
+        const idx = Math.round(norm * (g.slice.length - 1));
+        if (idx === self._lastHoverIdx) return;
+        self._lastHoverIdx = idx;
+
+        const svg = document.getElementById('mt-line-chart-svg');
+        const tooltip = document.getElementById('mt-chart-tooltip');
+        const crosshair = document.getElementById('mt-chart-crosshair');
+        const nodes = document.getElementById('mt-chart-hover-nodes');
+        const monthTagEl = document.getElementById('mt-chart-active-month-tag');
+        const headlineEl = document.getElementById('mt-chart-headline-val');
+        const app = self.getApp();
+        if (!svg || !crosshair || !nodes || !tooltip) return;
+
+        const snapX = g.xAt(idx);
+        const item = g.slice[idx];
+        crosshair.setAttribute('x1', snapX.toFixed(1));
+        crosshair.setAttribute('x2', snapX.toFixed(1));
+        crosshair.style.opacity = '1';
+
+        svg.querySelectorAll('[data-x-idx]').forEach(el => {
+          el.classList.toggle('is-highlighted', Number(el.dataset.xIdx) === idx);
+        });
+
+        nodes.innerHTML = g.displaySeries.map(s => {
+          const pt = g.seriesPoints[s.key][idx];
+          return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="7" fill="${s.color}" opacity="0.18" /><circle class="mt-chart-node-ring" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" stroke="${s.color}" />`;
+        }).join('');
+
+        if (monthTagEl) monthTagEl.textContent = `· ${item.full}`;
+        if (headlineEl && !self.privacyMasked) {
+          headlineEl.textContent = formatMoney(g.currency, item[g.config.primaryKey]);
+        }
+
+        const esc = app ? (s) => app.escapeHtml(s) : (s) => String(s);
+        const rows = g.displaySeries.map(s => `<div class="mt-tooltip-row"><span class="mt-tooltip-row__label"><span class="mt-tooltip-row__dot" style="background: ${s.color};"></span>${esc(s.label)}</span><span class="mt-tooltip-row__val">${self.maskMoney(g.currency, item[s.key])}</span></div>`).join('');
+        let extra = '';
+        if (self.chartMode === 'cashflow' && Number(item.income || 0) > 0) {
+          const sr = Math.round((Number(item.net || 0) / Number(item.income)) * 100);
+          extra = `<div class="mt-tooltip-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--mt-border);"><span class="mt-tooltip-row__label">Savings rate</span><span class="mt-tooltip-row__val" style="color:var(--mt-brand);">${sr}%</span></div>`;
+        }
+
+        tooltip.innerHTML = `<div class="mt-tooltip-month">${esc(item.full)}</div>${rows}${extra}`;
+        tooltip.classList.remove('hidden');
+
+        const tipW = tooltip.offsetWidth || 176;
+        const tipH = tooltip.offsetHeight || 92;
+        const flipLeft = snapX + 14 + tipW > g.W - 8;
+        const tx = flipLeft ? Math.max(8, snapX - tipW - 12) : snapX + 12;
+        const topPt = Math.min(...g.displaySeries.map(s => g.seriesPoints[s.key][idx].y));
+        const ty = Math.max(8, Math.min(g.H - tipH - 28, topPt - tipH / 2 + 12));
+        tooltip.style.transform = `translate3d(${tx.toFixed(0)}px, ${ty.toFixed(0)}px, 0)`;
+      };
+
+      const clearHover = () => {
+        self._lastHoverIdx = -1;
+        const g = self.lastChartGeom;
+        const svg = document.getElementById('mt-line-chart-svg');
+        const tooltip = document.getElementById('mt-chart-tooltip');
+        const crosshair = document.getElementById('mt-chart-crosshair');
+        const nodes = document.getElementById('mt-chart-hover-nodes');
+        const monthTagEl = document.getElementById('mt-chart-active-month-tag');
+        const headlineEl = document.getElementById('mt-chart-headline-val');
+        if (crosshair) crosshair.style.opacity = '0';
+        if (nodes) nodes.innerHTML = '';
+        if (tooltip) tooltip.classList.add('hidden');
+        if (monthTagEl) monthTagEl.textContent = '';
+        if (svg) svg.querySelectorAll('[data-x-idx]').forEach(el => el.classList.remove('is-highlighted'));
+        if (g && headlineEl) headlineEl.textContent = g.defaultHeadline;
+      };
+
+      stage.addEventListener('pointermove', e => updateHover(e.clientX), { passive: true });
+      stage.addEventListener('pointerdown', e => updateHover(e.clientX), { passive: true });
+      stage.addEventListener('pointerleave', clearHover, { passive: true });
+      stage.addEventListener('pointercancel', clearHover, { passive: true });
     },
 
     renderHealthScore: function(app, data) {
       const health = data.health || {};
+      const score = Math.max(0, Math.min(100, Number(health.score || 0)));
       const scoreNum = document.getElementById('health-score-num');
-      if (scoreNum) scoreNum.textContent = health.score ?? 0;
+      if (scoreNum) scoreNum.textContent = score;
 
+      const tone = score >= 80 ? 'brand' : (score >= 55 ? 'amber' : 'danger');
       const scoreBar = document.getElementById('health-score-bar');
       if (scoreBar) {
-        scoreBar.style.width = `${health.score || 0}%`;
-        scoreBar.className = `${health.bar_color || 'bg-brand-500'} h-full rounded-full transition-all duration-700`;
+        scoreBar.style.width = `${score}%`;
+        scoreBar.className = `mt-track__fill mt-track__fill--${tone}`;
       }
 
       const badge = document.getElementById('health-status-badge');
       if (badge) {
         badge.textContent = health.status || 'Getting Started';
-        badge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${health.badge_class || 'bg-gray-100 text-slate-600'}`;
+        badge.className = `mt-pill mt-pill--${score === 0 ? 'neutral' : tone}`;
       }
 
       const savRate = document.getElementById('health-sav-rate');
@@ -484,272 +970,263 @@
       if (emgBar) emgBar.style.width = `${health.emergency_bar_pct || 0}%`;
     },
 
-    renderBudgets: function(app, data) {
+    renderSpendingBreakdown: function(app, data) {
       const currency = (app.state.user && app.state.user.currency) || '₹';
-      const budgetContainer = document.getElementById('budget-items-list');
-      if (!budgetContainer) return;
+      const totalEl = document.getElementById('breakdown-total-val');
+      const captionEl = document.getElementById('breakdown-caption');
+      const deltaEl = document.getElementById('breakdown-delta-badge');
+      const allocBar = document.getElementById('breakdown-alloc-bar');
+      const listEl = document.getElementById('breakdown-category-list');
+      const insightEl = document.getElementById('dashboard-spending-insight-text');
 
-      const budgets = data.budgets || [];
-      if (budgets.length === 0) {
-        budgetContainer.innerHTML = `
-          <div class="p-6 rounded-xl border border-dashed border-gray-200 dark:border-slate-800 text-center space-y-2">
-            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">No category budgets configured yet</p>
-            <p class="text-[11px] text-slate-400">Set monthly spending caps to track progress and receive early warnings.</p>
-            <button type="button" onclick="MoneyTrackApp.openBudgetManagerModal()" class="mt-1 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
-              + Create Budget Limit
-            </button>
-          </div>
-        `;
-        return;
+      this.syncBreakdownTabs();
+
+      const bf = this.breakdownFilter;
+      const breakdown = data.spending_breakdown || null;
+      const rows = breakdown
+        ? (breakdown[bf] || [])
+        : (bf === 'all' ? (data.category_spending || []) : []);
+
+      const totalSpent = rows.reduce((sum, c) => sum + Number(c.spent || 0), 0);
+      const top = rows[0] || null;
+      const defaultCaption = top
+        ? `Top: ${top.name} (${Number(top.percentage || 0).toFixed(1)}%)`
+        : (bf === 'all' ? 'No expenses recorded yet' : `No ${bf === 'necessary' ? 'needs' : 'wants'} expenses recorded`);
+
+      if (totalEl) totalEl.textContent = this.maskMoney(currency, totalSpent);
+      if (captionEl) captionEl.textContent = defaultCaption;
+
+      if (deltaEl) {
+        const mom = data.mom_delta || {};
+        const momPrev = data.mom_previous || {};
+        const hasPrev = Number(momPrev.expenses || 0) > 0;
+        const pct = mom.expenses_pct;
+        if (hasPrev && pct !== undefined && pct !== null) {
+          const isDownOrFlat = Number(pct) <= 0;
+          deltaEl.textContent = `${Number(pct) > 0 ? '+' : ''}${Number(pct).toFixed(1).replace(/\.0$/, '')}% MoM`;
+          deltaEl.className = `mt-breakdown-delta mt-tabular ${isDownOrFlat ? 'mt-breakdown-delta--ok' : 'mt-breakdown-delta--up'}`;
+          deltaEl.classList.remove('hidden');
+        } else {
+          deltaEl.classList.add('hidden');
+        }
       }
 
-      let html = '';
-      budgets.forEach(b => {
-        const rem = b.remaining !== undefined ? b.remaining : Math.max(0, b.limit - b.spent);
-        const barWidth = Math.min(100, Math.max(0, b.pct || 0));
-        html += `
-          <div class="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-900/50 border border-gray-200/60 dark:border-slate-800/70 space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center space-x-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${app.escapeHtml(b.color || '#22c55e')}"></span>
-                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">${app.escapeHtml(b.name)}</span>
-              </div>
-              <div class="flex items-center space-x-2 shrink-0 tabular-nums">
-                <span class="text-slate-500 dark:text-slate-400">${formatMoney(currency, b.spent)} <span class="text-slate-400">/ ${formatMoney(currency, b.limit)}</span></span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${b.badge_color}">${app.escapeHtml(b.status)}</span>
-              </div>
-            </div>
-            <div class="w-full bg-gray-200/80 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-              <div class="${b.bar_color} h-full rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
-            </div>
-            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
-              <span>Remaining: <strong class="${rem > 0 ? 'text-brand-600 dark:text-brand-400' : 'text-accent-rose'}">${formatMoney(currency, rem)}</strong></span>
-              <span>${b.pct}% used</span>
-            </div>
-          </div>
-        `;
+      if (allocBar) {
+        allocBar.innerHTML = (rows.length === 0 || totalSpent <= 0)
+          ? ''
+          : rows.map(r => {
+              const pct = (Number(r.spent || 0) / totalSpent) * 100;
+              const safeName = app.escapeHtml(r.name);
+              const safeColor = app.escapeHtml(r.color || '#10b981');
+              const isH = this.highlightedCategory === r.name;
+              const isD = this.highlightedCategory && !isH;
+              const titleText = this.privacyMasked ? `${r.name} (${pct.toFixed(1)}%)` : `${r.name}: ${formatMoney(currency, r.spent)} (${pct.toFixed(1)}%)`;
+              return `<div class="mt-alloc-seg ${isH ? 'is-highlighted' : ''} ${isD ? 'is-dimmed' : ''}" data-cat="${safeName}" style="width: ${pct.toFixed(2)}%; background: ${safeColor};" title="${app.escapeHtml(titleText)}"></div>`;
+            }).join('');
+      }
+
+      if (listEl) {
+        if (rows.length === 0) {
+          const emptyFilter = bf === 'necessary' ? 'needs' : (bf === 'optional' ? 'wants' : 'spending');
+          listEl.innerHTML = `<div class="mt-empty-inline">No ${emptyFilter} expenses recorded for this account yet.</div>`;
+        } else {
+          const maxAmt = Math.max(1, Number(rows[0].spent || 0));
+          listEl.innerHTML = rows.map(r => {
+            const spent = Number(r.spent || 0);
+            const pct = Math.max(0, Math.round(Number(r.percentage || 0)));
+            const barW = Math.min(100, (spent / maxAmt) * 100);
+            const safeName = app.escapeHtml(r.name);
+            const safeColor = app.escapeHtml(r.color || '#10b981');
+            const txCount = r.tx_count !== undefined ? Number(r.tx_count) : null;
+            const isH = this.highlightedCategory === r.name;
+            const isD = this.highlightedCategory && !isH;
+            return `<div class="mt-cat-row ${isH ? 'is-highlighted' : ''} ${isD ? 'is-dimmed' : ''}" data-cat="${safeName}"><div class="mt-cat-info"><span class="mt-cat-dot" style="background: ${safeColor};"></span><span class="mt-cat-name">${safeName}</span>${txCount !== null ? `<span class="mt-cat-count mt-tabular">${txCount}</span>` : ''}</div><div class="mt-cat-micro-track"><div class="mt-cat-micro-fill" style="width: ${barW.toFixed(1)}%; background: ${safeColor};"></div></div><div class="mt-cat-values mt-tabular"><span class="mt-cat-amount">${this.maskMoney(currency, spent)}</span><span class="mt-cat-pct">${pct}%</span></div></div>`;
+          }).join('');
+        }
+      }
+
+      const self = this;
+      const applyHighlight = (cat) => {
+        document.querySelectorAll('#breakdown-alloc-bar .mt-alloc-seg, #breakdown-category-list .mt-cat-row').forEach(el => {
+          const match = el.dataset.cat === cat;
+          el.classList.toggle('is-highlighted', Boolean(cat && match));
+          el.classList.toggle('is-dimmed', Boolean(cat && !match));
+        });
+        if (!captionEl) return;
+        if (!cat) {
+          captionEl.textContent = defaultCaption;
+        } else {
+          const found = rows.find(r => r.name === cat);
+          if (found) {
+            const pctStr = Number(found.percentage || 0).toFixed(1);
+            captionEl.textContent = self.privacyMasked ? `${found.name} (${pctStr}%)` : `${found.name}: ${formatMoney(currency, found.spent)} (${pctStr}%)`;
+          }
+        }
+      };
+
+      document.querySelectorAll('#breakdown-alloc-bar .mt-alloc-seg, #breakdown-category-list .mt-cat-row').forEach(el => {
+        const cat = el.dataset.cat;
+        el.onmouseenter = () => { if (!self.highlightedCategory) applyHighlight(cat); };
+        el.onmouseleave = () => { if (!self.highlightedCategory) applyHighlight(null); };
+        el.onclick = () => {
+          self.highlightedCategory = self.highlightedCategory === cat ? null : cat;
+          applyHighlight(self.highlightedCategory);
+        };
       });
-      budgetContainer.innerHTML = html;
+
+      if (insightEl) {
+        if (top) {
+          const topPct = Math.round(Number(top.percentage || 0));
+          const scopeLabel = bf === 'necessary' ? 'needs' : (bf === 'optional' ? 'wants' : 'total spend');
+          const needsShare = breakdown && breakdown.needs_share_pct !== undefined ? breakdown.needs_share_pct : null;
+          insightEl.textContent = needsShare !== null
+            ? `${top.name} drives ${topPct}% of ${scopeLabel} · Needs make up ${needsShare}% of total outflow.`
+            : `${top.name} drives ${topPct}% of ${scopeLabel}.`;
+        } else {
+          insightEl.textContent = 'Record an expense to unlock automated category insights.';
+        }
+      }
     },
 
-    renderRecentTransactions: function(app, data, selectedAid, activeAcc) {
+    renderBudgets: function(app, data) {
       const currency = (app.state.user && app.state.user.currency) || '₹';
-      const listEl = document.getElementById('dash-recent-transactions-list');
-      const subEl = document.getElementById('dash-recent-tx-subtitle');
-      if (!listEl) return;
-
-      if (subEl) {
-        subEl.textContent = selectedAid === 'ALL'
-          ? 'Latest ledger entries across all accounts'
-          : (activeAcc ? `Latest ledger entries for ${activeAcc.name}` : 'Latest ledger entries');
-      }
-
-      const txs = data.recent_transactions || [];
-      if (txs.length === 0) {
-        listEl.innerHTML = `
-          <div class="py-8 text-center space-y-2">
-            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">No transactions recorded for this view</p>
-            <p class="text-[11px] text-slate-400">Log an income, expense, or transfer to see recent activity here.</p>
-            <button type="button" onclick="MoneyTrackApp.openAddTransactionModal('expense')" class="mt-2 px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
-              + Add Transaction
-            </button>
-          </div>
-        `;
+      const el = document.getElementById('budget-items-list');
+      if (!el) return;
+      const budgets = data.budgets || [];
+      if (budgets.length === 0) {
+        el.innerHTML = `<div class="mt-empty-inline"><span>No category budgets configured yet.</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openBudgetManagerModal()">+ Set monthly cap</button></div>`;
         return;
       }
-
-      let html = '';
-      txs.forEach(tx => {
-        const isIncome = tx.type === 'income';
-        const isTransfer = tx.type === 'transfer';
-        const sign = isIncome ? '+' : (isTransfer ? '' : '-');
-        const amtColor = isIncome
-          ? 'text-brand-600 dark:text-brand-400'
-          : (isTransfer ? 'text-accent-blue' : 'text-slate-900 dark:text-white');
-        const dotColor = tx.category_color || (isIncome ? '#22c55e' : (isTransfer ? '#3b82f6' : '#f43f5e'));
-        const badgeLabel = isTransfer ? 'Transfer' : (tx.category || 'Other');
-
-        html += `
-          <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 group">
-            <div class="flex items-center space-x-3 min-w-0">
-              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-900">
-                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${app.escapeHtml(dotColor)}"></span>
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${app.escapeHtml(tx.description)}</div>
-                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
-                  <span>${app.escapeHtml(badgeLabel)}</span>
-                  <span>·</span>
-                  <span>${app.escapeHtml(tx.date)}</span>
-                  ${tx.account_name ? `<span>·</span><span class="truncate max-w-[140px]">${app.escapeHtml(tx.account_name)}</span>` : ''}
-                </div>
-              </div>
-            </div>
-
-            <div class="flex items-center space-x-2 shrink-0">
-              <span class="text-xs sm:text-sm font-bold ${amtColor} tabular-nums">${sign}${formatMoney(currency, tx.amount)}</span>
-              <button type="button" onclick="MoneyTrackApp.openEditTransactionModal('${tx.id}')" title="Edit transaction" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition">
-                <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              </button>
-            </div>
-          </div>
-        `;
-      });
-      listEl.innerHTML = html;
+      el.innerHTML = budgets.map(b => {
+        const pct = Math.max(0, Number(b.pct || 0));
+        const rem = Number(b.remaining !== undefined ? b.remaining : (Number(b.limit || 0) - Number(b.spent || 0)));
+        const tone = pct > 100 ? 'danger' : (pct >= 85 ? 'amber' : 'brand');
+        const statusLabel = rem < 0 ? `${this.maskMoney(currency, Math.abs(rem))} over` : `${this.maskMoney(currency, rem)} left`;
+        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(b.name)}</span><span class="mt-list-item__nums"><strong>${this.maskMoney(currency, b.spent)}</strong> / ${this.maskMoney(currency, b.limit)}</span></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--${tone}" style="width: ${Math.min(100, pct)}%;"></div></div><div class="mt-list-item__meta"><span>${pct}% used</span><span>${statusLabel}</span></div></div>`;
+      }).join('');
     },
 
     renderGoalsSnapshot: function(app, data) {
       const currency = (app.state.user && app.state.user.currency) || '₹';
-      const container = document.getElementById('dash-goals-snapshot');
-      if (!container) return;
-
+      const el = document.getElementById('dash-goals-snapshot');
+      if (!el) return;
       const goals = (data.goals || app.state.goals || []).filter(g => g.status !== 'archived').slice(0, 3);
       if (goals.length === 0) {
-        container.innerHTML = `
-          <div class="p-4 rounded-xl border border-dashed border-gray-200 dark:border-slate-800 text-center space-y-1.5">
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">No savings goals yet</p>
-            <button type="button" onclick="MoneyTrackApp.navigateTo('goals')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">
-              + Create Your First Goal
-            </button>
-          </div>
-        `;
+        el.innerHTML = `<div class="mt-empty-inline"><span>No savings goals yet.</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.navigateTo('goals')">+ Create goal</button></div>`;
         return;
       }
-
-      let html = '';
-      goals.forEach(g => {
+      el.innerHTML = goals.map(g => {
         const current = Number(g.currentAmount || 0);
         const target = Math.max(1, Number(g.targetAmount || 1));
         const pct = Math.min(100, Math.round((current / target) * 100));
-        html += `
-          <div class="p-3 rounded-xl bg-gray-50/70 dark:bg-slate-900/50 border border-gray-200/60 dark:border-slate-800/70 space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">${app.escapeHtml(g.name)}</span>
-              <div class="flex items-center space-x-2 shrink-0">
-                <span class="text-[11px] font-bold text-brand-600 dark:text-brand-400 tabular-nums">${pct}%</span>
-                <button type="button" onclick="MoneyTrackApp.openAddGoalMoneyModal('${g.id}')" class="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 text-[10px] font-semibold hover:bg-brand-100 dark:hover:bg-brand-900/60 transition">
-                  + Add
-                </button>
-              </div>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-gray-200/80 dark:bg-slate-800 overflow-hidden">
-              <div class="h-full rounded-full bg-brand-500 transition-all duration-500" style="width: ${pct}%"></div>
-            </div>
-            <div class="flex justify-between text-[10px] text-slate-400 tabular-nums">
-              <span>${formatMoney(currency, current)} saved</span>
-              <span>Target: ${formatMoney(currency, target)}</span>
-            </div>
-          </div>
-        `;
-      });
-      container.innerHTML = html;
+        const rem = Math.max(0, target - current);
+        const gId = app.escapeHtml(String(g.id));
+        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(g.name)}</span><div class="mt-list-item__right"><span class="mt-list-item__nums"><strong>${pct}%</strong></span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openAddGoalMoneyModal('${gId}')">+ Add</button></div></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--brand" style="width: ${pct}%;"></div></div><div class="mt-list-item__meta"><span>${this.maskMoney(currency, current)} of ${this.maskMoney(currency, target)}</span><span>${rem === 0 ? 'Goal reached' : `${this.maskMoney(currency, rem)} left`}</span></div></div>`;
+      }).join('');
+    },
+
+    renderRecentTransactions: function(app, data, selectedAid, activeAcc) {
+      const currency = (app.state.user && app.state.user.currency) || '₹';
+      const el = document.getElementById('dash-recent-transactions-list');
+      const subEl = document.getElementById('dash-recent-tx-subtitle');
+      if (!el) return;
+      if (subEl) {
+        subEl.textContent = selectedAid === 'ALL'
+          ? 'Latest ledger entries across all accounts'
+          : (activeAcc ? `Latest entries for ${activeAcc.name}` : 'Latest ledger entries');
+      }
+      const q = this.searchQuery.trim().toLowerCase();
+      const source = q && Array.isArray(app.state.transactions)
+        ? app.state.transactions.filter(tx => {
+            if (selectedAid !== 'ALL' && String(tx.account_id) !== selectedAid && String(tx.destination_account_id) !== selectedAid) {
+              return false;
+            }
+            return `${tx.description || ''} ${tx.category || ''} ${tx.account_name || ''}`.toLowerCase().includes(q);
+          }).slice(0, 8)
+        : (data.recent_transactions || []);
+
+      if (source.length === 0) {
+        el.innerHTML = `<div class="mt-empty-inline">${q ? 'No matching transactions found.' : 'No transactions recorded for this view yet.'}</div>`;
+        return;
+      }
+
+      el.innerHTML = source.map(tx => {
+        const type = tx.type || 'expense';
+        const sign = type === 'income' ? '+' : (type === 'expense' ? '-' : '');
+        const amtClass = type === 'income' ? 'mt-tx-amount--income' : (type === 'transfer' ? 'mt-tx-amount--transfer' : 'mt-tx-amount--expense');
+        const iconClass = type === 'income' ? 'mt-tx-icon--income' : (type === 'transfer' ? 'mt-tx-icon--transfer' : '');
+        const category = type === 'transfer' ? 'Transfer' : (tx.category || 'Other');
+        const amtDisplay = this.privacyMasked ? MASK_TEXT : `${sign}${formatMoney(currency, tx.amount)}`;
+        const txId = app.escapeHtml(String(tx.id));
+        return `<div class="mt-tx-row"><div class="mt-tx-row__left"><div class="mt-tx-icon ${iconClass}" aria-hidden="true">${txIconSVG(type)}</div><div style="min-width:0;"><div class="mt-tx-title">${app.escapeHtml(tx.description)}</div><div class="mt-tx-meta"><span>${app.escapeHtml(category)}</span><span>·</span><span>${app.escapeHtml(formatDateShort(tx.date))}</span>${tx.account_name ? `<span>·</span><span>${app.escapeHtml(tx.account_name)}</span>` : ''}</div></div></div><div class="mt-tx-row__right"><span class="mt-tx-amount ${this.privacyMasked ? '' : amtClass}">${amtDisplay}</span><div class="mt-tx-actions"><button class="mt-mini-icon-btn" type="button" title="Edit" onclick="MoneyTrackApp.openEditTransactionModal('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="mt-mini-icon-btn mt-mini-icon-btn--del" type="button" title="Delete" onclick="MoneyTrackApp.deleteTransaction('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></div></div></div>`;
+      }).join('');
     },
 
     renderAlertsAndNotifications: function(app, data) {
-      const visibleAlerts = (data.alerts || []).filter(a => !app.state.dismissedAlertIds.has(a.id));
+      const alerts = data.alerts || [];
+      const visibleAlerts = alerts.filter(a => !app.state.dismissedAlertIds.has(a.id));
+      const hasDismissed = alerts.length > 0 && app.state.dismissedAlertIds.size > 0;
 
-      // Dashboard Alerts List
-      const alertsContainer = document.getElementById('dashboard-alerts-list');
-      if (alertsContainer) {
+      const alertsEl = document.getElementById('dashboard-alerts-list');
+      const indicator = document.getElementById('mt-alerts-indicator');
+      const restoreBtn = document.getElementById('mt-btn-restore-alerts');
+      const hasDanger = visibleAlerts.some(a => a.type === 'danger');
+      const hasWarn = visibleAlerts.some(a => a.type === 'warning');
+
+      if (indicator) indicator.className = `mt-status-dot ${hasDanger ? 'mt-status-dot--danger' : (hasWarn ? 'mt-status-dot--warn' : '')}`;
+      if (restoreBtn) restoreBtn.classList.toggle('hidden', !hasDismissed);
+
+      if (alertsEl) {
         if (visibleAlerts.length === 0) {
-          alertsContainer.innerHTML = `
-            <div class="p-3.5 rounded-xl border border-brand-200/80 dark:border-brand-900/40 bg-brand-50/60 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 text-xs flex items-center space-x-3">
-              <svg class="w-4 h-4 shrink-0 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              <span class="font-medium text-slate-700 dark:text-slate-300">All accounts and budgets are in healthy standing.</span>
-            </div>
-          `;
+          alertsEl.innerHTML = hasDismissed
+            ? '<div class="mt-empty-inline">All watchlist items dismissed.</div>'
+            : '<div class="mt-alert-item mt-alert-item--ok"><div><div class="mt-alert-item__title">All clear</div><div class="mt-alert-item__desc">Accounts, budgets, and cashflow pace are in steady shape.</div></div></div>';
         } else {
-          let alertsHtml = '';
-          visibleAlerts.forEach(a => {
-            const isDanger = a.type === 'danger';
-            const isWarning = a.type === 'warning';
-            const bg = isDanger
-              ? 'bg-accent-rose/10 border-accent-rose/20 text-accent-rose'
-              : (isWarning
-                ? 'bg-accent-amber/10 border-accent-amber/20 text-accent-amber'
-                : 'bg-brand-50/70 dark:bg-brand-900/25 border-brand-200/80 dark:border-brand-900/40 text-brand-600 dark:text-brand-400');
-
-            alertsHtml += `
-              <div class="p-3 rounded-xl border ${bg} text-xs flex items-start justify-between space-x-3">
-                <div class="flex items-start space-x-2.5 min-w-0">
-                  <svg class="w-4 h-4 shrink-0 stroke-current fill-none stroke-2 mt-0.5" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                  <div class="min-w-0">
-                    <div class="font-bold text-slate-900 dark:text-white">${app.escapeHtml(a.title)}</div>
-                    <div class="text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">${app.escapeHtml(a.message)}</div>
-                  </div>
-                </div>
-                <button type="button" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(a.id)}')" class="text-slate-400 hover:text-slate-600 p-0.5 shrink-0" title="Dismiss">&times;</button>
-              </div>
-            `;
-          });
-          alertsContainer.innerHTML = alertsHtml;
+          alertsEl.innerHTML = visibleAlerts.map(a => {
+            const cls = a.type === 'danger' ? 'danger' : (a.type === 'warning' ? 'warn' : 'ok');
+            const msg = this.privacyMasked ? maskCurrencyInText(a.message) : a.message;
+            return `<div class="mt-alert-item mt-alert-item--${cls}"><div style="min-width:0;"><div class="mt-alert-item__title">${app.escapeHtml(a.title)}</div><div class="mt-alert-item__desc">${app.escapeHtml(msg)}</div></div><button type="button" class="mt-dismiss-btn" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" aria-label="Dismiss alert">×</button></div>`;
+          }).join('');
         }
       }
 
-      // Notifications Modal List
       const notifContainer = document.getElementById('notifications-modal-list');
       const notifCountBadge = document.getElementById('notif-tab-alerts-count');
       if (notifContainer) {
-        if (notifCountBadge) {
-          notifCountBadge.textContent = visibleAlerts.filter(a => a.type !== 'success').length;
-        }
-        if (visibleAlerts.length === 0) {
-          notifContainer.innerHTML = `
-            <div class="p-5 rounded-xl border border-gray-100 dark:border-slate-800 text-center space-y-1.5">
-              <svg class="w-8 h-8 mx-auto stroke-current fill-none stroke-2 text-brand-500" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              <p class="font-bold text-xs text-slate-800 dark:text-white">Zero Active Risk Alerts</p>
-              <p class="text-[11px] text-slate-400">Your accounts, budgets, and bills are all on schedule.</p>
-            </div>
-          `;
-        } else {
-          let notifHtml = '';
-          visibleAlerts.forEach(a => {
-            const isDanger = a.type === 'danger';
-            const isWarning = a.type === 'warning';
-            const cardBorder = isDanger
-              ? 'border-accent-rose/30 bg-accent-rose/5'
-              : (isWarning ? 'border-accent-amber/30 bg-accent-amber/5' : 'border-brand-500/20 bg-brand-50/5');
-            const badgeClass = isDanger
-              ? 'bg-accent-rose text-white'
-              : (isWarning ? 'bg-accent-amber text-white' : 'bg-brand-600 text-white');
-            notifHtml += `
-              <div class="p-3.5 rounded-xl border ${cardBorder} space-y-1.5 flex items-start justify-between">
-                <div class="space-y-1 flex-1 pr-2">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-xs text-slate-900 dark:text-white">${app.escapeHtml(a.title)}</span>
-                    <span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${badgeClass}">${app.escapeHtml(a.type)}</span>
-                  </div>
-                  <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${app.escapeHtml(a.message)}</p>
-                </div>
-                <button type="button" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(a.id)}')" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1" title="Dismiss Alert">&times;</button>
-              </div>
-            `;
-          });
-          notifContainer.innerHTML = notifHtml;
-        }
+        if (notifCountBadge) notifCountBadge.textContent = visibleAlerts.filter(a => a.type !== 'success').length;
+        notifContainer.innerHTML = visibleAlerts.length === 0
+          ? '<div class="p-5 rounded-xl border border-gray-100 dark:border-slate-800 text-center space-y-1.5"><p class="font-bold text-xs text-slate-800 dark:text-white">Zero Active Risk Alerts</p><p class="text-[11px] text-slate-400">Your accounts, budgets, and bills are all on schedule.</p></div>'
+          : visibleAlerts.map(a => {
+              const isDanger = a.type === 'danger';
+              const isWarning = a.type === 'warning';
+              const cardBorder = isDanger ? 'border-accent-rose/30 bg-accent-rose/5' : (isWarning ? 'border-accent-amber/30 bg-accent-amber/5' : 'border-brand-500/20 bg-brand-50/5');
+              const badgeClass = isDanger ? 'bg-accent-rose text-white' : (isWarning ? 'bg-accent-amber text-white' : 'bg-brand-600 text-white');
+              return `<div class="p-3.5 rounded-xl border ${cardBorder} space-y-1.5 flex items-start justify-between"><div class="space-y-1 flex-1 pr-2"><div class="flex items-center justify-between"><span class="font-bold text-xs text-slate-900 dark:text-white">${app.escapeHtml(a.title)}</span><span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${badgeClass}">${app.escapeHtml(a.type)}</span></div><p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${app.escapeHtml(a.message)}</p></div><button type="button" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1" title="Dismiss Alert">&times;</button></div>`;
+            }).join('');
       }
 
-      // Header Bell Badge
       const bellBadge = document.getElementById('alert-badge-count');
       if (bellBadge) {
-        const warningCount = (data.alerts || []).filter(
-          a => a.type !== 'success' && !app.state.dismissedAlertIds.has(a.id)
-        ).length;
+        const warningCount = visibleAlerts.filter(a => a.type !== 'success').length;
         bellBadge.textContent = warningCount;
-        if (warningCount > 0) {
-          bellBadge.classList.remove('hidden');
-          bellBadge.style.display = 'flex';
-        } else {
-          bellBadge.classList.add('hidden');
-          bellBadge.style.display = 'none';
-        }
+        bellBadge.classList.toggle('hidden', warningCount === 0);
+        bellBadge.style.display = warningCount > 0 ? 'flex' : 'none';
       }
     },
 
     onThemeChanged: function(app) {
-      if (app && app.state && app.state.activeDashboardData) {
-        this.renderCashflowChart(app, app.state.activeDashboardData);
-        this.renderSpendingDonut(app, app.state.activeDashboardData);
+      this._app = app || this._app;
+      this.getThemeTokens(true);
+      const a = this.getApp();
+      const d = this.getData();
+      if (a && d) {
+        const t = this.getThemeTokens();
+        const last6 = this.getMonthlySeries(d).slice(-6);
+        this.renderSparkline('mt-spark-balance', last6.map(x => x.net_worth), t.violet, 'mt-sg-bal');
+        this.renderSparkline('mt-spark-income', last6.map(x => x.income), t.brand, 'mt-sg-inc');
+        this.renderSparkline('mt-spark-expense', last6.map(x => x.expenses), t.expense, 'mt-sg-exp');
+        this.renderSparkline('mt-spark-savings', last6.map(x => x.net), t.sky, 'mt-sg-sav');
+        this.renderHeroLineGraph(a, d);
       }
     }
   };

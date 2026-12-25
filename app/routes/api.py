@@ -170,7 +170,6 @@ def get_dashboard():
         else:
             total_assets_paise += bal_paise
 
-        acc_totals = fin_service.get_ledger_totals(profile_id, account_id=aid)
         acc_health = fin_service.calculate_health_score(profile_id, account_id=aid)
         account_summaries.append({
             'id': str(aid),
@@ -185,11 +184,11 @@ def get_dashboard():
             'is_savings_wallet': bool(acc.get('is_savings_wallet')),
             'initial_balance': acc.get('initial_balance', 0),
             'current_balance': acc.get('current_balance', 0),
-            'income': acc_totals['income'],
-            'expenses': acc_totals['expenses'],
-            'balance': acc_totals['balance'],
-            'savings': acc_totals['savings'],
-            'savings_rate': acc_totals['savings_rate'],
+            'income': acc.get('total_inflow', 0),
+            'expenses': acc.get('total_outflow', 0),
+            'balance': acc.get('current_balance', 0),
+            'savings': acc.get('savings', 0),
+            'savings_rate': acc.get('savings_rate', 0.0),
             'health': acc_health,
             'health_score': acc_health['score'],
             'health_status': acc_health['status'],
@@ -197,17 +196,38 @@ def get_dashboard():
             'transaction_count': acc.get('transaction_count', 0)
         })
 
-    # Account-specific financial calculations
-    totals = fin_service.get_ledger_totals(profile_id, account_id=active_account_id)
-    category_spending = fin_service.get_category_spending(profile_id, account_id=active_account_id)
+    # Account-specific financial calculations (reuse per-account summary when scoped to a single account)
+    matched_summary = None
+    if active_account_id and str(active_account_id) != 'ALL':
+        matched_summary = next((s for s in account_summaries if s['id'] == str(active_account_id)), None)
+
+    if matched_summary:
+        totals = {
+            'income': matched_summary['income'],
+            'expenses': matched_summary['expenses'],
+            'balance': matched_summary['balance'],
+            'total_balance': matched_summary['current_balance'],
+            'savings': matched_summary['savings'],
+            'savings_rate': matched_summary['savings_rate'],
+            'initial_balance': matched_summary['initial_balance'],
+            'account_type': matched_summary['account_type']
+        }
+        health = matched_summary['health']
+    else:
+        totals = fin_service.get_ledger_totals(profile_id, account_id=active_account_id)
+        health = fin_service.calculate_health_score(profile_id, account_id=active_account_id)
+
+    # Single-query spending breakdown (all, needs, wants + tx_count)
+    spending_breakdown = fin_service.get_spending_breakdown(profile_id, account_id=active_account_id)
+    category_spending = spending_breakdown['all']
     budgets = fin_service.get_budget_overview(profile_id, account_id=active_account_id)
-    health = fin_service.calculate_health_score(profile_id, account_id=active_account_id)
     spending_insight = fin_service.generate_spending_insights(profile_id, account_id=active_account_id)
     alerts = fin_service.get_financial_alerts(profile_id, account_id=active_account_id)
     diagnostics = fin_service.run_system_diagnostics(profile_id)
     recent_transactions = fin_service.get_transactions(profile_id, account_id=active_account_id)[:6]
     goals = fin_service.get_goals(profile_id)
     analytics_summary = fin_service.get_analytics_summary(profile_id, account_id=active_account_id)
+    monthly_series_12m = fin_service.get_dashboard_monthly_series(profile_id, account_id=active_account_id, months=12)
 
     net_worth_paise = total_assets_paise - total_liabilities_paise
     portfolio_summary = {
@@ -225,6 +245,7 @@ def get_dashboard():
         'accounts': accounts,
         'totals': totals,
         'category_spending': category_spending,
+        'spending_breakdown': spending_breakdown,
         'budgets': budgets,
         'health': health,
         'spending_insight': spending_insight,
@@ -233,8 +254,10 @@ def get_dashboard():
         'recent_transactions': recent_transactions,
         'goals': goals,
         'cashflow_trend': analytics_summary.get('trend_history', []),
+        'monthly_series_12m': monthly_series_12m,
         'mom_delta': analytics_summary.get('delta', {}),
         'mom_current': analytics_summary.get('current', {}),
+        'mom_previous': analytics_summary.get('previous', {}),
         'current_month_label': analytics_summary.get('current_month_label', ''),
         'portfolio_summary': portfolio_summary
     })
@@ -606,8 +629,9 @@ def add_calendar_event():
         ev_type = data.get('type', 'expense')
         date = data.get('date')
         freq = data.get('frequency', 'monthly')
+        account_id = data.get('account_id')
 
-        ev_id = fin_service.add_calendar_event(profile_id, title, amount, ev_type, date, freq)
+        ev_id = fin_service.add_calendar_event(profile_id, title, amount, ev_type, date, freq, account_id=account_id)
         return jsonify({'success': True, 'id': ev_id}), 201
     except Exception as e:
         return jsonify({'error': str(e)}), 400
@@ -617,6 +641,28 @@ def delete_calendar(event_id):
     profile_id = get_current_profile_id()
     fin_service.delete_calendar_event(profile_id, event_id)
     return jsonify({'success': True})
+
+@api_bp.route('/calendar/<int:event_id>/complete', methods=['POST'])
+def complete_calendar(event_id):
+    profile_id = get_current_profile_id()
+    data = request.get_json(silent=True) or {}
+    try:
+        result = fin_service.complete_calendar_event(profile_id, event_id, account_id=data.get('account_id'))
+        return jsonify({'success': True, **result})
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception:
+        return jsonify({'error': 'Unable to complete this planned item.'}), 500
+
+@api_bp.route('/calendar/<int:event_id>/restore', methods=['POST'])
+def restore_calendar(event_id):
+    profile_id = get_current_profile_id()
+    data = request.get_json(silent=True) or {}
+    try:
+        ok = fin_service.restore_calendar_event(profile_id, event_id, transaction_id=data.get('transaction_id'))
+        return jsonify({'success': bool(ok)})
+    except Exception:
+        return jsonify({'error': 'Unable to restore this planned item.'}), 500
 
 # --- Analytics & Financial Trends ---
 @api_bp.route('/analytics/summary', methods=['GET'])

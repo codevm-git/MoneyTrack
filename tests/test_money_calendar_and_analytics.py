@@ -406,5 +406,91 @@ class TestMoneyCalendarAndAnalytics(unittest.TestCase):
         self.assertIn('what_changed', payload)
         self.assertIn('month_options', payload)
 
+    def test_14_calendar_planned_account_complete_and_restore(self):
+        """Verify planned items support optional account_id, mark-as-done into ledger, filtering, and undo restore."""
+        with self.client.session_transaction() as sess:
+            sess['profile_id'] = 1
+
+        # Create planned expense linked to account 1
+        res_add = self.client.post('/api/calendar', json={
+            'title': 'WiFi Bill',
+            'amount': 1200,
+            'type': 'expense',
+            'date': '2026-12-25',
+            'account_id': 1
+        }, headers={'X-Profile-ID': '1'})
+        self.assertEqual(res_add.status_code, 201)
+        ev_id = res_add.get_json()['id']
+
+        # Visible when filtering account 1, hidden for account 2 or transfer type
+        cal1 = self.client.get('/api/calendar/month?year=2026&month=12&account_id=1', headers={'X-Profile-ID': '1'}).get_json()
+        self.assertEqual(len(cal1['days']['2026-12-25']['events']), 1)
+        self.assertEqual(cal1['days']['2026-12-25']['events'][0]['account_id'], '1')
+
+        cal2 = self.client.get('/api/calendar/month?year=2026&month=12&account_id=2', headers={'X-Profile-ID': '1'}).get_json()
+        self.assertEqual(len(cal2['days']['2026-12-25']['events']), 0)
+
+        cal_xfer = self.client.get('/api/calendar/month?year=2026&month=12&type=transfer', headers={'X-Profile-ID': '1'}).get_json()
+        self.assertEqual(len(cal_xfer['days']['2026-12-25']['events']), 0)
+
+        # Mark as done -> moves into Activity transactions and disappears from Planned
+        res_done = self.client.post(f'/api/calendar/{ev_id}/complete', json={}, headers={'X-Profile-ID': '1'})
+        self.assertEqual(res_done.status_code, 200)
+        done_body = res_done.get_json()
+        self.assertTrue(done_body['success'])
+        tx_id = done_body['transaction_id']
+
+        cal_after = self.client.get('/api/calendar/month?year=2026&month=12', headers={'X-Profile-ID': '1'}).get_json()
+        self.assertEqual(len(cal_after['days']['2026-12-25']['events']), 0)
+        self.assertEqual(cal_after['days']['2026-12-25']['expenses'], 1200)
+
+        # Double-completing must fail cleanly
+        res_dup = self.client.post(f'/api/calendar/{ev_id}/complete', json={}, headers={'X-Profile-ID': '1'})
+        self.assertEqual(res_dup.status_code, 400)
+
+        # Undo restore -> removes created transaction and restores planned item
+        res_undo = self.client.post(f'/api/calendar/{ev_id}/restore', json={'transaction_id': tx_id}, headers={'X-Profile-ID': '1'})
+        self.assertEqual(res_undo.status_code, 200)
+        self.assertTrue(res_undo.get_json()['success'])
+
+        cal_restored = self.client.get('/api/calendar/month?year=2026&month=12', headers={'X-Profile-ID': '1'}).get_json()
+        self.assertEqual(len(cal_restored['days']['2026-12-25']['events']), 1)
+        self.assertEqual(cal_restored['days']['2026-12-25']['expenses'], 0)
+
+    def test_15_calendar_redesign_ui_contract_no_demo_toggle(self):
+        """Verify redesigned Money Calendar IDs, offline assets, and zero example/demo toggles."""
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+        with open(os.path.join(root, 'templates', 'index.html'), 'r', encoding='utf-8') as f:
+            html = f.read()
+        with open(os.path.join(root, 'static', 'js', 'calendar.js'), 'r', encoding='utf-8') as f:
+            js = f.read()
+
+        required_ids = [
+            'view-calendar', 'calendar-account-filter', 'calendar-type-filter',
+            'cal-current-month-display', 'cal-month-income', 'cal-month-expenses',
+            'cal-month-net', 'cal-month-tx-count', 'cal-month-tx-word',
+            'calendar-grid-cells', 'cal-selected-weekday', 'cal-selected-date-title',
+            'cal-selected-count-badge', 'cal-selected-income', 'cal-selected-expenses',
+            'cal-selected-net', 'cal-transfer-row', 'cal-selected-in-transfers',
+            'cal-selected-out-transfers', 'cal-selected-tx-list',
+            'cal-selected-events-section', 'cal-selected-events-list',
+            'add-calendar-event-modal', 'cal-event-form', 'cal-form-title',
+            'cal-form-type', 'cal-form-amount', 'cal-form-date', 'cal-form-account',
+            'cal-toast-region'
+        ]
+        for elem_id in required_ids:
+            self.assertIn(f'id="{elem_id}"', html, f"Missing calendar element id='{elem_id}'")
+
+        # Ensure CSS and JS assets load cleanly
+        with self.client.get('/static/css/calendar.css') as css_res:
+            self.assertEqual(css_res.status_code, 200)
+        with self.client.get('/static/js/calendar.js') as js_res:
+            self.assertEqual(js_res.status_code, 200)
+
+        # Strictly exclude example-only / demo-data toggles
+        for forbidden in ('toggle-demo-btn', 'Show empty view', 'Load sample data', 'DEMO_TRANSACTIONS', 'DEMO_PLANNED'):
+            self.assertNotIn(forbidden, html, f"Forbidden demo artifact '{forbidden}' found in index.html")
+            self.assertNotIn(forbidden, js, f"Forbidden demo artifact '{forbidden}' found in calendar.js")
+
 if __name__ == '__main__':
     unittest.main()

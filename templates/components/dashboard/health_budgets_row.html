@@ -1,84 +1,46 @@
-<!-- Dashboard Component: Financial Health Score & Category Budgets -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-  <!-- Left (5 Cols): Financial Health Score -->
-  <div class="dash-card p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm lg:col-span-5 flex flex-col justify-between">
-    <div>
-      <div class="flex items-center justify-between mb-5">
-        <div>
-          <h3 class="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Financial Health Score</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Savings, budget discipline &amp; runway</p>
-        </div>
-        <span id="health-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">Healthy</span>
-      </div>
-
-      <!-- Score Summary -->
-      <div class="p-4 rounded-xl bg-gray-50/80 dark:bg-slate-900/60 border border-gray-200/60 dark:border-slate-800/80 mb-5">
-        <div class="flex items-baseline justify-between mb-2.5">
-          <div class="inline-flex items-baseline space-x-1">
-            <span id="health-score-num" class="text-4xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">0</span>
-            <span class="text-sm text-slate-400 font-semibold">/ 100</span>
-          </div>
-          <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">3-Pillar Index</span>
-        </div>
-        <div class="w-full bg-gray-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
-          <div id="health-score-bar" class="bg-brand-500 h-full rounded-full transition-all duration-700" style="width: 0%;"></div>
-        </div>
-      </div>
-
-      <!-- Pillar Breakdown -->
-      <div class="space-y-3.5 text-xs">
-        <div>
-          <div class="flex justify-between mb-1.5 text-slate-600 dark:text-slate-400">
-            <span class="font-medium">Savings Rate</span>
-            <span id="health-sav-rate" class="font-semibold text-slate-900 dark:text-white tabular-nums">0%</span>
-          </div>
-          <div class="w-full bg-gray-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-            <div id="health-sav-bar" class="bg-brand-500 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex justify-between mb-1.5 text-slate-600 dark:text-slate-400">
-            <span class="font-medium">Budget Control</span>
-            <span id="health-bud-ctrl" class="font-semibold text-slate-900 dark:text-white tabular-nums">0%</span>
-          </div>
-          <div class="w-full bg-gray-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-            <div id="health-bud-bar" class="bg-accent-blue h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex justify-between mb-1.5 text-slate-600 dark:text-slate-400">
-            <span class="font-medium">Emergency Reserve</span>
-            <span id="health-emg-res" class="font-semibold text-slate-900 dark:text-white tabular-nums">0.0 Months</span>
-          </div>
-          <div class="w-full bg-gray-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-            <div id="health-emg-bar" class="bg-accent-purple h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <button type="button" onclick="MoneyTrackApp.openHealthAnalysisModal()" class="w-full mt-5 py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-gray-200/60 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
-      View Detailed Health Analysis
-    </button>
-  </div>
-
-  <!-- Right (7 Cols): Category Budget Limits -->
-  <div class="dash-card p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm lg:col-span-7 flex flex-col justify-between space-y-5">
-    <div class="flex items-center justify-between">
+<!-- Dashboard Section 5: Redesigned Spending Breakdown + Category Budgets -->
+<section class="mt-grid-duo">
+  <!-- Spending Breakdown (Proportional Allocation Bar — NO Pie/Doughnut Chart) -->
+  <article class="mt-card mt-breakdown-card">
+    <div class="mt-breakdown-head">
       <div>
-        <h3 class="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Category Budget Limits</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Monthly spending caps vs actual utilization</p>
+        <h3>Spending Breakdown</h3>
+        <p class="mt-card-sub">Proportional allocation by category</p>
       </div>
-      <button type="button" onclick="MoneyTrackApp.openBudgetManagerModal()" class="px-3 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-semibold transition">
-        Manage Budgets
-      </button>
+      <div id="breakdown-filter-tabs" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Spending breakdown filter">
+        <span class="mt-segmented__thumb" aria-hidden="true"></span>
+        <button type="button" role="tab" aria-selected="true" data-bf="all" onclick="MoneyTrackDashboard.setBreakdownFilter('all')" class="mt-segmented__btn is-active">All</button>
+        <button type="button" role="tab" aria-selected="false" data-bf="necessary" onclick="MoneyTrackDashboard.setBreakdownFilter('necessary')" class="mt-segmented__btn">Needs</button>
+        <button type="button" role="tab" aria-selected="false" data-bf="optional" onclick="MoneyTrackDashboard.setBreakdownFilter('optional')" class="mt-segmented__btn">Wants</button>
+      </div>
     </div>
 
-    <div id="budget-items-list" class="space-y-4 flex-1 max-h-72 overflow-y-auto pr-1">
-      <!-- Dynamically populated budget progress rows -->
+    <div class="mt-breakdown-hero">
+      <div style="min-width:0;">
+        <div id="breakdown-total-val" class="mt-breakdown-total mt-tabular">₹0</div>
+        <p id="breakdown-caption" class="mt-breakdown-caption">No expenses recorded yet</p>
+      </div>
+      <span id="breakdown-delta-badge" class="mt-breakdown-delta mt-tabular hidden"></span>
     </div>
-  </div>
-</div>
+
+    <div id="breakdown-alloc-bar" class="mt-alloc-bar-wrap" role="img" aria-label="Category spending allocation bar"></div>
+
+    <div id="breakdown-category-list" class="mt-cat-list"></div>
+
+    <div class="mt-insight-line">
+      <p id="dashboard-spending-insight-text">Analyzing actual monthly spending...</p>
+    </div>
+  </article>
+
+  <!-- Category Budgets -->
+  <article class="mt-card" style="display:flex; flex-direction:column;">
+    <div class="mt-card-head">
+      <div>
+        <h3>Category Budgets</h3>
+        <p class="mt-card-sub">Monthly caps vs. actual spend</p>
+      </div>
+      <button type="button" onclick="MoneyTrackApp.openBudgetManagerModal()" class="mt-text-link">Manage</button>
+    </div>
+    <div id="budget-items-list" class="mt-clean-list"></div>
+  </article>
+</section>

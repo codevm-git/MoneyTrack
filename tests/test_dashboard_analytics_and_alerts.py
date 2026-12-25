@@ -256,5 +256,135 @@ class TestDashboardAnalyticsAndAlerts(unittest.TestCase):
         self.assertIn(b'Recent Transactions', page.data)
         self.assertIn(b'dashboard.js', page.data)
 
+    def test_api_dashboard_spending_breakdown_and_ui_updates(self):
+        """Test spending_breakdown API fields and targeted Dashboard UI updates."""
+        self.fin_service.add_transaction(
+            profile_id=1,
+            date='2026-12-10',
+            description='Monthly Rent',
+            category_name_or_id='Housing',
+            tx_type='expense',
+            type_tag='necessary',
+            amount_rupees=15000,
+            account_id=1
+        )
+        self.fin_service.add_transaction(
+            profile_id=1,
+            date='2026-12-12',
+            description='Weekend Movie',
+            category_name_or_id='Entertainment',
+            tx_type='expense',
+            type_tag='optional',
+            amount_rupees=800,
+            account_id=1
+        )
+
+        # Service-level filtering & tx_count
+        all_cats = self.fin_service.get_category_spending(profile_id=1, account_id=1)
+        self.assertTrue(all('tx_count' in c and c['tx_count'] >= 1 for c in all_cats))
+
+        needs_cats = self.fin_service.get_category_spending(profile_id=1, account_id=1, type_tag='necessary')
+        self.assertIn('Housing', [c['name'] for c in needs_cats])
+        self.assertNotIn('Entertainment', [c['name'] for c in needs_cats])
+
+        wants_cats = self.fin_service.get_category_spending(profile_id=1, account_id=1, type_tag='optional')
+        self.assertIn('Entertainment', [c['name'] for c in wants_cats])
+
+        # API payload check
+        res = self.client.get('/api/dashboard?account_id=1')
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertIn('spending_breakdown', data)
+        sb = data['spending_breakdown']
+        for key in ('all', 'necessary', 'optional', 'total_all', 'total_necessary', 'total_optional', 'needs_share_pct'):
+            self.assertIn(key, sb)
+        self.assertGreaterEqual(sb['total_necessary'], 15000)
+        self.assertGreaterEqual(sb['total_optional'], 800)
+        self.assertIn('mom_previous', data)
+        self.assertIn('monthly_series_12m', data)
+        self.assertEqual(len(data['monthly_series_12m']), 12)
+        for key in ('month_year', 'short', 'full', 'income', 'expenses', 'net', 'necessary', 'optional', 'net_worth'):
+            self.assertIn(key, data['monthly_series_12m'][-1])
+
+        # Template assertions: full example Dashboard UI + redesigned breakdown + greeting + eye toggle
+        page = self.client.get('/')
+        self.assertEqual(page.status_code, 200)
+        html = page.data.decode('utf-8')
+        self.assertIn('dashboard.css', html)
+        self.assertIn('id="mt-account-segmented"', html)
+        self.assertIn('id="mt-line-chart-svg"', html)
+        self.assertIn('id="mt-chart-mode-seg"', html)
+        self.assertIn('id="mt-chart-range-seg"', html)
+        self.assertIn('id="mt-spark-balance"', html)
+        self.assertIn('id="mt-tx-search"', html)
+        self.assertIn('id="breakdown-filter-tabs"', html)
+        self.assertIn('id="breakdown-alloc-bar"', html)
+        self.assertIn('id="breakdown-category-list"', html)
+        self.assertNotIn('id="dash-spending-chart"', html)
+        self.assertIn('id="user-greeting-heading"', html)
+        self.assertIn('id="user-greeting-date"', html)
+        self.assertIn('id="user-greeting-heading-mobile"', html)
+        self.assertIn('id="user-greeting-date-mobile"', html)
+        self.assertIn('id="dash-privacy-toggle-desktop"', html)
+        self.assertIn('id="dash-privacy-toggle-mobile"', html)
+
+        # Quick Actions (Add Income / Add Expense / Transfer) AND Report / Export removed from Dashboard view only
+        dash_start = html.index('id="view-dashboard"')
+        dash_end = html.index('id="view-money"')
+        dash_html = html[dash_start:dash_end]
+        self.assertNotIn('<span>Add Income</span>', dash_html)
+        self.assertNotIn('<span>Add Expense</span>', dash_html)
+        self.assertNotIn('<span>Transfer</span>', dash_html)
+        self.assertNotIn('<span>Report</span>', dash_html)
+        self.assertNotIn('<span>Export</span>', dash_html)
+        # Underlying actions remain present in Money & Transactions / Settings views
+        money_html = html[dash_end:]
+        self.assertIn('<span>Add Income</span>', money_html)
+        self.assertIn('<span>Add Expense</span>', money_html)
+        self.assertIn('<span>Transfer</span>', money_html)
+
+        # Ensure .mt-dash .hidden overrides scoped display rules (prevents empty-state overlap with graph)
+        with self.client.get('/static/css/dashboard.css') as css_res:
+            self.assertEqual(css_res.status_code, 200)
+            self.assertIn(b'.mt-dash .hidden', css_res.data)
+            self.assertIn(b'display: none !important', css_res.data)
+
+    def test_goals_and_dashboard_handle_negative_wallet_without_500(self):
+        """Regression: negative dedicated wallet balance must not raise IntegrityError in get_goals/dashboard."""
+        gid = self.fin_service.add_goal(
+            profile_id=1,
+            name='Emergency Test Wallet',
+            target_rupees=10000,
+            current_rupees=1000,
+            target_date='2027-06-30',
+            account_id=1
+        )
+        goals = self.fin_service.get_goals(profile_id=1)
+        goal = next(g for g in goals if str(g['id']) == str(gid))
+        wallet_id = goal['wallet_account_id']
+        self.assertIsNotNone(wallet_id)
+
+        # Force wallet balance negative via an expense exceeding wallet funds
+        self.fin_service.add_transaction(
+            profile_id=1,
+            date='2026-12-20',
+            description='Overdraw Wallet Test',
+            category_name_or_id='Shopping',
+            tx_type='expense',
+            amount_rupees=2500,
+            account_id=wallet_id
+        )
+
+        # Neither /api/goals nor /api/dashboard should return 500
+        g_res = self.client.get('/api/goals')
+        self.assertEqual(g_res.status_code, 200)
+        g_data = g_res.get_json()
+        refreshed = next(g for g in g_data['goals'] if str(g['id']) == str(gid))
+        self.assertGreaterEqual(refreshed['current_amount_paise'], 0)
+
+        d_res = self.client.get('/api/dashboard?account_id=ALL')
+        self.assertEqual(d_res.status_code, 200)
+        self.assertIn('goals', d_res.get_json())
+
 if __name__ == '__main__':
     unittest.main()

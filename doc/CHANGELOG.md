@@ -7,6 +7,99 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.13-beta] - 2026-12-25
+
+### Changed
+- **Money Calendar UI/UX Redesign (`templates/index.html`, `static/css/calendar.css`, `static/js/calendar.js`, `static/js/app.js`):**
+  - Implemented the calm, minimal Money Calendar redesign from `sample_ui/FIX UI-UX/moneytrack-calendar-redesign/` (`Agents.txt`) with strict 100% offline CSS/JS and zero example/demo-data toggles (`Show empty view` / `Load sample data` intentionally excluded).
+  - **Clean Toolbar & Quiet Summary Strip:** Replaced the type dropdown with instant segmented pill tabs (`All · In · Out · Transfers`, synced with hidden `#calendar-type-filter`), streamlined account selector, single `+ Add planned` button (fixed duplicate `+`), and a quiet inline monthly `In / Out / Net / N items` strip.
+  - **Airy Calendar Grid:** Removed heavy cell boxes in favor of transparent cells with hairline borders on active days, clickable outside-month padding dates, green circle badge for Today, soft green outline for Selected, compact desktop amount chips (`+₹24.5k`, `−₹18k`, `⇄ ₹5k`, dashed amber planned chip, `+N more`), mobile colored dots, and hover/focus quick-add `+` button per cell.
+  - **Simplified Day Panel:** Weekday + formatted date header, quiet `In / Out / Day net` summary block, conditional `Transfers` row shown only when transfers exist on that day, `Activity` list, and `Planned` list with `+ Add`, mark **Done**, and **Delete** buttons with **Undo** toasts (`#cal-toast-region`).
+  - **Upgraded Add Planned Modal:** `Money out | Money in` toggle, pre-filled selected date, optional account selector, inline validation error banner, backdrop click, and `Escape` close.
+  - **Keyboard Shortcuts:** `←`/`→` day navigation, `Shift+←`/`Shift+→` month navigation, `T` jump to Today, and `Esc` close modal (active strictly when Calendar is visible and not typing in a field).
+
+### Added
+- **Planned Item Account Link & Complete/Undo Workflow (`app/database/schema.sql`, `app/database/connection.py`, `app/services/financial_service.py`, `app/routes/api.py`):**
+  - Added nullable `account_id` column to `calendar_events` with non-destructive startup migration.
+  - Filtered `get_calendar_data()` scheduled events to `status = 'scheduled'` and applied `account_id` and `tx_type` filters cleanly (excluding planned items when viewing `Transfers`).
+  - Added `POST /api/calendar/<event_id>/complete` (atomically logs real ledger transaction and marks event `paid`) and `POST /api/calendar/<event_id>/restore` (supports Undo by removing the created transaction and restoring `status = 'scheduled'`).
+- **Verification:** Added `test_14_calendar_planned_account_complete_and_restore` and `test_15_calendar_redesign_ui_contract_no_demo_toggle` in `tests/test_money_calendar_and_analytics.py`; full suite passes **109/109** tests and live smoke tests return HTTP 200 on `/`, static calendar assets, `/api/calendar`, `/api/calendar/month`, and `/api/dashboard` for profiles 26 and 27.
+- **Accounts & Wallets Card Parity (`static/js/app.js`, `templates/index.html`):** Aligned the account card layout directly with `sample_ui/FIX UI-UX/moneytrack-Money and traxs/moneytrack_money_transactions_redesign.html` (`gap-4` flex layout, borderless `w-10 h-10` tinted icon box, inline `PRIMARY`/`GOAL`/`FILTERED` badges beside the account name, rounded type pill chip with colored dot, clean 2-button action row for standard accounts, `In:` / `Out:` rounded whole-amount footer, and matching dark-mode filter pill tints); **109/109** tests passing.
+
+---
+
+## [0.8.12-beta] - 2026-12-25
+
+### Changed
+- **Money & Transactions UI/UX Redesign (`templates/index.html`, `static/css/custom.css`, `static/js/app.js`):**
+  - Replaced `#view-money` following `sample_ui/FIX UI-UX/moneytrack-Money and traxs/` (`Agents.txt`) while preserving the existing `#16a34a` brand green, slate/gray light & dark mode palettes, and strict 100% offline air-gap (zero external CDNs or Google Fonts).
+  - **Consolidated Header & Actions:** Single action bar with `Transfer`, `Add Expense`, and `Add Income` (zero duplicate buttons; `New Account` lives solely in the Accounts & Wallets section).
+  - **Unified Financial Summary Strip (`renderMoneySummaryStrip()`):** Hairline-divided container showing live scope label, transaction count, Total Balance (`assets - credit_card liabilities` across All Accounts, or exact credit/overdrawn styling when scoped), Total Inflow, Total Outflow, and Net Cash Flow with `tabular-nums`.
+  - **Selectable Accounts & Wallets Cards (`renderAccounts()`):** Clickable/keyboard-accessible cards with tinted icon boxes, `PRIMARY` / `GOAL` / `FILTERED` badges, active ring highlight synced with `#active-account-filter-pill` and `#tx-account-filter`, `event.stopPropagation()` on every action button, and all savings-goal wallet controls preserved (`+`, `−`, filter, delete goal).
+  - **Unified Transactions Ledger (`renderTransactionsTable()`):** Segmented tabs (`All`, `Income`, `Expenses`, `Transfers`, `Subscriptions`), dynamic category filter populated from actual records, search input with clear button, account & sort selectors (`date_desc`, `date_asc`, `amount_desc`, `amount_asc`), visible entry counter, `Reset filters`, responsive 6-column desktop table + scannable mobile card list, and context-aware empty states.
+  - **Upgraded Modals & In-Page Confirmations:** Added `.modal-panel` (`@keyframes modalIn`) and `.mt-num-input` spinner-free numeric fields, backdrop click & global `Escape` close handling, segmented `Expense | Income` switcher (`setAddTxType()`) in `#add-tx-modal`, interactive account color swatches (`syncColorSwatches()`) in `#add-account-modal`, and `#confirm-modal` replacing native browser `confirm()` for deleting transactions and accounts.
+- **Verification:** Added `test_money_view_redesign_ui_contract` in `tests/test_money_and_transactions.py`; full suite passes **107/107** tests and live smoke tests return HTTP 200 on `/`, `/api/accounts`, `/api/transactions`, and `/api/dashboard` for profiles 26 and 27.
+
+---
+
+## [0.8.11-beta] - 2026-12-25
+
+### Fixed
+- **Dashboard & Goals HTTP 500 Crash (`app/services/financial_service.py`):**
+  - **Root Cause:** `get_goals()` synced dedicated savings-goal wallet balances directly into `savings_goals.current_amount_paise` without clamping to `>= 0` (or committing via `with conn:`). When a goal wallet had a negative balance, both `/api/goals` and `/api/dashboard` failed with `sqlite3.IntegrityError: CHECK constraint failed: current_amount_paise >= 0`, aborting `Promise.all` inside `refreshAllData()` and preventing income/expense/edit changes from refreshing the Dashboard.
+  - **Fix:** Clamped synced wallet balance to `max(0, int(raw_wallet_paise or 0))` and wrapped the update inside `with conn:`.
+- **Resilient Live Data Refresh (`static/js/app.js`):**
+  - Replaced `Promise.all` in `refreshAllData()` with `Promise.allSettled()` + HTTP status validation so an error on any auxiliary endpoint can never block the Dashboard from refreshing after income, expense, transfer, budget, or goal mutations.
+- **Dashboard Empty-State Overlap (`static/css/dashboard.css`, `static/js/dashboard.js`):**
+  - Added `.mt-dash .hidden { display: none !important; }` and made `#mt-line-chart-svg` and `#mt-chart-empty` mutually exclusive.
+- **Dashboard-Only Privacy Toggle (`static/js/app.js`, `static/js/dashboard.js`):**
+  - Scoped the eye/eye-off visibility toggle buttons (`#dash-privacy-toggle-desktop`, `#dash-privacy-toggle-mobile`) so they appear strictly on the Dashboard section and stay hidden on all other views.
+
+### Added
+- **Smooth GPU-Friendly Dashboard Motion (`static/css/dashboard.css`, `static/js/dashboard.js`):**
+  - Added cancellable horizontal wipe-reveal animation on the Hero SVG spline graph when switching `Cashflow | Net Worth | Expenses` or `3M | 6M | 12M`, smooth progress bar width transitions, breakdown bar/row transitions, subtle hover lift on KPI/account cards, and section fade-slide entry (all respecting `prefers-reduced-motion`).
+- **Regression Test:** Added `test_goals_and_dashboard_handle_negative_wallet_without_500` in `tests/test_dashboard_analytics_and_alerts.py` (106/106 tests passing).
+
+---
+
+## [0.8.10-beta] - 2026-12-25
+
+### Fixed
+- **Dashboard Interactive Controls Not Refreshing (`static/js/app.js`, `static/js/dashboard.js`):**
+  - **Root Cause:** Top-level `const MoneyTrackApp = ...` in `app.js` is not exposed on `window`, so `window.MoneyTrackApp` was `undefined` in `dashboard.js` (and `calculators.js`). Clicking `Cashflow`, `Net Worth`, `Expenses`, `3M | 6M | 12M`, `All | Needs | Wants`, eye toggle, transaction search, or restore alerts updated internal state without triggering a re-render until an account button called `MoneyTrackApp.selectDashboardAccount()`.
+  - **Fix:** Exported `window.MoneyTrackApp = MoneyTrackApp;`, bound `_app`/`_data` directly in `MoneyTrackDashboard.render()`, added `AbortController` + duplicate-click guards on account switching, and wired component-scoped instant updates for every dashboard control.
+
+### Changed
+- **Dashboard UI/UX Declutter & Removal of Unnecessary Buttons (`templates/components/dashboard/overview_header.html`, `static/css/dashboard.css`):**
+  - Removed the `Report` and `Export` buttons from `#view-dashboard` only (all routes and Settings exports remain intact) and tightened header spacing.
+  - Streamlined CSS: removed expensive `backdrop-filter: blur(16px)` hover tooltips and entrance animations, reduced card clutter and redundant padding, and kept full light/dark mode and phone-to-PC responsiveness.
+
+### Performance
+- **Backend SQLite & N+1 Optimization (`app/database/connection.py`, `app/services/financial_service.py`, `app/routes/api.py`):**
+  - Cached per-path `PRAGMA journal_mode = WAL;` initialization so repeat read connections skip redundant WAL PRAGMAs.
+  - Added single-query `get_spending_breakdown()` (replacing 3 separate `get_category_spending()` queries).
+  - Replaced 40+ sequential per-month queries in `get_analytics_summary()` with 1 grouped aggregate query and 1 grouped category query.
+  - Replaced per-account `5 × N` query loops in `get_accounts()` and `8` queries in `get_ledger_totals()` with grouped aggregates, and reused precomputed `account_summaries` totals/health inside `GET /api/dashboard`.
+- **Frontend Render & Event Optimization (`static/js/dashboard.js`):**
+  - Cached theme color tokens (zero `getComputedStyle` thrashing), skipped duplicate `pointermove` DOM updates via `_lastHoverIdx`, bound stage pointer listeners once, avoided rebuilding account segmented tabs unless the account list changes, and guarded `ResizeObserver` to redraw only when visible and resized by ≥ 2px.
+
+---
+
+## [0.8.9-beta] - 2026-12-25
+
+### Changed
+- **Full Dashboard UI/UX Replacement (`sample_ui/FIX UI-UX/moneytrack-dashboard/`):**
+  - **Scoped Example Design System (`static/css/dashboard.css`):** Replaced the old Dashboard layout and styling with the exact example design system scoped under `.mt-dash`, supporting seamless dark (`#090d16` / `#101624` / `#10b981`) and light (`#f7f8fa` / `#ffffff` / `#059669`) modes plus full phone-to-PC responsiveness.
+  - **Hero Monotone Spline SVG Line Graph (`static/js/dashboard.js`, `templates/components/dashboard/charts_row.html`):** Built a zero-dependency Fritsch-Carlson monotone cubic Hermite spline SVG line graph with `Cashflow | Net Worth | Expenses` mode tabs, `3M | 6M | 12M` range tabs, sliding-thumb segmented controls, toggleable legend pills, wipe-reveal animation, crosshair scrubbing, frosted floating tooltips, period stats footer, and `ResizeObserver`.
+  - **KPI Sparklines & Minimal Health Card (`templates/components/dashboard/kpi_cards.html`, `charts_row.html`):** Added 4 example KPI cards with inline monotone spline SVG sparklines and smooth number tweens, paired with the minimal typographic **Financial Health Score** card.
+  - **Redesigned Spending Breakdown (`templates/components/dashboard/health_budgets_row.html`, `static/js/dashboard.js`):** Implemented the `All | Needs | Wants` horizontal proportional allocation bar, ranked category rows with transaction counts and micro progress bars, MoM delta pill, hover/click linked highlighting, and insight bar inspired by `Spending Breakdown sample ui.png` (zero pie/doughnut charts).
+  - **Accounts, Budgets, Goals, Recent Transactions & Watchlist (`overview_header.html`, `health_budgets_row.html`, `activity_alerts_row.html`):** Added sliding-thumb account scope switcher, compact accounts strip, `Export` & `Report` header actions (with `Add Income` / `Add Expense` / `Transfer` removed from Dashboard only), live transaction search (`#mt-tx-search`) with hover edit/delete actions, Savings Goals `+ Add`, and Watchlist status dot with dismiss/restore.
+  - **Dynamic Greeting, Date & Privacy Toggle (`templates/index.html`, `static/js/app.js`, `static/js/dashboard.js`):** Auto-updating local greeting (`Good morning` / `Good afternoon` / `Good evening`, real logged-in username) + formatted date on desktop and mobile, sun/moon theme icon sync, and persistent eye/eye-off masking (`••••••`) across every Dashboard monetary value, chart tick, and tooltip.
+  - **Backend Real Data API (`app/services/financial_service.py`, `app/routes/api.py`):** Added integer-paise `get_dashboard_monthly_series()` (`monthly_series_12m` with real asset vs liability balance math), `tx_count` & optional `type_tag` filtering in `get_category_spending()`, plus additive `spending_breakdown` and `mom_previous` fields on `GET /api/dashboard`.
+  - **Verification:** Updated `test_api_dashboard_spending_breakdown_and_ui_updates` in `tests/test_dashboard_analytics_and_alerts.py`; full suite passes 105/105 tests.
+
+---
+
 ## [0.8.8-beta] - 2026-12-05
 
 ### Changed

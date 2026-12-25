@@ -174,42 +174,52 @@ class FinancialService:
                     ORDER BY is_default DESC, id ASC;
                 """, (profile_id,)).fetchall()
 
+            # Fetch all account-level transaction aggregates in 2 grouped queries (eliminates N+1)
+            src_rows = conn.execute("""
+                SELECT account_id, type, COUNT(*) as cnt, SUM(amount_paise) as total
+                FROM transactions
+                WHERE profile_id = ? AND account_id IS NOT NULL
+                GROUP BY account_id, type;
+            """, (profile_id,)).fetchall()
+            dst_rows = conn.execute("""
+                SELECT destination_account_id as account_id, COUNT(*) as cnt, SUM(amount_paise) as total
+                FROM transactions
+                WHERE profile_id = ? AND destination_account_id IS NOT NULL AND type = 'transfer'
+                GROUP BY destination_account_id;
+            """, (profile_id,)).fetchall()
+            self_xfer_rows = conn.execute("""
+                SELECT account_id, COUNT(*) as cnt
+                FROM transactions
+                WHERE profile_id = ? AND type = 'transfer' AND account_id IS NOT NULL AND account_id = destination_account_id
+                GROUP BY account_id;
+            """, (profile_id,)).fetchall()
+
+            src_agg = {}
+            for sr in src_rows:
+                a_id = int(sr['account_id'])
+                d = src_agg.setdefault(a_id, {'income': 0, 'expense': 0, 'transfer': 0, 'cnt': 0})
+                d[sr['type']] = int(sr['total'] or 0)
+                d['cnt'] += int(sr['cnt'] or 0)
+
+            dst_agg = {}
+            for dr in dst_rows:
+                a_id = int(dr['account_id'])
+                dst_agg[a_id] = (int(dr['total'] or 0), int(dr['cnt'] or 0))
+
+            self_xfer_cnt = {int(xr['account_id']): int(xr['cnt'] or 0) for xr in self_xfer_rows}
+
             accounts = []
             for r in rows:
                 acc_id = r['id']
                 acc_type = r['account_type']
                 initial_paise = r['initial_balance_paise'] or 0
 
-                # Calculate transactions affecting this account
-                inflow_row = conn.execute(
-                    "SELECT SUM(amount_paise) as total FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'income';",
-                    (profile_id, acc_id)
-                ).fetchone()
-                inflow_paise = inflow_row['total'] or 0 if inflow_row else 0
-
-                outflow_row = conn.execute(
-                    "SELECT SUM(amount_paise) as total FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'expense';",
-                    (profile_id, acc_id)
-                ).fetchone()
-                outflow_paise = outflow_row['total'] or 0 if outflow_row else 0
-
-                tr_out_row = conn.execute(
-                    "SELECT SUM(amount_paise) as total FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'transfer';",
-                    (profile_id, acc_id)
-                ).fetchone()
-                tr_out_paise = tr_out_row['total'] or 0 if tr_out_row else 0
-
-                tr_in_row = conn.execute(
-                    "SELECT SUM(amount_paise) as total FROM transactions WHERE profile_id = ? AND destination_account_id = ? AND type = 'transfer';",
-                    (profile_id, acc_id)
-                ).fetchone()
-                tr_in_paise = tr_in_row['total'] or 0 if tr_in_row else 0
-
-                tx_cnt_row = conn.execute(
-                    "SELECT COUNT(*) as cnt FROM transactions WHERE profile_id = ? AND (account_id = ? OR destination_account_id = ?);",
-                    (profile_id, acc_id, acc_id)
-                ).fetchone()
-                tx_count = tx_cnt_row['cnt'] if tx_cnt_row else 0
+                s_info = src_agg.get(int(acc_id), {'income': 0, 'expense': 0, 'transfer': 0, 'cnt': 0})
+                inflow_paise = s_info['income']
+                outflow_paise = s_info['expense']
+                tr_out_paise = s_info['transfer']
+                tr_in_paise, tr_in_cnt = dst_agg.get(int(acc_id), (0, 0))
+                tx_count = s_info['cnt'] + tr_in_cnt - self_xfer_cnt.get(int(acc_id), 0)
 
                 if acc_type == 'credit_card':
                     # For credit cards, balance is net liability (initial debt + expenses charged minus payments/transfers to card)
@@ -404,37 +414,45 @@ class FinancialService:
                 atype = acc['account_type']
                 init_paise = acc['initial_balance_paise'] or 0
 
-                # Inflow transactions for this account
-                inc_query = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'income'"
-                exp_query = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'expense'"
-                tr_in_query = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND destination_account_id = ? AND type = 'transfer'"
-                tr_out_query = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'transfer'"
-                params = [profile_id, aid]
+                # Lifetime aggregates for this account in 2 queries instead of 8
+                all_src_rows = conn.execute("""
+                    SELECT type, SUM(amount_paise) as s
+                    FROM transactions
+                    WHERE profile_id = ? AND account_id = ?
+                    GROUP BY type;
+                """, (profile_id, aid)).fetchall()
+                all_map = {rr['type']: int(rr['s'] or 0) for rr in all_src_rows}
+                all_inc = all_map.get('income', 0)
+                all_exp = all_map.get('expense', 0)
+                all_tr_out = all_map.get('transfer', 0)
+                all_tr_in = int(conn.execute(
+                    "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND destination_account_id = ? AND type = 'transfer';",
+                    (profile_id, aid)
+                ).fetchone()['s'] or 0)
+
                 if month_year:
-                    inc_query += " AND strftime('%Y-%m', date) = ?"
-                    exp_query += " AND strftime('%Y-%m', date) = ?"
-                    tr_in_query += " AND strftime('%Y-%m', date) = ?"
-                    tr_out_query += " AND strftime('%Y-%m', date) = ?"
-                    params.append(month_year)
-
-                inc_row = conn.execute(inc_query, params).fetchone()
-                exp_row = conn.execute(exp_query, params).fetchone()
-                tr_in_row = conn.execute(tr_in_query, params).fetchone()
-                tr_out_row = conn.execute(tr_out_query, params).fetchone()
-
-                income_paise = (inc_row['s'] if inc_row else 0) or 0
-                expense_paise = (exp_row['s'] if exp_row else 0) or 0
-                tr_in_paise = (tr_in_row['s'] if tr_in_row else 0) or 0
-                tr_out_paise = (tr_out_row['s'] if tr_out_row else 0) or 0
+                    m_src_rows = conn.execute("""
+                        SELECT type, SUM(amount_paise) as s
+                        FROM transactions
+                        WHERE profile_id = ? AND account_id = ? AND strftime('%Y-%m', date) = ?
+                        GROUP BY type;
+                    """, (profile_id, aid, month_year)).fetchall()
+                    m_map = {rr['type']: int(rr['s'] or 0) for rr in m_src_rows}
+                    income_paise = m_map.get('income', 0)
+                    expense_paise = m_map.get('expense', 0)
+                    tr_out_paise = m_map.get('transfer', 0)
+                    tr_in_paise = int(conn.execute(
+                        "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND destination_account_id = ? AND type = 'transfer' AND strftime('%Y-%m', date) = ?;",
+                        (profile_id, aid, month_year)
+                    ).fetchone()['s'] or 0)
+                else:
+                    income_paise = all_inc
+                    expense_paise = all_exp
+                    tr_in_paise = all_tr_in
+                    tr_out_paise = all_tr_out
 
                 total_inflow_paise = income_paise + tr_in_paise
                 total_outflow_paise = expense_paise + tr_out_paise
-
-                # Lifetime balance for this account
-                all_inc = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'income';", (profile_id, aid)).fetchone()['s'] or 0)
-                all_exp = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'expense';", (profile_id, aid)).fetchone()['s'] or 0)
-                all_tr_in = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND destination_account_id = ? AND type = 'transfer';", (profile_id, aid)).fetchone()['s'] or 0)
-                all_tr_out = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND account_id = ? AND type = 'transfer';", (profile_id, aid)).fetchone()['s'] or 0)
 
                 if atype == 'credit_card':
                     current_paise = init_paise + (all_exp - all_inc) - all_tr_in + all_tr_out
@@ -769,11 +787,11 @@ class FinancialService:
             conn.close()
 
     # --- Category Spending & Budget Management ---
-    def get_category_spending(self, profile_id=1, month_year=None, account_id=None):
+    def get_category_spending(self, profile_id=1, month_year=None, account_id=None, type_tag=None):
         conn = self._get_conn()
         try:
             query = """
-                SELECT c.name, c.color, SUM(t.amount_paise) as total_paise
+                SELECT c.name, c.color, COUNT(t.id) as tx_count, SUM(t.amount_paise) as total_paise
                 FROM transactions t
                 JOIN categories c ON t.category_id = c.id
                 WHERE t.profile_id = ? AND t.type = 'expense'
@@ -785,6 +803,9 @@ class FinancialService:
             if account_id and str(account_id) != 'ALL':
                 query += " AND t.account_id = ?"
                 params.append(account_id)
+            if type_tag in ('necessary', 'optional'):
+                query += " AND t.type_tag = ?"
+                params.append(type_tag)
             query += " GROUP BY c.id ORDER BY total_paise DESC;"
 
             rows = conn.execute(query, params).fetchall()
@@ -799,9 +820,230 @@ class FinancialService:
                     'color': r['color'],
                     'spent': spent,
                     'spent_paise': r['total_paise'],
-                    'percentage': pct
+                    'percentage': pct,
+                    'tx_count': int(r['tx_count'] or 0)
                 })
             return result
+        finally:
+            conn.close()
+
+    def get_spending_breakdown(self, profile_id=1, month_year=None, account_id=None):
+        """
+        Computes all, necessary (needs), and optional (wants) category spending
+        in a SINGLE parameterized SQLite query using integer paise math.
+        """
+        conn = self._get_conn()
+        try:
+            query = """
+                SELECT c.name, c.color, t.type_tag,
+                       COUNT(t.id) as tx_count,
+                       SUM(t.amount_paise) as total_paise
+                FROM transactions t
+                JOIN categories c ON t.category_id = c.id
+                WHERE t.profile_id = ? AND t.type = 'expense'
+            """
+            params = [profile_id]
+            if month_year:
+                query += " AND strftime('%Y-%m', t.date) = ?"
+                params.append(month_year)
+            if account_id and str(account_id) != 'ALL':
+                query += " AND t.account_id = ?"
+                params.append(account_id)
+            query += " GROUP BY c.id, t.type_tag;"
+
+            rows = conn.execute(query, params).fetchall()
+
+            all_map = {}
+            needs_map = {}
+            wants_map = {}
+            total_all_paise = 0
+            total_needs_paise = 0
+            total_wants_paise = 0
+
+            def _accum(target_map, name, color, amt, cnt):
+                entry = target_map.get(name)
+                if entry is None:
+                    target_map[name] = {'name': name, 'color': color, 'spent_paise': amt, 'tx_count': cnt}
+                else:
+                    entry['spent_paise'] += amt
+                    entry['tx_count'] += cnt
+
+            for r in rows:
+                name = r['name']
+                color = r['color']
+                amt = int(r['total_paise'] or 0)
+                cnt = int(r['tx_count'] or 0)
+                tag = r['type_tag']
+                _accum(all_map, name, color, amt, cnt)
+                total_all_paise += amt
+                if tag == 'necessary':
+                    _accum(needs_map, name, color, amt, cnt)
+                    total_needs_paise += amt
+                elif tag == 'optional':
+                    _accum(wants_map, name, color, amt, cnt)
+                    total_wants_paise += amt
+
+            def _finalize(target_map, total_paise):
+                denom = total_paise or 1
+                items = sorted(target_map.values(), key=lambda x: x['spent_paise'], reverse=True)
+                return [
+                    {
+                        'name': item['name'],
+                        'color': item['color'],
+                        'spent': paise_to_rupees(item['spent_paise']),
+                        'spent_paise': item['spent_paise'],
+                        'percentage': round((item['spent_paise'] / denom) * 100, 1),
+                        'tx_count': item['tx_count']
+                    }
+                    for item in items
+                ]
+
+            needs_share_pct = round((total_needs_paise / total_all_paise) * 100) if total_all_paise > 0 else 0
+            return {
+                'all': _finalize(all_map, total_all_paise),
+                'necessary': _finalize(needs_map, total_needs_paise),
+                'optional': _finalize(wants_map, total_wants_paise),
+                'total_all': paise_to_rupees(total_all_paise),
+                'total_necessary': paise_to_rupees(total_needs_paise),
+                'total_optional': paise_to_rupees(total_wants_paise),
+                'needs_share_pct': needs_share_pct
+            }
+        finally:
+            conn.close()
+
+    def get_dashboard_monthly_series(self, profile_id=1, account_id=None, months=12):
+        """
+        Builds a deterministic N-month series in integer paise for the Dashboard spline graph:
+        income, expenses, net savings, necessary/optional expense splits, and running net worth/balance.
+        """
+        conn = self._get_conn()
+        try:
+            today = datetime.date.today()
+            # Generate last `months` calendar months ending with current month
+            month_keys = []
+            y, m = today.year, today.month
+            for _ in range(months):
+                month_keys.append(f"{y:04d}-{m:02d}")
+                m -= 1
+                if m == 0:
+                    m = 12
+                    y -= 1
+            month_keys.reverse()
+            first_key = month_keys[0]
+
+            is_all = (not account_id) or str(account_id) == 'ALL'
+
+            # Fetch accounts metadata for exact asset vs liability balance math
+            if is_all:
+                acc_rows = conn.execute(
+                    "SELECT id, account_type, initial_balance_paise FROM accounts WHERE profile_id = ?;",
+                    (profile_id,)
+                ).fetchall()
+            else:
+                acc_rows = conn.execute(
+                    "SELECT id, account_type, initial_balance_paise FROM accounts WHERE profile_id = ? AND id = ?;",
+                    (profile_id, int(account_id))
+                ).fetchall()
+
+            acc_type_map = {int(r['id']): r['account_type'] for r in acc_rows}
+            scoped_ids = set(acc_type_map.keys())
+
+            # Starting balance at opening (sum of initial balances: assets +, credit_card -)
+            running_worth_paise = 0
+            for r in acc_rows:
+                init_p = int(r['initial_balance_paise'] or 0)
+                if r['account_type'] == 'credit_card':
+                    running_worth_paise -= init_p
+                else:
+                    running_worth_paise += init_p
+
+            # Add net impact of all transactions strictly BEFORE first_key
+            pre_rows = conn.execute("""
+                SELECT type, account_id, destination_account_id, amount_paise
+                FROM transactions
+                WHERE profile_id = ? AND strftime('%Y-%m', date) < ?;
+            """, (profile_id, first_key)).fetchall()
+
+            for tx in pre_rows:
+                amt = int(tx['amount_paise'] or 0)
+                src = int(tx['account_id']) if tx['account_id'] is not None else None
+                dst = int(tx['destination_account_id']) if tx['destination_account_id'] is not None else None
+                t_type = tx['type']
+                if is_all:
+                    if t_type == 'income':
+                        running_worth_paise += amt
+                    elif t_type == 'expense':
+                        running_worth_paise -= amt
+                else:
+                    if t_type == 'income' and src in scoped_ids:
+                        running_worth_paise += amt
+                    elif t_type == 'expense' and src in scoped_ids:
+                        running_worth_paise -= amt
+                    elif t_type == 'transfer':
+                        if src in scoped_ids:
+                            running_worth_paise -= amt
+                        if dst in scoped_ids:
+                            running_worth_paise += amt
+
+            # Fetch all transactions within window
+            tx_rows = conn.execute("""
+                SELECT strftime('%Y-%m', date) as ym, type, type_tag, account_id, destination_account_id, amount_paise
+                FROM transactions
+                WHERE profile_id = ? AND strftime('%Y-%m', date) >= ?
+                ORDER BY date ASC, id ASC;
+            """, (profile_id, first_key)).fetchall()
+
+            buckets = {
+                mk: {'inc': 0, 'exp': 0, 'nec': 0, 'opt': 0, 'xfer_net': 0}
+                for mk in month_keys
+            }
+            for tx in tx_rows:
+                ym = tx['ym']
+                if ym not in buckets:
+                    continue
+                b = buckets[ym]
+                amt = int(tx['amount_paise'] or 0)
+                src = int(tx['account_id']) if tx['account_id'] is not None else None
+                dst = int(tx['destination_account_id']) if tx['destination_account_id'] is not None else None
+                t_type = tx['type']
+                t_tag = tx['type_tag']
+
+                if t_type == 'income' and (is_all or src in scoped_ids):
+                    b['inc'] += amt
+                elif t_type == 'expense' and (is_all or src in scoped_ids):
+                    b['exp'] += amt
+                    if t_tag == 'optional':
+                        b['opt'] += amt
+                    elif t_tag == 'necessary':
+                        b['nec'] += amt
+                elif t_type == 'transfer' and not is_all:
+                    if src in scoped_ids:
+                        b['xfer_net'] -= amt
+                    if dst in scoped_ids:
+                        b['xfer_net'] += amt
+
+            # For single credit_card account display positive balance as debt owed (matches KPI card)
+            is_single_cc = (not is_all and len(acc_rows) == 1 and acc_rows[0]['account_type'] == 'credit_card')
+
+            series = []
+            for mk in month_keys:
+                b = buckets[mk]
+                net_paise = b['inc'] - b['exp']
+                running_worth_paise += net_paise + b['xfer_net']
+                dt = datetime.datetime.strptime(mk + '-01', '%Y-%m-%d')
+                display_worth_paise = -running_worth_paise if is_single_cc else running_worth_paise
+                series.append({
+                    'month_year': mk,
+                    'short': dt.strftime('%b'),
+                    'full': dt.strftime('%b %Y'),
+                    'income': paise_to_rupees(b['inc']),
+                    'expenses': paise_to_rupees(b['exp']),
+                    'net': paise_to_rupees(net_paise),
+                    'necessary': paise_to_rupees(b['nec']),
+                    'optional': paise_to_rupees(b['opt']),
+                    'net_worth': paise_to_rupees(display_worth_paise)
+                })
+            return series
         finally:
             conn.close()
 
@@ -1024,11 +1266,14 @@ class FinancialService:
                 
                 # If an actual dedicated wallet exists, derive current balance from the wallet
                 if r['actual_wallet_id']:
-                    current_paise = self._get_account_balance_in_conn(conn, profile_id, r['actual_wallet_id'])
+                    raw_wallet_paise = self._get_account_balance_in_conn(conn, profile_id, r['actual_wallet_id'])
+                    # Clamp to >= 0 to satisfy CHECK(current_amount_paise >= 0) if wallet ever went negative
+                    current_paise = max(0, int(raw_wallet_paise or 0))
                     if current_paise != r['current_amount_paise']:
-                        conn.execute("UPDATE savings_goals SET current_amount_paise = ? WHERE id = ?;", (current_paise, r['id']))
+                        with conn:
+                            conn.execute("UPDATE savings_goals SET current_amount_paise = ? WHERE id = ?;", (current_paise, r['id']))
                 else:
-                    current_paise = r['current_amount_paise'] or 0
+                    current_paise = max(0, int(r['current_amount_paise'] or 0))
 
                 current = paise_to_rupees(current_paise)
                 pct = min(100, round((current_paise / target_paise) * 100)) if target_paise > 0 else 0
@@ -1449,10 +1694,12 @@ class FinancialService:
         conn = self._get_conn()
         try:
             rows = conn.execute("""
-                SELECT id, title, amount_paise, type, due_date, frequency, status
-                FROM calendar_events
-                WHERE profile_id = ?
-                ORDER BY due_date ASC;
+                SELECT ce.id, ce.title, ce.amount_paise, ce.type, ce.due_date, ce.frequency, ce.status,
+                       ce.account_id, a.name as account_name
+                FROM calendar_events ce
+                LEFT JOIN accounts a ON ce.account_id = a.id
+                WHERE ce.profile_id = ?
+                ORDER BY ce.due_date ASC;
             """, (profile_id,)).fetchall()
 
             events = []
@@ -1464,27 +1711,46 @@ class FinancialService:
                     'type': r['type'],
                     'date': r['due_date'],
                     'frequency': r['frequency'],
-                    'status': r['status']
+                    'status': r['status'],
+                    'account_id': str(r['account_id']) if r['account_id'] else None,
+                    'account_name': r['account_name']
                 })
             return events
         finally:
             conn.close()
 
-    def add_calendar_event(self, profile_id, title, amount_rupees, ev_type, due_date, frequency='monthly'):
+    def add_calendar_event(self, profile_id, title, amount_rupees, ev_type, due_date, frequency='monthly', account_id=None):
         title = sanitize_text(title, "Event Title", 1, 150)
         amount_rupees = validate_amount(amount_rupees, "Scheduled Amount", min_val=1.0)
         due_date = validate_date(due_date)
         if ev_type not in ('income', 'expense'):
             ev_type = 'expense'
+        if frequency not in ('once', 'weekly', 'monthly', 'yearly'):
+            frequency = 'monthly'
+
+        resolved_account_id = None
+        if account_id not in (None, '', 'ALL', 'null'):
+            try:
+                resolved_account_id = int(account_id)
+            except (ValueError, TypeError):
+                raise ValueError("Invalid account selected.")
 
         conn = self._get_conn()
         try:
+            if resolved_account_id is not None:
+                acc_row = conn.execute(
+                    "SELECT id FROM accounts WHERE id = ? AND profile_id = ?;",
+                    (resolved_account_id, profile_id)
+                ).fetchone()
+                if not acc_row:
+                    raise ValueError("Selected account was not found.")
+
             with conn:
                 amount_paise = rupees_to_paise(amount_rupees)
                 cur = conn.execute("""
-                    INSERT INTO calendar_events (profile_id, title, amount_paise, type, due_date, frequency, status)
-                    VALUES (?, ?, ?, ?, ?, ?, 'scheduled');
-                """, (profile_id, title, amount_paise, ev_type, due_date, frequency))
+                    INSERT INTO calendar_events (profile_id, title, amount_paise, type, due_date, frequency, status, account_id)
+                    VALUES (?, ?, ?, ?, ?, ?, 'scheduled', ?);
+                """, (profile_id, title, amount_paise, ev_type, due_date, frequency, resolved_account_id))
                 return cur.lastrowid
         finally:
             conn.close()
@@ -1495,6 +1761,99 @@ class FinancialService:
             with conn:
                 conn.execute("DELETE FROM calendar_events WHERE id = ? AND profile_id = ?;", (event_id, profile_id))
             return True
+        finally:
+            conn.close()
+
+    def complete_calendar_event(self, profile_id, event_id, account_id=None):
+        """Marks a scheduled calendar event as paid and logs it as a real ledger transaction atomically."""
+        conn = self._get_conn()
+        try:
+            ev = conn.execute("""
+                SELECT id, title, amount_paise, type, due_date, status, account_id
+                FROM calendar_events
+                WHERE id = ? AND profile_id = ?;
+            """, (event_id, profile_id)).fetchone()
+            if not ev:
+                raise ValueError("Planned item not found.")
+            if ev['status'] != 'scheduled':
+                raise ValueError("This planned item has already been completed.")
+
+            # Resolve target account (explicit -> saved on event -> default non-wallet -> first non-wallet -> first)
+            resolved_acc_id = None
+            candidate_ids = []
+            if account_id not in (None, '', 'ALL', 'null'):
+                candidate_ids.append(int(account_id))
+            if ev['account_id'] is not None:
+                candidate_ids.append(int(ev['account_id']))
+
+            for cid in candidate_ids:
+                row = conn.execute(
+                    "SELECT id FROM accounts WHERE id = ? AND profile_id = ?;",
+                    (cid, profile_id)
+                ).fetchone()
+                if row:
+                    resolved_acc_id = row['id']
+                    break
+
+            if resolved_acc_id is None:
+                fallback = conn.execute("""
+                    SELECT id FROM accounts
+                    WHERE profile_id = ?
+                    ORDER BY (savings_goal_id IS NULL) DESC, is_default DESC, id ASC
+                    LIMIT 1;
+                """, (profile_id,)).fetchone()
+                if not fallback:
+                    raise ValueError("Create at least one account before marking a planned item as done.")
+                resolved_acc_id = fallback['id']
+
+            # Determine category_id matching event type
+            preferred_cat = 'Salary' if ev['type'] == 'income' else 'Bills & Utilities'
+            cat_row = conn.execute(
+                "SELECT id FROM categories WHERE name = ? LIMIT 1;",
+                (preferred_cat,)
+            ).fetchone()
+            if not cat_row:
+                cat_row = conn.execute(
+                    "SELECT id FROM categories WHERE type IN (?, 'both') ORDER BY id ASC LIMIT 1;",
+                    (ev['type'],)
+                ).fetchone()
+            cat_id = cat_row['id'] if cat_row else None
+
+            with conn:
+                cur = conn.execute("""
+                    INSERT INTO transactions (profile_id, account_id, date, description, category_id, type, type_tag, amount_paise)
+                    VALUES (?, ?, ?, ?, ?, ?, 'necessary', ?);
+                """, (profile_id, resolved_acc_id, ev['due_date'], ev['title'], cat_id, ev['type'], ev['amount_paise']))
+                tx_id = cur.lastrowid
+                conn.execute(
+                    "UPDATE calendar_events SET status = 'paid' WHERE id = ? AND profile_id = ?;",
+                    (event_id, profile_id)
+                )
+
+            return {
+                'event_id': str(event_id),
+                'transaction_id': str(tx_id),
+                'account_id': str(resolved_acc_id),
+                'title': ev['title']
+            }
+        finally:
+            conn.close()
+
+    def restore_calendar_event(self, profile_id, event_id, transaction_id=None):
+        """Undoes complete_calendar_event by restoring status='scheduled' and deleting the linked transaction."""
+        conn = self._get_conn()
+        try:
+            with conn:
+                if transaction_id not in (None, '', 'null'):
+                    conn.execute(
+                        "DELETE FROM transactions WHERE id = ? AND profile_id = ?;",
+                        (int(transaction_id), profile_id)
+                    )
+                cur = conn.execute(
+                    "UPDATE calendar_events SET status = 'scheduled' WHERE id = ? AND profile_id = ?;",
+                    (event_id, profile_id)
+                )
+                return cur.rowcount > 0
         finally:
             conn.close()
 
@@ -1561,14 +1920,25 @@ class FinancialService:
             query += " ORDER BY t.date ASC, t.id ASC;"
             tx_rows = conn.execute(query, params).fetchall()
 
-            # 2. Fetch scheduled events
-            cal_query = """
-                SELECT id, title, amount_paise, type, due_date, frequency, status
-                FROM calendar_events
-                WHERE profile_id = ? AND strftime('%Y-%m', due_date) = ?
-                ORDER BY due_date ASC;
-            """
-            cal_rows = conn.execute(cal_query, (profile_id, month_str)).fetchall()
+            # 2. Fetch scheduled events (respecting account & type filters; exclude already-paid items)
+            cal_rows = []
+            if tx_type != 'transfer':
+                cal_query = """
+                    SELECT ce.id, ce.title, ce.amount_paise, ce.type, ce.due_date, ce.frequency, ce.status,
+                           ce.account_id, a.name as account_name
+                    FROM calendar_events ce
+                    LEFT JOIN accounts a ON ce.account_id = a.id
+                    WHERE ce.profile_id = ? AND strftime('%Y-%m', ce.due_date) = ? AND ce.status = 'scheduled'
+                """
+                cal_params = [profile_id, month_str]
+                if account_id and str(account_id) != 'ALL' and str(account_id).lower() != 'null':
+                    cal_query += " AND (ce.account_id IS NULL OR ce.account_id = ?)"
+                    cal_params.append(int(account_id))
+                if tx_type in ('income', 'expense'):
+                    cal_query += " AND ce.type = ?"
+                    cal_params.append(tx_type)
+                cal_query += " ORDER BY ce.due_date ASC, ce.id ASC;"
+                cal_rows = conn.execute(cal_query, cal_params).fetchall()
 
             # Structure days_dict
             days_dict = {}
@@ -1660,8 +2030,11 @@ class FinancialService:
                         'title': r['title'],
                         'amount': paise_to_rupees(r['amount_paise']),
                         'type': r['type'],
+                        'date': d_str,
                         'frequency': r['frequency'],
-                        'status': r['status']
+                        'status': r['status'],
+                        'account_id': str(r['account_id']) if r['account_id'] else None,
+                        'account_name': r['account_name']
                     })
 
             for d_key, d_obj in days_dict.items():
@@ -1774,24 +2147,72 @@ class FinancialService:
                     'is_current': m_str == curr_month_str
                 })
 
+            # Build 6-month window covering current + previous + trend history in ONE grouped query
+            trend_months = []
+            cursor_dt = curr_dt
+            for _ in range(6):
+                m_str = cursor_dt.strftime('%Y-%m')
+                lbl = cursor_dt.strftime('%b %Y')
+                trend_months.insert(0, (m_str, lbl))
+                first_of_m = cursor_dt.replace(day=1)
+                cursor_dt = first_of_m - datetime.timedelta(days=1)
+
+            period_months = [m_str for m_str, _ in trend_months]
+            agg_months = list(dict.fromkeys(period_months + [month_year, prev_month_year]))
+            agg_placeholders = ','.join(['?'] * len(agg_months))
+
+            agg_rows = conn.execute("""
+                SELECT strftime('%Y-%m', date) as m_str,
+                       type,
+                       type_tag,
+                       CASE WHEN description LIKE '%Opening Balance%' THEN 1 ELSE 0 END as is_opening,
+                       COUNT(*) as cnt,
+                       SUM(amount_paise) as s
+                FROM transactions
+                WHERE profile_id = ?
+                  AND type IN ('income', 'expense')
+                  AND strftime('%Y-%m', date) IN (""" + agg_placeholders + """)
+                  """ + acc_filter + """
+                GROUP BY m_str, type, type_tag, is_opening;
+            """, [profile_id] + agg_months + acc_params).fetchall()
+
+            m_agg = {
+                m_str: {'inc': 0, 'exp': 0, 'cnt': 0, 'nec': 0, 'opt': 0, 'unclass': 0}
+                for m_str in agg_months
+            }
+            for r in agg_rows:
+                bucket = m_agg.get(r['m_str'])
+                if bucket is None:
+                    continue
+                amt = int(r['s'] or 0)
+                bucket['cnt'] += int(r['cnt'] or 0)
+                if r['type'] == 'income':
+                    if not r['is_opening']:
+                        bucket['inc'] += amt
+                elif r['type'] == 'expense':
+                    bucket['exp'] += amt
+                    tag = r['type_tag']
+                    if tag == 'necessary':
+                        bucket['nec'] += amt
+                    elif tag == 'optional':
+                        bucket['opt'] += amt
+                    else:
+                        bucket['unclass'] += amt
+
             # 2. Current Month Totals
-            c_inc_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'income' AND description NOT LIKE '%Opening Balance%'" + acc_filter
-            c_exp_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense'" + acc_filter
-            c_tx_q = "SELECT COUNT(*) as c FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type IN ('income', 'expense')" + acc_filter
-            c_inc_paise = (conn.execute(c_inc_q, [profile_id, month_year] + acc_params).fetchone()['s'] or 0)
-            c_exp_paise = (conn.execute(c_exp_q, [profile_id, month_year] + acc_params).fetchone()['s'] or 0)
-            c_tx_count = (conn.execute(c_tx_q, [profile_id, month_year] + acc_params).fetchone()['c'] or 0)
+            cb = m_agg[month_year]
+            c_inc_paise = cb['inc']
+            c_exp_paise = cb['exp']
+            c_tx_count = cb['cnt']
             c_net_paise = c_inc_paise - c_exp_paise
             c_savings_paise = max(0, c_net_paise)
             c_savings_rate = round((c_savings_paise / c_inc_paise) * 100, 1) if c_inc_paise > 0 else 0.0
 
             # 3. Previous Month Totals
-            p_inc_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'income' AND description NOT LIKE '%Opening Balance%'" + acc_filter
-            p_exp_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense'" + acc_filter
-            p_tx_q = "SELECT COUNT(*) as c FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type IN ('income', 'expense')" + acc_filter
-            p_inc_paise = (conn.execute(p_inc_q, [profile_id, prev_month_year] + acc_params).fetchone()['s'] or 0)
-            p_exp_paise = (conn.execute(p_exp_q, [profile_id, prev_month_year] + acc_params).fetchone()['s'] or 0)
-            p_tx_count = (conn.execute(p_tx_q, [profile_id, prev_month_year] + acc_params).fetchone()['c'] or 0)
+            pb = m_agg[prev_month_year]
+            p_inc_paise = pb['inc']
+            p_exp_paise = pb['exp']
+            p_tx_count = pb['cnt']
             p_net_paise = p_inc_paise - p_exp_paise
             p_savings_paise = max(0, p_net_paise)
             p_savings_rate = round((p_savings_paise / p_inc_paise) * 100, 1) if p_inc_paise > 0 else 0.0
@@ -1812,9 +2233,35 @@ class FinancialService:
 
             net_delta_paise = c_net_paise - p_net_paise
 
-            # 4. Category-Wise MoM Changes
-            curr_cats = self.get_category_spending(profile_id, month_year=month_year, account_id=account_id)
-            prev_cats = self.get_category_spending(profile_id, month_year=prev_month_year, account_id=account_id)
+            # 4. Category-Wise MoM Changes (single grouped query for both months)
+            placeholders = ','.join(['?'] * len(period_months))
+            cat_hist_rows = conn.execute("""
+                SELECT c.id, c.name, c.color, strftime('%Y-%m', t.date) as m_str, COUNT(t.id) as tx_count, SUM(t.amount_paise) as s
+                FROM transactions t
+                JOIN categories c ON t.category_id = c.id
+                WHERE t.profile_id = ? AND strftime('%Y-%m', t.date) IN (""" + placeholders + """) AND t.type = 'expense'
+                """ + acc_filter + """
+                GROUP BY c.id, m_str;
+            """, [profile_id] + period_months + acc_params).fetchall()
+
+            def _build_cat_list(target_m):
+                rows_m = [r for r in cat_hist_rows if r['m_str'] == target_m]
+                rows_m.sort(key=lambda r: int(r['s'] or 0), reverse=True)
+                tot_p = sum(int(r['s'] or 0) for r in rows_m) or 1
+                return [
+                    {
+                        'name': r['name'],
+                        'color': r['color'],
+                        'spent': paise_to_rupees(int(r['s'] or 0)),
+                        'spent_paise': int(r['s'] or 0),
+                        'percentage': round((int(r['s'] or 0) / tot_p) * 100, 1),
+                        'tx_count': int(r['tx_count'] or 0)
+                    }
+                    for r in rows_m
+                ]
+
+            curr_cats = _build_cat_list(month_year)
+            prev_cats = _build_cat_list(prev_month_year)
             prev_map = {c['name']: c for c in prev_cats}
             curr_map = {c['name']: c for c in curr_cats}
 
@@ -1840,44 +2287,29 @@ class FinancialService:
                     'direction': direction
                 })
 
-            # Sort by absolute delta
             category_deltas.sort(key=lambda x: abs(x['delta']), reverse=True)
 
             # 5. Dynamic 50/30/20 Rule: Necessary vs Optional
-            nec_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND type_tag = 'necessary'" + acc_filter
-            opt_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND type_tag = 'optional'" + acc_filter
-            unclass_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND (type_tag IS NULL OR type_tag NOT IN ('necessary', 'optional'))" + acc_filter
-
-            nec_paise = (conn.execute(nec_q, [profile_id, month_year] + acc_params).fetchone()['s'] or 0)
-            opt_paise = (conn.execute(opt_q, [profile_id, month_year] + acc_params).fetchone()['s'] or 0)
-            unclass_paise = (conn.execute(unclass_q, [profile_id, month_year] + acc_params).fetchone()['s'] or 0)
+            nec_paise = cb['nec']
+            opt_paise = cb['opt']
+            unclass_paise = cb['unclass']
             tot_tagged_paise = nec_paise + opt_paise + unclass_paise
 
             nec_pct = round((nec_paise / tot_tagged_paise) * 100, 1) if tot_tagged_paise > 0 else 0.0
             opt_pct = round((opt_paise / tot_tagged_paise) * 100, 1) if tot_tagged_paise > 0 else 0.0
             unclass_pct = round((unclass_paise / tot_tagged_paise) * 100, 1) if tot_tagged_paise > 0 else 0.0
 
-            p_nec_paise = (conn.execute(nec_q, [profile_id, prev_month_year] + acc_params).fetchone()['s'] or 0)
-            p_opt_paise = (conn.execute(opt_q, [profile_id, prev_month_year] + acc_params).fetchone()['s'] or 0)
-            p_unclass_paise = (conn.execute(unclass_q, [profile_id, prev_month_year] + acc_params).fetchone()['s'] or 0)
+            p_nec_paise = pb['nec']
+            p_opt_paise = pb['opt']
+            p_unclass_paise = pb['unclass']
 
             # 6. Historical 6-Month Trends for Line Graphs
-            trend_months = []
-            cursor_dt = curr_dt
-            for _ in range(6):
-                m_str = cursor_dt.strftime('%Y-%m')
-                lbl = cursor_dt.strftime('%b %Y')
-                trend_months.insert(0, (m_str, lbl))
-                first_of_m = cursor_dt.replace(day=1)
-                cursor_dt = first_of_m - datetime.timedelta(days=1)
-
             trend_history = []
             necessary_optional_trend = []
             for m_str, lbl in trend_months:
-                t_inc_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'income' AND description NOT LIKE '%Opening Balance%'" + acc_filter
-                t_exp_q = "SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense'" + acc_filter
-                t_inc = (conn.execute(t_inc_q, [profile_id, m_str] + acc_params).fetchone()['s'] or 0)
-                t_exp = (conn.execute(t_exp_q, [profile_id, m_str] + acc_params).fetchone()['s'] or 0)
+                tb = m_agg[m_str]
+                t_inc = tb['inc']
+                t_exp = tb['exp']
                 t_net = t_inc - t_exp
                 t_sav = max(0, t_net)
                 trend_history.append({
@@ -1888,10 +2320,7 @@ class FinancialService:
                     'savings': paise_to_rupees(t_sav),
                     'net_cashflow': paise_to_rupees(t_net)
                 })
-
-                n_p = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND type_tag = 'necessary'" + acc_filter, [profile_id, m_str] + acc_params).fetchone()['s'] or 0)
-                o_p = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND type_tag = 'optional'" + acc_filter, [profile_id, m_str] + acc_params).fetchone()['s'] or 0)
-                u_p = (conn.execute("SELECT SUM(amount_paise) as s FROM transactions WHERE profile_id = ? AND strftime('%Y-%m', date) = ? AND type = 'expense' AND (type_tag IS NULL OR type_tag NOT IN ('necessary', 'optional'))" + acc_filter, [profile_id, m_str] + acc_params).fetchone()['s'] or 0)
+                n_p, o_p, u_p = tb['nec'], tb['opt'], tb['unclass']
                 necessary_optional_trend.append({
                     'month_key': m_str,
                     'label': lbl,
@@ -1901,17 +2330,7 @@ class FinancialService:
                     'total': paise_to_rupees(n_p + o_p + u_p)
                 })
 
-            # 7. Category Expense Distribution Over Time (Strictly Expenses Only, Line Graph)
-            period_months = [m_str for m_str, _ in trend_months]
-            placeholders = ','.join(['?'] * len(period_months))
-            cat_hist_rows = conn.execute("""
-                SELECT c.id, c.name, c.color, strftime('%Y-%m', t.date) as m_str, SUM(t.amount_paise) as s
-                FROM transactions t
-                JOIN categories c ON t.category_id = c.id
-                WHERE t.profile_id = ? AND strftime('%Y-%m', t.date) IN (""" + placeholders + """) AND t.type = 'expense'
-                """ + acc_filter + """
-                GROUP BY c.id, m_str;
-            """, [profile_id] + period_months + acc_params).fetchall()
+            # 7. Category Expense Distribution Over Time (reusing cat_hist_rows)
 
             cat_map = {}
             for r in cat_hist_rows:
