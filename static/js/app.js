@@ -4,8 +4,8 @@
  */
 const APP_CONFIG = {
   name: "MoneyTrack",
-  version: "0.8.6",
-  stage: "Beta"
+  version: "1.3.7",
+  stage: "Stable"
 };
 
 /**
@@ -38,8 +38,10 @@ const MoneyTrackApp = {
       return "Good morning";
     } else if (hour < 17) {
       return "Good afternoon";
-    } else {
+    } else if (hour < 19){
       return "Good evening";
+    } else {
+      return "Good night";
     }
   },
 
@@ -104,7 +106,7 @@ const MoneyTrackApp = {
 
   state: {
     theme: 'dark',
-    user: { name: 'Alex Taylor', currency: '₹' },
+    user: { name: 'prajwal s', currency: '₹' },
     currentTab: 'dashboard',
     transactionsFilter: 'all',
     selectedMoneyAccountId: 'ALL',
@@ -3745,34 +3747,217 @@ const MoneyTrackApp = {
     this.saveProfileSettings();
   },
 
-  exportDataJSON: function() {
-    this.showInAppLoader();
-    const pid = this.currentUserProfileId || '';
-    const exportUrl = `/api/settings/export/json?profile_id=${pid}`;
-    const link = document.createElement('a');
-    link.href = exportUrl;
-    link.setAttribute('download', '');
-    document.body.appendChild(link);
-    link.click();
+  _transferInFlight: false,
+  _transferTicker: null,
+  _transferBeforeUnloadBound: false,
+
+  _bindTransferUnloadGuard: function() {
+    if (this._transferBeforeUnloadBound) return;
+    this._transferBeforeUnloadBound = true;
+    window.addEventListener('beforeunload', (e) => {
+      if (this._transferInFlight) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  },
+
+  _clearTransferTicker: function() {
+    if (this._transferTicker) {
+      clearInterval(this._transferTicker);
+      this._transferTicker = null;
+    }
+  },
+
+  showTransferOverlay: function(title, status, pct, stageLabel) {
+    this._bindTransferUnloadGuard();
+    const overlay = document.getElementById('data-transfer-overlay');
+    const titleEl = document.getElementById('transfer-progress-title');
+    const statusEl = document.getElementById('transfer-progress-status');
+    const stageEl = document.getElementById('transfer-progress-stage');
+    const pctEl = document.getElementById('transfer-progress-pct');
+    const barEl = document.getElementById('transfer-progress-bar');
+    const errEl = document.getElementById('transfer-progress-error');
+    const closeBtn = document.getElementById('transfer-progress-close-btn');
+    const ringEl = document.getElementById('transfer-progress-ring');
+
+    this._transferInFlight = true;
+    this._clearTransferTicker();
+
+    if (titleEl) titleEl.textContent = title || 'Processing Data…';
+    if (statusEl) statusEl.textContent = status || 'Please wait and do not close this tab.';
+    if (stageEl) stageEl.textContent = stageLabel || 'Progress';
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    if (closeBtn) closeBtn.classList.add('hidden');
+    if (ringEl) ringEl.classList.remove('hidden');
+    if (barEl) {
+      barEl.classList.remove('bg-rose-500');
+      barEl.classList.add('bg-brand-600');
+    }
+    if (pctEl) {
+      pctEl.classList.remove('text-rose-500');
+      pctEl.classList.add('text-brand-600', 'dark:text-brand-400');
+    }
+    if (overlay) overlay.classList.remove('hidden');
+    this.updateTransferOverlay(pct || 0, status, stageLabel);
+  },
+
+  updateTransferOverlay: function(pct, status, stageLabel) {
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    const pctEl = document.getElementById('transfer-progress-pct');
+    const barEl = document.getElementById('transfer-progress-bar');
+    const statusEl = document.getElementById('transfer-progress-status');
+    const stageEl = document.getElementById('transfer-progress-stage');
+
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (barEl) barEl.style.width = `${clamped}%`;
+    if (status && statusEl) statusEl.textContent = status;
+    if (stageLabel && stageEl) stageEl.textContent = stageLabel;
+  },
+
+  finishTransferOverlay: function(doneStatus, onDone) {
+    this._clearTransferTicker();
+    const ringEl = document.getElementById('transfer-progress-ring');
+    if (ringEl) ringEl.classList.add('hidden');
+    this.updateTransferOverlay(100, doneStatus || 'Completed successfully!', 'Complete');
+    this._transferInFlight = false;
     setTimeout(() => {
-      link.remove();
-      this.hideInAppLoader();
-    }, 400);
+      this.hideTransferOverlay();
+      if (typeof onDone === 'function') onDone();
+    }, 550);
+  },
+
+  failTransferOverlay: function(errorMessage) {
+    this._clearTransferTicker();
+    this._transferInFlight = false;
+    const ringEl = document.getElementById('transfer-progress-ring');
+    const barEl = document.getElementById('transfer-progress-bar');
+    const pctEl = document.getElementById('transfer-progress-pct');
+    const errEl = document.getElementById('transfer-progress-error');
+    const closeBtn = document.getElementById('transfer-progress-close-btn');
+    const stageEl = document.getElementById('transfer-progress-stage');
+    const statusEl = document.getElementById('transfer-progress-status');
+
+    if (ringEl) ringEl.classList.add('hidden');
+    if (barEl) {
+      barEl.classList.remove('bg-brand-600');
+      barEl.classList.add('bg-rose-500');
+    }
+    if (pctEl) {
+      pctEl.classList.remove('text-brand-600', 'dark:text-brand-400');
+      pctEl.classList.add('text-rose-500');
+    }
+    if (stageEl) stageEl.textContent = 'Stopped';
+    if (statusEl) statusEl.textContent = 'The operation could not be completed.';
+    if (errEl) {
+      errEl.textContent = errorMessage || 'An unexpected error occurred.';
+      errEl.classList.remove('hidden');
+    }
+    if (closeBtn) closeBtn.classList.remove('hidden');
+  },
+
+  hideTransferOverlay: function() {
+    this._clearTransferTicker();
+    this._transferInFlight = false;
+    const overlay = document.getElementById('data-transfer-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  },
+
+  _extractDownloadFilename: function(xhr, fallback) {
+    try {
+      const disp = xhr.getResponseHeader('Content-Disposition') || '';
+      const match = disp.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+      if (match && match[1]) {
+        return decodeURIComponent(match[1].replace(/"/g, '').trim());
+      }
+    } catch (_) {
+      // ignore header parse error
+    }
+    return fallback;
+  },
+
+  _downloadExportWithProgress: function(url, label, fallbackFilename) {
+    if (this._transferInFlight) return;
+    this.showTransferOverlay(`Exporting ${label}…`, 'Preparing your local data snapshot…', 8, 'Preparing');
+
+    let currentPct = 8;
+    const setPct = (next, status, stage) => {
+      if (next > currentPct) currentPct = next;
+      this.updateTransferOverlay(currentPct, status, stage);
+    };
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'blob';
+    if (this.currentUserProfileId) {
+      xhr.setRequestHeader('X-Profile-ID', String(this.currentUserProfileId));
+    }
+
+    this._transferTicker = setInterval(() => {
+      if (currentPct < 40) {
+        setPct(currentPct + 6, 'Gathering accounts, ledger & goals…', 'Preparing');
+      }
+    }, 120);
+
+    xhr.onprogress = (e) => {
+      this._clearTransferTicker();
+      if (e.lengthComputable && e.total > 0) {
+        const mapped = 35 + Math.round((e.loaded / e.total) * 55);
+        setPct(mapped, `Downloading ${label} (${Math.round((e.loaded / e.total) * 100)}%)…`, 'Downloading');
+      } else {
+        setPct(Math.min(85, currentPct + 12), `Downloading ${label}…`, 'Downloading');
+      }
+    };
+
+    xhr.onload = () => {
+      this._clearTransferTicker();
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
+        setPct(92, 'Finalizing download file…', 'Saving');
+        const filename = this._extractDownloadFilename(xhr, fallbackFilename);
+        const blobUrl = URL.createObjectURL(xhr.response);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          link.remove();
+          URL.revokeObjectURL(blobUrl);
+        }, 1000);
+        this.finishTransferOverlay(`${label} exported successfully (${filename}).`);
+      } else {
+        this.failTransferOverlay(`Export failed (HTTP ${xhr.status}). Please try again.`);
+      }
+    };
+
+    xhr.onerror = () => {
+      this.failTransferOverlay('Could not reach the local server to export your data.');
+    };
+
+    xhr.send();
+  },
+
+  exportDataJSON: function() {
+    const pid = this.currentUserProfileId || '';
+    const dateStr = new Date().toISOString().slice(0, 10);
+    this._downloadExportWithProgress(
+      `/api/settings/export/json?profile_id=${encodeURIComponent(pid)}`,
+      'JSON Backup',
+      `moneytrack_backup_${dateStr}.json`
+    );
   },
 
   exportDataCSV: function() {
-    this.showInAppLoader();
     const pid = this.currentUserProfileId || '';
-    const exportUrl = `/api/settings/export/csv?profile_id=${pid}`;
-    const link = document.createElement('a');
-    link.href = exportUrl;
-    link.setAttribute('download', '');
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      link.remove();
-      this.hideInAppLoader();
-    }, 400);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    this._downloadExportWithProgress(
+      `/api/settings/export/csv?profile_id=${encodeURIComponent(pid)}`,
+      'CSV Statement',
+      `moneytrack_statement_${dateStr}.csv`
+    );
   },
 
   openPrintReport: function() {
@@ -3788,49 +3973,97 @@ const MoneyTrackApp = {
   importDataJSON: function(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    if (this._transferInFlight) {
+      event.target.value = '';
+      return;
+    }
 
-    this.showInAppLoader();
+    const inputEl = event.target;
+    const pid = this.currentUserProfileId || '';
+    this.showTransferOverlay('Importing JSON Backup…', `Reading ${file.name}…`, 5, 'Reading file');
+
+    let currentPct = 5;
+    const setPct = (next, status, stage) => {
+      if (next > currentPct) currentPct = next;
+      this.updateTransferOverlay(currentPct, status, stage);
+    };
+
     const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const jsonContent = JSON.parse(e.target.result);
-        const pid = this.currentUserProfileId || '';
-        fetch(`/api/settings/import/json?profile_id=${pid}`, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'X-Profile-ID': String(pid)
-          },
-          body: JSON.stringify(jsonContent)
-        })
-          .then(r => r.json())
-          .then(res => {
-            this.hideInAppLoader();
-            event.target.value = '';
-            if (res.success) {
-              alert('Data snapshot successfully restored.');
-              this.refreshAllData();
-            } else {
-              alert(res.error || 'Failed to import backup.');
-            }
-          })
-          .catch(err => {
-            this.hideInAppLoader();
-            event.target.value = '';
-            console.error('Import error:', err);
-            alert('Failed to send backup data to server: ' + (err.message || 'Network error'));
-          });
-      } catch (err) {
-        this.hideInAppLoader();
-        event.target.value = '';
-        alert('Invalid JSON file format. Please upload a valid MoneyTrack backup file.');
+    reader.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) {
+        const mapped = 5 + Math.round((e.loaded / e.total) * 20);
+        setPct(mapped, `Reading ${file.name}…`, 'Reading file');
       }
     };
-    reader.onerror = () => {
-      this.hideInAppLoader();
-      event.target.value = '';
-      alert('Error reading backup file.');
+
+    reader.onload = (e) => {
+      setPct(28, 'Validating backup file format…', 'Validating');
+      let rawPayload;
+      try {
+        const parsed = JSON.parse(e.target.result);
+        rawPayload = JSON.stringify(parsed);
+      } catch (_) {
+        inputEl.value = '';
+        this.failTransferOverlay('Invalid JSON file format. Please select a valid MoneyTrack backup file.');
+        return;
+      }
+
+      setPct(35, 'Uploading backup to local database…', 'Uploading');
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/settings/import/json?profile_id=${encodeURIComponent(pid)}`, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      if (pid) xhr.setRequestHeader('X-Profile-ID', String(pid));
+
+      xhr.upload.onprogress = (up) => {
+        if (up.lengthComputable && up.total > 0) {
+          const mapped = 35 + Math.round((up.loaded / up.total) * 35);
+          setPct(mapped, 'Uploading backup to local database…', 'Uploading');
+        }
+      };
+
+      xhr.upload.onload = () => {
+        setPct(72, 'Restoring accounts, transactions & goals…', 'Restoring');
+        this._clearTransferTicker();
+        this._transferTicker = setInterval(() => {
+          if (currentPct < 92) {
+            setPct(currentPct + 3, 'Restoring accounts, transactions & goals…', 'Restoring');
+          }
+        }, 160);
+      };
+
+      xhr.onload = () => {
+        this._clearTransferTicker();
+        inputEl.value = '';
+        let res = {};
+        try {
+          res = JSON.parse(xhr.responseText || '{}');
+        } catch (_) {
+          res = {};
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300 && res.success) {
+          setPct(96, 'Refreshing your dashboard & ledger…', 'Finishing');
+          this.refreshAllData();
+          this.finishTransferOverlay('Data snapshot successfully restored!');
+        } else {
+          this.failTransferOverlay(res.error || `Failed to import backup (HTTP ${xhr.status}).`);
+        }
+      };
+
+      xhr.onerror = () => {
+        inputEl.value = '';
+        this.failTransferOverlay('Network error while sending backup data to the local server.');
+      };
+
+      xhr.send(rawPayload);
     };
+
+    reader.onerror = () => {
+      inputEl.value = '';
+      this.failTransferOverlay('Error reading the selected backup file.');
+    };
+
     reader.readAsText(file);
   },
 

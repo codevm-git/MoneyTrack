@@ -157,12 +157,14 @@ class TestApiEndpoints(unittest.TestCase):
         # JSON Export
         res_json = self.client.get('/api/settings/export/json')
         self.assertEqual(res_json.status_code, 200)
+        self.assertEqual(int(res_json.headers.get('Content-Length', 0)), len(res_json.data))
         backup_data = json.loads(res_json.data)
         self.assertEqual(backup_data['app'], 'MoneyTrack Offline Financial Planner')
 
         # CSV Export
         res_csv = self.client.get('/api/settings/export/csv')
         self.assertEqual(res_csv.status_code, 200)
+        self.assertEqual(int(res_csv.headers.get('Content-Length', 0)), len(res_csv.data))
         self.assertIn(b'Grocery Market Supplies', res_csv.data)
 
         # Import JSON
@@ -181,6 +183,40 @@ class TestApiEndpoints(unittest.TestCase):
             })
             self.assertEqual(res_transfer.status_code, 201)
             self.assertTrue(res_transfer.get_json()['success'])
+
+    def test_brand_logo_favicon_and_transfer_overlay(self):
+        # Favicon and local brand assets
+        for url in (
+            '/favicon.ico',
+            '/static/logo/logo.png',
+            '/static/logo/favicon-32.png',
+            '/static/logo/favicon.ico',
+            '/static/logo/apple-touch-icon.png',
+        ):
+            with self.client.get(url) as res:
+                self.assertEqual(res.status_code, 200, f"Asset failed: {url}")
+                self.assertGreater(len(res.data), 0)
+
+        # Main SPA references logo, favicon, and transfer progress overlay
+        with self.client.get('/') as page:
+            self.assertEqual(page.status_code, 200)
+            html = page.data.decode('utf-8')
+            self.assertIn('/static/logo/favicon-32.png', html)
+            self.assertIn('/static/logo/favicon.ico', html)
+            self.assertIn('/static/logo/apple-touch-icon.png', html)
+            self.assertIn('/static/logo/logo.png', html)
+            self.assertIn('id="data-transfer-overlay"', html)
+            self.assertIn('id="transfer-progress-pct"', html)
+            self.assertIn('id="transfer-progress-bar"', html)
+            self.assertNotIn('M12 2C6.48', html)
+
+        # Report view references logo & favicon
+        with self.client.get('/report/monthly') as report:
+            self.assertEqual(report.status_code, 200)
+            rhtml = report.data.decode('utf-8')
+            self.assertIn('/static/logo/logo.png', rhtml)
+            self.assertIn('/static/logo/favicon-32.png', rhtml)
+            self.assertNotIn('M12 2L2 7l10 5', rhtml)
 
     def test_simulator_and_affordability_api(self):
         # 1. Baseline API

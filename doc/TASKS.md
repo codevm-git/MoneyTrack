@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Requirement:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/TASKS.md`  
-**Current Release Version:** `v0.8.13-beta` 
-**Test Suite Status:** 109/109 Tests Passing (`python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.14-beta` 
+**Test Suite Status:** 110/110 Tests Passing (`python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -73,6 +73,7 @@ gantt
 | **Phase 15** | Dashboard Redesign, Performance & Motion Polish | **Completed (100%)** | Example `.mt-dash` layout, Spending Breakdown proportional bar, instant control updates (`window.MoneyTrackApp`), N+1 SQL optimizations, empty-state overlap fix, `get_goals()` clamp fix, dashboard-only privacy toggle, GPU-friendly animations, 106/106 tests passing. |
 | **Phase 16** | Money & Transactions UI/UX Redesign | **Completed (100%)** | Unified hairline summary strip (`assets - liabilities`), selectable account cards preserving savings-goal wallet actions, segmented ledger toolbar with search/clear/sort/reset, desktop 6-col table + mobile card list, context-aware empty states, upgraded modals + color swatches + `#confirm-modal`, 107/107 tests passing. |
 | **Phase 17** | Money Calendar UI/UX Redesign & Planned Actions | **Completed (100%)** | Scoped `calendar.css`/`calendar.js`, quiet monthly summary strip, pill type filters (`All · In · Out · Transfers`), outside-month navigation, desktop chips & mobile dots, cell quick-add `+`, clean day panel with conditional Transfers row, mark-as-done/delete with Undo toast, optional `account_id` on `calendar_events`, keyboard shortcuts, zero demo/sample toggles, 109/109 tests passing. |
+| **Phase 18** | Brand Logo, Offline Favicons & Transfer Progress Screen | **Completed (100%)** | Transparent circular logo/favicon assets generated from `static/logo/1798192791353~2.jpg`, `/favicon.ico` route, all placeholder brand SVGs replaced across SPA & report, `#data-transfer-overlay` with live `%` progress for JSON/CSV export & JSON import + `Content-Length` headers + `beforeunload` guard, 110/110 tests passing. |
 | **Backlog** | Standalone Desktop Packaging | **Planned** | Standalone PyInstaller / AppImage distribution. |
 
 ---

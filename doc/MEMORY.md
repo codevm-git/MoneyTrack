@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Constraint:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/MEMORY.md`  
-**Current Release Version:** `v0.8.13-beta` (Stable Target: `v1.0.0`)  
-**Test Suite Status:** 109/109 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.14-beta` (Stable Target: `v1.0.0`)  
+**Test Suite Status:** 110/110 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
 
 ---
 

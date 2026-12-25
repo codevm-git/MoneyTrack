@@ -75,3 +75,22 @@
 .mt-num-input {
   -moz-appearance: textfield;
 }
+
+/* Brand Logo */
+.mt-logo-img {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Data Export / Import Progress Overlay */
+.mt-transfer-card {
+  animation: transferOverlayIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes transferOverlayIn {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.mt-transfer-bar {
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}

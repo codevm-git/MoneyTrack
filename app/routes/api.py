@@ -783,12 +783,14 @@ def export_json():
     uname = (user['name'] if user and user.get('name') else f"user_{profile_id}").strip().replace(' ', '_').lower()
     date_str = datetime.now().strftime('%Y-%m-%d')
     data = backup_service.export_json_backup(profile_id)
+    payload_bytes = json.dumps(data, indent=2).encode('utf-8')
     filename = f"moneytrack_backup_{uname}_{date_str}.json"
     return Response(
-        json.dumps(data, indent=2),
+        payload_bytes,
         mimetype="application/json",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(payload_bytes)),
             "Cache-Control": "no-cache, no-store, must-revalidate"
         }
     )
@@ -799,13 +801,14 @@ def export_csv():
     user = fin_service.get_user_profile(profile_id)
     uname = (user['name'] if user and user.get('name') else f"user_{profile_id}").strip().replace(' ', '_').lower()
     date_str = datetime.now().strftime('%Y-%m-%d')
-    csv_str = backup_service.export_csv(profile_id)
+    csv_bytes = backup_service.export_csv(profile_id).encode('utf-8')
     filename = f"moneytrack_statement_{uname}_{date_str}.csv"
     return Response(
-        csv_str,
+        csv_bytes,
         mimetype="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(csv_bytes)),
             "Cache-Control": "no-cache, no-store, must-revalidate"
         }
     )

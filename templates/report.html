@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MoneyTrack - Official Financial Statement &amp; Audit Report</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='logo/favicon-32.png') }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='logo/favicon.ico') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='logo/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
   <script src="{{ url_for('static', filename='vendor/tailwind.min.js') }}"></script>
   <script>
@@ -91,8 +94,8 @@
         <!-- Document Title & Brand -->
         <div class="space-y-1">
           <div class="flex items-center space-x-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-black text-sm">
-              <svg class="w-5 h-5 stroke-current fill-none stroke-2 text-white" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
+              <img src="{{ url_for('static', filename='logo/logo.png') }}" alt="MoneyTrack Logo" class="mt-logo-img w-full h-full object-contain">
             </div>
             <div>
               <span class="text-xs font-extrabold uppercase tracking-widest text-brand-700">MoneyTrack Systems</span>

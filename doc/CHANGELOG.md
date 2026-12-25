@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.14-beta] - 2026-12-25
+
+### Added
+- **Brand Logo & Offline Favicons (`static/logo/`, `app/routes/views.py`, `templates/index.html`, `templates/report.html`):**
+  - Generated cropped, anti-aliased transparent-background assets from `static/logo/1798192791353~2.jpg`: `logo.png` (256×256, 57.4 KB), `apple-touch-icon.png` (180×180, 33.5 KB), `favicon-32.png` (32×32, 2.8 KB), and multi-resolution `favicon.ico` (16/32/48px, 8.9 KB).
+  - Added `GET /favicon.ico` in `app/routes/views.py` and linked `favicon-32.png`, `favicon.ico`, and `apple-touch-icon.png` in both `templates/index.html` and `templates/report.html`.
+  - Replaced all placeholder inline brand SVGs across the startup loader, auth screen, desktop sidebar header, offline mode badge, mobile header, and printable monthly report header with the MoneyTrack logo.
+- **Export & Import Percentage Progress Loading Screen (`templates/index.html`, `static/css/custom.css`, `static/js/app.js`, `app/routes/api.py`):**
+  - Added `#data-transfer-overlay` displaying the MoneyTrack logo, active stage label, live percentage (`0%–100%`), animated progress bar, error message panel with close button, and a `beforeunload` tab-close guard while transfers are running.
+  - Added explicit `Content-Length` headers on `GET /api/settings/export/json` and `GET /api/settings/export/csv` so `XMLHttpRequest.onprogress` reports accurate download percentages.
+  - Upgraded `exportDataJSON()`, `exportDataCSV()`, and `importDataJSON()` to use `XMLHttpRequest` + `FileReader` progress events (reading → validating → uploading → restoring → refreshing).
+- **Verification:** Added `test_brand_logo_favicon_and_transfer_overlay` and `Content-Length` assertions in `tests/test_api.py`; full suite passes **110/110** tests.
+
+---
+
 ## [0.8.13-beta] - 2026-12-25
 
 ### Changed

@@ -1,9 +1,15 @@
-from flask import Blueprint, render_template, request, session
+import os
+from flask import Blueprint, current_app, render_template, request, send_from_directory, session
 from app.services.financial_service import FinancialService
 import datetime
 
 views_bp = Blueprint('views', __name__)
 fin_service = FinancialService()
+
+@views_bp.route('/favicon.ico')
+def favicon():
+    logo_dir = os.path.join(current_app.static_folder, 'logo')
+    return send_from_directory(logo_dir, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
 
 @views_bp.route('/')
 def index():
