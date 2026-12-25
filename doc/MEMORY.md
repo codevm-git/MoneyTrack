@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Constraint:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/MEMORY.md`  
-**Current Release Version:** `v0.8.8-beta` (Stable Target: `v1.0.0`)  
-**Test Suite Status:** 104/104 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.13-beta` (Stable Target: `v1.0.0`)  
+**Test Suite Status:** 109/109 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -190,7 +190,7 @@ flowchart LR
 ## 11. Current Development Stage & Milestones
 - **Current Version:** `v0.8.8-beta`
 - **Core Architecture:** 100% Implemented (Flask backend, SQLite schema, Jinja2 views, REST APIs).
-- **Test Matrix:** 104/104 automated tests passing across 12 test suites.
+- **Test Matrix:** 105/105 automated tests passing across 12 test suites.
 - **Phase 8 Milestone Completed:** Savings Goals Dedicated Wallets, user-controlled Add/Withdraw money, non-destructive fund return on goal deletion, full ledger transfer integration, custom GUI modals without native popups, and real-time wallet tracking in Accounts & Wallets.
 - **Phase 9 Milestone Completed:** Financial Planner (Try a Financial Scenario & Check Before You Buy) overhaul — verified real financial data integration, account-specific payment selection, dedicated savings goal protection, recurring commitments & category budget boundaries, green highlight fix, dynamic local Chart.js analytics, and complete test suite (86/86 passing).
 - **Phase 10 Milestone Completed:** Money Calendar & Real-Time Analytics — connected calendar directly to actual ledger transactions, interactive monthly grid with day details drawer, MoM variance delta engine with category breakdown, renamed Category Expense Distribution removing technical library references, multi-period line graphs (Income, Expense, Savings, Day 1..31 cumulative comparison), and complete test suite (98/98 passing).
@@ -198,6 +198,7 @@ flowchart LR
 - **Phase 12 Milestone Completed:** Dashboard UI/UX Redesign — modularized dashboard into Jinja2 component partials (`templates/components/dashboard/`) and dedicated `static/js/dashboard.js` controller, added Quick Actions bar, Portfolio Net Worth chip, All Accounts consolidated view (`?account_id=ALL`), 6-month Cashflow Overview & Spending Breakdown Chart.js charts, Recent Transactions list, and Savings Goals snapshot, 102/102 tests passing.
 - **Phase 13 Milestone Completed:** Financial Calculators & Wealth Planning UI/UX Redesign & Feature Cleanup — reorganized `#view-tools` into 4 focused workspaces (`Overview`, `Calculators`, `Wealth Planning`, `My Plans`) under `templates/components/tools/` and `static/js/calculators.js`, and removed the **Learn & Quizzes** view, navigation item, and `/api/learning/*` API endpoints while preserving existing SQLite schema compatibility (101/101 tests passing).
 - **Phase 14 Milestone Completed:** Analytics & Financial Trends Rebuild — updated `FinancialService.get_analytics_summary()` to return `necessary_optional_trend`, `category_trends`, `what_changed`, `month_options`, and explicit `unclassified` expense handling; rebuilt `#view-analytics` (`templates/components/analytics/analytics_view.html`, `static/js/analytics.js`) with Necessary vs Optional and Expense Distribution 6-month line charts, plain-English What Changed? insights, and dedicated loading/empty/error states (104/104 tests passing).
+- **Phase 15 Milestone Completed:** Full Dashboard UI/UX Replacement, Interaction Fix & Performance Optimization — replaced `#view-dashboard` with the clean, minimal example design system (`static/css/dashboard.css`, `.mt-dash`, zero `backdrop-filter`/blocking entrance animations), **Monotone Cubic Hermite Spline SVG Line Graph** (`Cashflow | Net Worth | Expenses`, `3M | 6M | 12M`, toggleable legends, crosshair scrubbing, cached theme tokens, guarded `ResizeObserver`), inline KPI sparklines, redesigned **Spending Breakdown** (`All | Needs | Wants` proportional bar + ranked rows + hover/click highlighting), dynamic local-time greeting & formatted date, and persistent eye/eye-off privacy masking. Fixed the root cause of unresponsive dashboard controls (`window.MoneyTrackApp = MoneyTrackApp;` export in `static/js/app.js` + direct `_app`/`_data` binding in `static/js/dashboard.js` + `AbortController` on account switches). Removed `Add Income`/`Add Expense`/`Transfer`/`Report`/`Export` buttons from `#view-dashboard` only. Collapsed N+1 SQL queries across `get_accounts()`, `get_ledger_totals()`, `get_spending_breakdown()`, and `get_analytics_summary()` and cached WAL PRAGMA initialization per DB path (empty/default `/api/dashboard` reduced from `87` queries / `84.45ms` down to `48` queries / `57.35ms`; 500-tx DB reduced from `186` → `117` queries, `113.65ms` → `98.19ms`). 105/105 tests passing.
 - **Offline Packaging:** Vendored offline dependencies verified.
 
 ---

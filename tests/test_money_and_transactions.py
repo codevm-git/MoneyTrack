@@ -330,5 +330,56 @@ class TestMoneyAndTransactions(unittest.TestCase):
         self.assertEqual(tx['amount'], 4200)
         self.assertEqual(tx['typeTag'], 'necessary') # Default schema tag intact
 
+    # ---------------------------------------------------------
+    # 6. Redesigned Money & Transactions UI Contract (Offline)
+    # ---------------------------------------------------------
+    def test_money_view_redesign_ui_contract(self):
+        """Verify redesigned Money & Transactions view IDs, zero duplicates, JS hooks, and air-gap."""
+        import re
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+        with open(os.path.join(root, 'templates', 'index.html'), 'r', encoding='utf-8') as f:
+            html = f.read()
+        with open(os.path.join(root, 'static', 'js', 'app.js'), 'r', encoding='utf-8') as f:
+            js = f.read()
+
+        # Required element IDs for redesigned ledger and modals
+        required_ids = [
+            'summary-scope-label', 'summary-entry-count',
+            'summary-balance', 'summary-inflow', 'summary-outflow', 'summary-net',
+            'accounts-count-badge', 'active-account-filter-pill', 'active-account-filter-text',
+            'accounts-grid',
+            'tab-btn-all', 'tab-btn-income', 'tab-btn-expense', 'tab-btn-transfer', 'tab-btn-subscriptions',
+            'tx-visible-count', 'tx-reset-filters-btn', 'tx-search-input', 'tx-search-clear-btn',
+            'tx-account-filter', 'tx-category-filter', 'tx-sort-filter',
+            'transactions-table-body', 'transactions-mobile-list', 'tx-empty-state',
+            'add-tx-switch-expense', 'add-tx-switch-income',
+            'acc-color-swatches', 'acc-form-color',
+            'confirm-modal', 'confirm-modal-title', 'confirm-modal-message', 'confirm-modal-action-btn',
+        ]
+        for elem_id in required_ids:
+            self.assertIn(f'id="{elem_id}"', html, f"Missing redesigned element id='{elem_id}'")
+
+        # Ensure no duplicate New Account or Transfer header buttons inside #view-money
+        m = re.search(r'<section id="view-money".*?</section>', html, flags=re.DOTALL)
+        self.assertIsNotNone(m, "Missing #view-money section")
+        money_section = m.group(0)
+        self.assertEqual(money_section.count('openAddAccountModal()'), 1, "Duplicate New Account button in #view-money")
+        self.assertEqual(money_section.count('openTransferModal()'), 1, "Duplicate Transfer button in #view-money")
+        self.assertEqual(money_section.count("openAddTransactionModal('income')"), 1, "Duplicate Add Income button in #view-money")
+
+        # Required JS methods wired from templates/index.html
+        for fn_name in [
+            'renderMoneySummaryStrip', 'syncColorSwatches', 'onAccountFilterSelect',
+            'clearSearch', 'resetAllFilters', 'setAddTxType',
+            'handleBackdropClick', 'openConfirmModal'
+        ]:
+            self.assertIn(f'{fn_name}: function', js, f"Missing JS method {fn_name} in static/js/app.js")
+
+        # Strict offline air-gap: no external CDNs or Google Fonts
+        self.assertNotIn('fonts.googleapis.com', html)
+        self.assertNotIn('cdn.tailwindcss.com', html)
+        self.assertNotIn('cdn.jsdelivr.net', html)
+        self.assertNotIn('unpkg.com', html)
+
 if __name__ == '__main__':
     unittest.main()

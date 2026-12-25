@@ -1,70 +1,108 @@
-<!-- Dashboard Component: Visual Analytics (Cashflow Trend + Spending Breakdown) -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-  <!-- Left (7 Cols): 6-Month Cashflow Overview Chart -->
-  <div class="dash-card p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm lg:col-span-7 flex flex-col justify-between">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+<!-- Dashboard Section 4: Hero Interactive Monotone Spline SVG Graph + Financial Health -->
+<section class="mt-grid-main">
+  <!-- Hero SVG Line Graph Card -->
+  <article class="mt-card mt-chart-card">
+    <div class="mt-chart-card__header">
       <div>
-        <h3 class="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Cashflow Overview</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">6-month income, expense &amp; net savings comparison</p>
-      </div>
-      <div class="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-brand-500"></span>Income</span>
-        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-accent-rose"></span>Expenses</span>
-        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-accent-blue rounded-full"></span>Net</span>
-      </div>
-    </div>
-
-    <div class="relative h-64 w-full">
-      <canvas id="dash-cashflow-chart"></canvas>
-      <div id="dash-cashflow-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
-        <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-slate-900 text-slate-400 flex items-center justify-center mb-2">
-          <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <div class="mt-chart-eyebrow">
+          <span id="mt-chart-title">Cashflow Overview</span>
+          <span id="mt-chart-active-month-tag" class="mt-active-month-tag"></span>
         </div>
-        <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">No cashflow activity recorded yet</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">Add income or expenses to visualize your monthly cashflow.</p>
+        <div class="mt-chart-headline-row">
+          <strong id="mt-chart-headline-val" class="mt-chart-headline mt-tabular">₹0</strong>
+          <span id="mt-chart-headline-delta" class="mt-delta-pill mt-delta-pill--neutral">—</span>
+        </div>
+        <p id="mt-chart-subtitle" class="mt-kpi-sub">Smoothed monthly trend · hover to inspect</p>
       </div>
-    </div>
-  </div>
 
-  <!-- Right (5 Cols): Category Spending Breakdown -->
-  <div class="dash-card p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/90 dark:border-slate-800/90 shadow-sm lg:col-span-5 flex flex-col justify-between space-y-4">
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <h3 class="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Spending Breakdown</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
-          Top: <span id="donut-top-category-lbl" class="font-semibold text-slate-700 dark:text-slate-200">None (0%)</span>
-        </p>
-      </div>
-      <button type="button" onclick="MoneyTrackApp.navigateTo('analytics')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">
-        Full Analytics
-      </button>
-    </div>
+      <div class="mt-chart-controls">
+        <div id="mt-chart-mode-seg" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Line graph metric">
+          <span class="mt-segmented__thumb" aria-hidden="true"></span>
+          <button type="button" class="mt-segmented__btn is-active" data-chart-mode="cashflow" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartMode('cashflow')">Cashflow</button>
+          <button type="button" class="mt-segmented__btn" data-chart-mode="networth" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('networth')">Net Worth</button>
+          <button type="button" class="mt-segmented__btn" data-chart-mode="expenses" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('expenses')">Expenses</button>
+        </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-      <!-- Doughnut Chart -->
-      <div class="sm:col-span-5 flex items-center justify-center">
-        <div class="relative w-40 h-40">
-          <canvas id="dash-spending-chart"></canvas>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-            <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Spent</span>
-            <span id="donut-center-total" class="text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5"><span class="currency-symbol">₹</span>0</span>
-          </div>
+        <div id="mt-chart-range-seg" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Time range">
+          <span class="mt-segmented__thumb" aria-hidden="true"></span>
+          <button type="button" class="mt-segmented__btn" data-range="3" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(3)">3M</button>
+          <button type="button" class="mt-segmented__btn is-active" data-range="6" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartRange(6)">6M</button>
+          <button type="button" class="mt-segmented__btn" data-range="12" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(12)">12M</button>
         </div>
       </div>
+    </div>
 
-      <!-- Category Legend -->
-      <div id="dashboard-spending-legend" class="sm:col-span-7 space-y-2.5 text-xs max-h-44 overflow-y-auto pr-1">
-        <!-- Dynamically populated legend -->
+    <!-- Interactive Toggleable Legend -->
+    <div id="mt-chart-legend" class="mt-chart-legend" aria-label="Toggle series visibility"></div>
+
+    <!-- Responsive SVG Spline Stage -->
+    <div id="mt-line-chart-stage" class="mt-line-chart-stage" aria-label="Interactive financial line graph">
+      <svg id="mt-line-chart-svg" class="mt-line-chart-svg" role="img" aria-label="Monthly trend line graph"></svg>
+      <div id="mt-chart-empty" class="mt-chart-empty hidden">
+        <p>No activity recorded for this account yet.</p>
+        <button type="button" class="mt-text-link" onclick="MoneyTrackApp.navigateTo('money')">Go to Money &amp; Transactions →</button>
+      </div>
+      <div id="mt-chart-tooltip" class="mt-chart-tooltip hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Period Stats Footer -->
+    <div id="mt-chart-stats-bar" class="mt-chart-stats"></div>
+  </article>
+
+  <!-- Minimal Typographic Financial Health Card (Zero Radial Charts) -->
+  <article class="mt-card mt-health-card">
+    <div class="mt-card-head">
+      <div>
+        <h3>Financial Health Score</h3>
+        <p class="mt-card-sub">3-pillar live index</p>
+      </div>
+      <span id="health-status-badge" class="mt-pill mt-pill--brand">Healthy</span>
+    </div>
+
+    <div class="mt-health-hero">
+      <div class="mt-health-score-row">
+        <span id="health-score-num" class="mt-health-score mt-tabular">0</span>
+        <span class="mt-health-out-of">/ 100</span>
+      </div>
+      <div class="mt-track mt-track--lg">
+        <div id="health-score-bar" class="mt-track__fill mt-track__fill--brand" style="width: 0%;"></div>
       </div>
     </div>
 
-    <!-- Automated Spending Insight Pill -->
-    <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900/70 border border-gray-200/70 dark:border-slate-800/80 text-xs flex items-start gap-2.5">
-      <div class="w-6 h-6 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0 mt-0.5">
-        <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    <div class="mt-pillars">
+      <div>
+        <div class="mt-pillar__meta">
+          <span>Savings Rate</span>
+          <strong id="health-sav-rate" class="mt-tabular">0%</strong>
+        </div>
+        <div class="mt-track">
+          <div id="health-sav-bar" class="mt-track__fill mt-track__fill--brand" style="width: 0%;"></div>
+        </div>
       </div>
-      <p id="dashboard-spending-insight-text" class="text-slate-600 dark:text-slate-300 leading-relaxed text-xs">Analyzing actual monthly spending...</p>
+
+      <div>
+        <div class="mt-pillar__meta">
+          <span>Budget Control</span>
+          <strong id="health-bud-ctrl" class="mt-tabular">0%</strong>
+        </div>
+        <div class="mt-track">
+          <div id="health-bud-bar" class="mt-track__fill mt-track__fill--sky" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="mt-pillar__meta">
+          <span>Emergency Reserve</span>
+          <strong id="health-emg-res" class="mt-tabular">0.0 Months</strong>
+        </div>
+        <div class="mt-track">
+          <div id="health-emg-bar" class="mt-track__fill mt-track__fill--violet" style="width: 0%;"></div>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
+
+    <button type="button" onclick="MoneyTrackApp.openHealthAnalysisModal()" class="mt-btn mt-btn--subtle mt-btn--full">
+      View detailed analysis
+    </button>
+  </article>
+</section>

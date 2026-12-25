@@ -22,14 +22,19 @@ def get_db_path(custom_path=None):
     os.makedirs(os.path.dirname(DEFAULT_DB_PATH), exist_ok=True)
     return DEFAULT_DB_PATH
 
+_WAL_INITIALIZED_PATHS = set()
+
 def get_db_connection(db_path=None):
     """Returns an isolated SQLite connection with foreign keys enabled and Row factory."""
     path = get_db_path(db_path)
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    abs_path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
     conn = sqlite3.connect(path, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA journal_mode = WAL;")
+    if abs_path not in _WAL_INITIALIZED_PATHS:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        _WAL_INITIALIZED_PATHS.add(abs_path)
     return conn
 
 def init_db(db_path=None):
@@ -59,6 +64,11 @@ def init_db(db_path=None):
         acc_cols = [c[1] for c in conn.execute("PRAGMA table_info(accounts);").fetchall()]
         if 'savings_goal_id' not in acc_cols:
             conn.execute("ALTER TABLE accounts ADD COLUMN savings_goal_id INTEGER REFERENCES savings_goals(id) ON DELETE SET NULL;")
+
+        # Check if calendar_events table needs account_id column migration
+        cal_cols = [c[1] for c in conn.execute("PRAGMA table_info(calendar_events);").fetchall()]
+        if 'account_id' not in cal_cols:
+            conn.execute("ALTER TABLE calendar_events ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;")
 
         # Check if user_profiles table needs password_hash column migration
         user_cols = [c[1] for c in conn.execute("PRAGMA table_info(user_profiles);").fetchall()]

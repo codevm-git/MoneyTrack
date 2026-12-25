@@ -19,6 +19,8 @@ const MoneyTrackApp = {
   selectedAuthUser: null,
   deleteCountdownTimer: null,
   deleteTargetUserId: null,
+  pendingConfirmAction: null,
+  ACCOUNT_COLOR_OPTIONS: ['#3B82F6', '#10B981', '#6366F1', '#F59E0B', '#8B5CF6', '#EF4444', '#64748B'],
 
   escapeHtml: function(str) {
     if (!str) return '';
@@ -32,15 +34,48 @@ const MoneyTrackApp = {
 
   getGreeting: function() {
     const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) {
+    if (hour < 12) {
       return "Good morning";
-    } else if (hour >= 12 && hour < 17) {
+    } else if (hour < 17) {
       return "Good afternoon";
-    } else if (hour >= 17 && hour < 22) {
-      return "Good evening";
     } else {
-      return "Good night";
+      return "Good evening";
     }
+  },
+
+  getFormattedGreetingDate: function() {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }).format(new Date());
+    } catch (_) {
+      return new Date().toDateString();
+    }
+  },
+
+  updateGreetingAndDate: function() {
+    const userName = (this.state && this.state.user && this.state.user.name) ? this.state.user.name : 'User';
+    const greetingText = `${this.getGreeting()}, ${userName}`;
+    const dateText = this.getFormattedGreetingDate();
+
+    ['user-greeting-heading', 'user-greeting-heading-mobile'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = greetingText;
+    });
+    ['user-greeting-date', 'user-greeting-date-mobile'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = dateText;
+    });
+  },
+
+  startGreetingClock: function() {
+    if (this._greetingClockTimer) return;
+    this._greetingClockTimer = setInterval(() => {
+      this.updateGreetingAndDate();
+    }, 30000);
   },
 
   hideStartupLoader: function() {
@@ -72,6 +107,7 @@ const MoneyTrackApp = {
     user: { name: 'Alex Taylor', currency: '₹' },
     currentTab: 'dashboard',
     transactionsFilter: 'all',
+    selectedMoneyAccountId: 'ALL',
     accounts: [],
     accountTypes: {},
     transactions: [],
@@ -156,6 +192,12 @@ const MoneyTrackApp = {
       };
 
       this.renderAppVersionInfo();
+      this.updateGreetingAndDate();
+      this.startGreetingClock();
+      this.updatePrivacyToggleVisibility(this.state.currentTab || 'dashboard');
+      if (window.MoneyTrackDashboard) {
+        MoneyTrackDashboard.syncPrivacyButtons();
+      }
       if (window.MoneyTrackCalculators) {
         MoneyTrackCalculators.renderSavedPlans();
       }
@@ -163,6 +205,27 @@ const MoneyTrackApp = {
       this.initCalculators();
       this.initCalendar();
       this.initAnalytics();
+      this.syncColorSwatches('#3B82F6');
+
+      // Global Escape key handler to close active modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modalIds = [
+          'confirm-modal',
+          'add-tx-modal',
+          'edit-tx-modal',
+          'transfer-modal',
+          'add-account-modal',
+          'account-required-modal'
+        ];
+        for (const id of modalIds) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) {
+            this.closeModal(id);
+            break;
+          }
+        }
+      });
 
       // Tab visibility handling for real-time background notifications
       document.addEventListener('visibilitychange', () => {
@@ -613,11 +676,14 @@ const MoneyTrackApp = {
   },
 
   applyTheme: function() {
-    if (this.state.theme === 'dark') {
+    const isDark = this.state.theme === 'dark';
+    if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
+    document.querySelectorAll('.theme-icon-sun').forEach(el => el.classList.toggle('hidden', !isDark));
+    document.querySelectorAll('.theme-icon-moon').forEach(el => el.classList.toggle('hidden', isDark));
     if (this.state.lastScenarioData) {
       this.renderScenarioChart(this.state.lastScenarioData);
     }
@@ -641,10 +707,19 @@ const MoneyTrackApp = {
     }
   },
 
+  updatePrivacyToggleVisibility: function(viewId) {
+    const show = (viewId === 'dashboard');
+    ['dash-privacy-toggle-desktop', 'dash-privacy-toggle-mobile'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.classList.toggle('hidden', !show);
+    });
+  },
+
   // Navigation
   navigateTo: function(viewId) {
     this.showInAppLoader();
     this.state.currentTab = viewId;
+    this.updatePrivacyToggleVisibility(viewId);
     document.querySelectorAll('.view-panel').forEach(panel => {
       panel.classList.add('hidden');
       panel.classList.remove('animate-fade-in');
@@ -669,6 +744,9 @@ const MoneyTrackApp = {
     const drawer = document.getElementById('mobile-drawer');
     if (drawer) drawer.classList.add('hidden');
 
+    if (this.state.currentTab === 'dashboard' && window.MoneyTrackDashboard) {
+      MoneyTrackDashboard.onShown();
+    }
     if (viewId === 'calendar') {
       this.loadCalendarView();
     }
@@ -699,37 +777,79 @@ const MoneyTrackApp = {
     }
   },
 
-  // Refresh data from SQLite API
+  // Refresh data from SQLite API (resilient: a failing auxiliary endpoint never blocks Dashboard refresh)
   refreshAllData: function() {
     this.showInAppLoader();
     const dashUrl = this.state.selectedDashboardAccountId
-      ? `/api/dashboard?account_id=${this.state.selectedDashboardAccountId}`
+      ? `/api/dashboard?account_id=${encodeURIComponent(this.state.selectedDashboardAccountId)}`
       : '/api/dashboard';
 
-    Promise.all([
-      fetch(dashUrl).then(r => r.json()),
-      fetch('/api/transactions').then(r => r.json()),
-      fetch('/api/accounts').then(r => r.json()),
-      fetch('/api/goals').then(r => r.json()),
-      fetch('/api/calendar').then(r => r.json())
-    ]).then(([dashData, txData, accData, goalData, calData]) => {
-      this.state.user = dashData.user;
-      this.state.transactions = txData.transactions;
-      this.state.accounts = accData.accounts || [];
-      this.state.accountTypes = accData.account_types || {};
-      this.state.goals = goalData.goals;
-      this.state.calendarEvents = calData.events;
-      this.state.accountSummaries = dashData.account_summaries || [];
-      this.state.activeDashboardData = dashData;
-      this.state.diagnosticsData = dashData.diagnostics || null;
-      this.state.alertsData = dashData.alerts || [];
+    const fetchJsonSafe = (url) =>
+      fetch(url).then(r => {
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status} on ${url}`);
+        }
+        return r.json();
+      });
 
-      if (!this.state.selectedDashboardAccountId && dashData.selected_account_id) {
-        this.state.selectedDashboardAccountId = String(dashData.selected_account_id);
+    Promise.allSettled([
+      fetchJsonSafe(dashUrl),
+      fetchJsonSafe('/api/transactions'),
+      fetchJsonSafe('/api/accounts'),
+      fetchJsonSafe('/api/goals'),
+      fetchJsonSafe('/api/calendar')
+    ]).then(results => {
+      const dashRes = results[0];
+      const txRes = results[1];
+      const accRes = results[2];
+      const goalRes = results[3];
+      const calRes = results[4];
+
+      if (txRes.status === 'fulfilled' && txRes.value) {
+        this.state.transactions = txRes.value.transactions || [];
+      } else if (txRes.status === 'rejected') {
+        console.error('Error refreshing transactions:', txRes.reason);
       }
 
-      this.renderHeaderAndUser();
-      this.renderDashboard(dashData);
+      if (accRes.status === 'fulfilled' && accRes.value) {
+        this.state.accounts = accRes.value.accounts || [];
+        this.state.accountTypes = accRes.value.account_types || {};
+      } else if (accRes.status === 'rejected') {
+        console.error('Error refreshing accounts:', accRes.reason);
+      }
+
+      if (goalRes.status === 'fulfilled' && goalRes.value) {
+        this.state.goals = goalRes.value.goals || [];
+      } else if (goalRes.status === 'rejected') {
+        console.error('Error refreshing goals:', goalRes.reason);
+      }
+
+      if (calRes.status === 'fulfilled' && calRes.value) {
+        this.state.calendarEvents = calRes.value.events || [];
+      } else if (calRes.status === 'rejected') {
+        console.error('Error refreshing calendar:', calRes.reason);
+      }
+
+      if (dashRes.status === 'fulfilled' && dashRes.value) {
+        const dashData = dashRes.value;
+        this.state.user = dashData.user || this.state.user;
+        this.state.accountSummaries = dashData.account_summaries || [];
+        this.state.activeDashboardData = dashData;
+        this.state.diagnosticsData = dashData.diagnostics || null;
+        this.state.alertsData = dashData.alerts || [];
+
+        if (!this.state.selectedDashboardAccountId && dashData.selected_account_id) {
+          this.state.selectedDashboardAccountId = String(dashData.selected_account_id);
+        }
+
+        this.renderHeaderAndUser();
+        this.renderDashboard(dashData);
+        this.checkAndTriggerAlertNotifications(dashData.alerts);
+      } else if (dashRes.status === 'rejected') {
+        console.error('Error refreshing dashboard:', dashRes.reason);
+      }
+
+      this.renderMoneySummaryStrip();
       this.renderAccounts();
       this.populateAccountSelects();
       this.renderTransactionsTable();
@@ -749,9 +869,6 @@ const MoneyTrackApp = {
         this.loadAnalyticsView();
       }
       this.hideInAppLoader();
-
-      // Check for any unnotified critical alerts and trigger notifications
-      this.checkAndTriggerAlertNotifications(dashData.alerts);
     }).catch(err => {
       console.error("Error refreshing data:", err);
       this.hideInAppLoader();
@@ -759,25 +876,29 @@ const MoneyTrackApp = {
   },
 
   selectDashboardAccount: function(accountId) {
-    this.state.selectedDashboardAccountId = String(accountId);
+    const nextId = String(accountId);
+    if (this.state.selectedDashboardAccountId === nextId && this.state.activeDashboardData) {
+      return;
+    }
+    this.state.selectedDashboardAccountId = nextId;
+    if (this._dashboardAbortController) {
+      this._dashboardAbortController.abort();
+    }
+    this._dashboardAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const fetchOpts = this._dashboardAbortController ? { signal: this._dashboardAbortController.signal } : {};
+
     this.showInAppLoader();
-    fetch(`/api/dashboard?account_id=${encodeURIComponent(accountId)}`)
+    fetch(`/api/dashboard?account_id=${encodeURIComponent(nextId)}`, fetchOpts)
       .then(r => r.json())
       .then(dashData => {
+        if (this.state.selectedDashboardAccountId !== nextId) return;
         this.state.activeDashboardData = dashData;
         this.state.alertsData = dashData.alerts || [];
         this.renderDashboard(dashData);
         this.hideInAppLoader();
-        if (String(accountId) === 'ALL') {
-          this.showToast('Account View Switched', 'Now viewing consolidated analytics across all accounts.', 'info', 2500);
-        } else {
-          const acc = (dashData.account_summaries || []).find(a => String(a.id) === String(accountId));
-          if (acc) {
-            this.showToast('Account View Switched', `Now viewing analytics for ${acc.name}.`, 'info', 2500);
-          }
-        }
       })
       .catch(err => {
+        if (err && err.name === 'AbortError') return;
         console.error("Error switching account:", err);
         this.hideInAppLoader();
       });
@@ -791,11 +912,8 @@ const MoneyTrackApp = {
     const initialsEl = document.getElementById('user-avatar-initials');
     if (initialsEl) initialsEl.textContent = (this.state.user.name || 'U').charAt(0).toUpperCase();
 
-    const greetingEl = document.getElementById('user-greeting-heading');
-    if (greetingEl) {
-      const firstName = (this.state.user.name || 'User').split(' ')[0];
-      greetingEl.textContent = `${this.getGreeting()}, ${firstName}`;
-    }
+    this.updateGreetingAndDate();
+    this.startGreetingClock();
 
     const settingName = document.getElementById('setting-user-name');
     if (settingName) settingName.value = this.state.user.name;
@@ -1167,22 +1285,167 @@ const MoneyTrackApp = {
   // ==========================================
   // Accounts & Multi-Account Management
   // ==========================================
+  formatMoneyAmount: function(value) {
+    const num = Number(value) || 0;
+    return Math.abs(num).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  },
+
+  renderMoneySummaryStrip: function() {
+    const scopeLabelEl = document.getElementById('summary-scope-label');
+    const entryCountEl = document.getElementById('summary-entry-count');
+    const balanceEl = document.getElementById('summary-balance');
+    const inflowEl = document.getElementById('summary-inflow');
+    const outflowEl = document.getElementById('summary-outflow');
+    const netEl = document.getElementById('summary-net');
+    if (!balanceEl && !inflowEl && !outflowEl && !netEl) return;
+
+    const curr = (this.state.user && this.state.user.currency) ? this.state.user.currency : '₹';
+    let selectedId = this.state.selectedMoneyAccountId || 'ALL';
+    const accounts = this.state.accounts || [];
+    const txs = this.state.transactions || [];
+
+    let scopedAcc = null;
+    if (selectedId !== 'ALL') {
+      scopedAcc = accounts.find(a => String(a.id) === String(selectedId)) || null;
+      if (!scopedAcc) {
+        selectedId = 'ALL';
+        this.state.selectedMoneyAccountId = 'ALL';
+      }
+    }
+
+    let balance = 0;
+    let inflow = 0;
+    let outflow = 0;
+    let entryCount = 0;
+    let scopeLabel = 'All Accounts';
+    let isCreditScoped = false;
+
+    if (scopedAcc) {
+      scopeLabel = scopedAcc.name || 'Account';
+      isCreditScoped = scopedAcc.account_type === 'credit_card';
+      balance = Number(scopedAcc.current_balance) || 0;
+      inflow = Number(scopedAcc.total_inflow) || 0;
+      outflow = Number(scopedAcc.total_outflow) || 0;
+      if (scopedAcc.transaction_count !== undefined && scopedAcc.transaction_count !== null) {
+        entryCount = Number(scopedAcc.transaction_count) || 0;
+      } else {
+        entryCount = txs.filter(t => String(t.account_id) === String(scopedAcc.id) || String(t.destination_account_id) === String(scopedAcc.id)).length;
+      }
+    } else {
+      // Multi-account rule: Net Worth = Asset Balances - Credit Card Liabilities
+      let assets = 0;
+      let liabilities = 0;
+      accounts.forEach(acc => {
+        const bal = Number(acc.current_balance) || 0;
+        if (acc.account_type === 'credit_card') {
+          liabilities += bal;
+        } else {
+          assets += bal;
+        }
+      });
+      balance = assets - liabilities;
+      txs.forEach(tx => {
+        const amt = Number(tx.amount) || 0;
+        if (tx.type === 'income') inflow += amt;
+        else if (tx.type === 'expense') outflow += amt;
+      });
+      entryCount = txs.length;
+    }
+
+    const net = inflow - outflow;
+
+    if (scopeLabelEl) scopeLabelEl.textContent = scopeLabel;
+    if (entryCountEl) entryCountEl.textContent = `${entryCount} ${entryCount === 1 ? 'transaction' : 'transactions'}`;
+
+    if (balanceEl) {
+      const balClasses = 'text-lg sm:text-xl font-bold tracking-tight tabular-nums ';
+      if (isCreditScoped) {
+        if (balance > 0) {
+          balanceEl.className = balClasses + 'text-accent-rose';
+          balanceEl.innerHTML = `<span class="text-xs font-semibold mr-1 opacity-80">Due</span><span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(balance)}`;
+        } else {
+          balanceEl.className = balClasses + 'text-brand-600 dark:text-brand-400';
+          balanceEl.innerHTML = `<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(balance)}`;
+        }
+      } else if (balance < 0) {
+        balanceEl.className = balClasses + 'text-accent-rose';
+        balanceEl.innerHTML = `-<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(balance)}`;
+      } else {
+        balanceEl.className = balClasses + 'text-slate-900 dark:text-white';
+        balanceEl.innerHTML = `<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(balance)}`;
+      }
+    }
+
+    if (inflowEl) {
+      inflowEl.innerHTML = `+<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(inflow)}`;
+    }
+    if (outflowEl) {
+      outflowEl.innerHTML = `-<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(outflow)}`;
+    }
+    if (netEl) {
+      const sign = net > 0 ? '+' : (net < 0 ? '-' : '');
+      const color = net > 0
+        ? 'text-brand-600 dark:text-brand-400'
+        : (net < 0 ? 'text-accent-rose' : 'text-slate-900 dark:text-white');
+      netEl.className = `text-lg sm:text-xl font-bold tracking-tight tabular-nums ${color}`;
+      netEl.innerHTML = `${sign}<span class="currency-symbol">${this.escapeHtml(curr)}</span>${this.formatMoneyAmount(net)}`;
+    }
+  },
+
+  syncColorSwatches: function(selectedHex) {
+    const container = document.getElementById('acc-color-swatches');
+    const select = document.getElementById('acc-form-color');
+    const activeHex = (selectedHex || (select && select.value) || '#3B82F6').toUpperCase();
+    if (select) select.value = activeHex;
+    if (!container) return;
+
+    const html = (this.ACCOUNT_COLOR_OPTIONS || []).map(hex => {
+      const isActive = hex.toUpperCase() === activeHex;
+      const ringClass = isActive ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-950 scale-105' : 'opacity-80 hover:opacity-100';
+      return `<button type="button" onclick="MoneyTrackApp.syncColorSwatches('${hex}')" aria-label="Select color ${hex}" aria-pressed="${isActive ? 'true' : 'false'}" class="w-7 h-7 rounded-full transition transform ${ringClass}" style="background-color: ${hex};"></button>`;
+    }).join('');
+    container.innerHTML = html;
+  },
+
   renderAccounts: function() {
     const grid = document.getElementById('accounts-grid');
     const badgeCount = document.getElementById('accounts-count-badge');
-    if (badgeCount) badgeCount.textContent = this.state.accounts.length;
+    const filterPill = document.getElementById('active-account-filter-pill');
+    const filterText = document.getElementById('active-account-filter-text');
+    const accounts = this.state.accounts || [];
+    const curr = (this.state.user && this.state.user.currency) ? this.state.user.currency : '₹';
+
+    if (badgeCount) badgeCount.textContent = accounts.length;
+
+    const selectedId = this.state.selectedMoneyAccountId || 'ALL';
+    const activeAcc = selectedId !== 'ALL' ? accounts.find(a => String(a.id) === String(selectedId)) : null;
+    if (filterPill && filterText) {
+      if (activeAcc) {
+        filterText.textContent = `Filtering: ${activeAcc.name}`;
+        filterPill.classList.remove('hidden');
+        filterPill.classList.add('inline-flex');
+      } else {
+        filterPill.classList.add('hidden');
+        filterPill.classList.remove('inline-flex');
+      }
+    }
+
     if (!grid) return;
 
-    grid.innerHTML = '';
-    if (this.state.accounts.length === 0) {
+    if (accounts.length === 0) {
       grid.innerHTML = `
-        <div class="col-span-full p-6 rounded-2xl border border-dashed border-gray-200 dark:border-slate-800 text-center text-xs text-slate-400 space-y-3">
-          <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+        <div class="col-span-full p-8 rounded-2xl border border-dashed border-gray-200 dark:border-slate-800 bg-white/50 dark:bg-slate-950/50 text-center space-y-3">
+          <div class="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-slate-900 text-slate-400 mx-auto flex items-center justify-center border border-gray-200/70 dark:border-slate-800">
             <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
           </div>
-          <p class="font-semibold text-slate-700 dark:text-slate-300">No accounts configured yet.</p>
-          <p class="max-w-xs mx-auto text-[11px]">You must create at least one account or wallet before you can add income, expenses, or transfers.</p>
-          <button onclick="MoneyTrackApp.openAddAccountModal()" class="py-2 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm">
+          <div class="space-y-1">
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">No accounts configured yet</p>
+            <p class="max-w-xs mx-auto text-xs text-slate-500 dark:text-slate-400">Create at least one bank account, cash wallet, or card before recording transactions.</p>
+          </div>
+          <button type="button" onclick="MoneyTrackApp.openAddAccountModal()" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm">
             <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Create First Account</span>
           </button>
@@ -1200,113 +1463,108 @@ const MoneyTrackApp = {
       'investment': '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
     };
 
-    const typeBadgeStyles = {
-      'savings': 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-      'current': 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-      'cash': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-      'credit_card': 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-      'wallet': 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-      'investment': 'bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800'
-    };
+    const formatWholeMoney = (val) => Math.round(Math.abs(Number(val) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
-    this.state.accounts.forEach(acc => {
+    const cardsHtml = accounts.map(acc => {
       const isCredit = acc.account_type === 'credit_card';
-      const isNegative = acc.current_balance < 0;
+      const isNegative = (Number(acc.current_balance) || 0) < 0;
       const isSavingsWallet = Boolean(acc.is_savings_wallet || acc.savings_goal_id);
+      const isSelected = String(acc.id) === String(selectedId);
+      const safeColor = acc.color || (isSavingsWallet ? '#10B981' : '#3B82F6');
+      const safeName = this.escapeHtml(acc.name);
 
-      const icon = isSavingsWallet ?
-        '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>' :
-        (typeIcons[acc.account_type] || '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>');
-      
-      const badgeStyle = isSavingsWallet ?
-        'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' :
-        (typeBadgeStyles[acc.account_type] || 'bg-gray-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-gray-200');
+      const icon = isSavingsWallet
+        ? '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>'
+        : (typeIcons[acc.account_type] || '<svg class="w-4 h-4 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>');
 
-      let balDisplay = `${this.state.user.currency}${Math.abs(acc.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const balDisplay = `${this.escapeHtml(curr)}${this.formatMoneyAmount(acc.current_balance)}`;
       let balColor = 'text-slate-900 dark:text-white';
       let balSubtext = isSavingsWallet ? 'Dedicated Goal Savings' : 'Available Balance';
 
       if (isCredit) {
         balSubtext = acc.current_balance > 0 ? 'Outstanding Due' : 'Paid in Full';
-        balColor = acc.current_balance > 0 ? 'text-accent-rose' : 'text-brand-600 dark:text-brand-400';
+        balColor = acc.current_balance > 0 ? 'text-accent-rose' : 'text-emerald-600 dark:text-emerald-400';
       } else if (isNegative) {
         balColor = 'text-accent-rose';
         balSubtext = 'Overdrawn';
       }
 
-      const isDefaultBadge = acc.is_default ? `
-        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-          PRIMARY
-        </span>
-      ` : '';
+      const badges = [];
+      if (acc.is_default) {
+        badges.push('<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-emerald-300 border border-brand-200/70 dark:border-emerald-800/60">PRIMARY</span>');
+      }
+      if (isSavingsWallet) {
+        badges.push('<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">GOAL</span>');
+      }
+      if (isSelected) {
+        badges.push('<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-600 text-white">FILTERED</span>');
+      }
 
-      const badgeLabel = isSavingsWallet ?
-        `🎯 Goal: ${this.escapeHtml(acc.savings_goal_name || acc.name.replace('Savings Wallet – ', ''))}` :
-        acc.type_label;
+      const subtitleText = isSavingsWallet
+        ? this.escapeHtml(acc.savings_goal_name || String(acc.name || '').replace('Savings Wallet – ', ''))
+        : this.escapeHtml(acc.type_label || acc.account_type || 'Account');
 
       const actionButtons = isSavingsWallet ? `
-        <button onclick="MoneyTrackApp.openAddGoalMoneyModal(${acc.savings_goal_id})" title="Deposit money to this savings goal" class="p-1 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.openAddGoalMoneyModal(${acc.savings_goal_id})" title="Deposit to savings goal" aria-label="Deposit to ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
           <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button onclick="MoneyTrackApp.openWithdrawGoalMoneyModal(${acc.savings_goal_id})" title="Withdraw money from this savings goal" class="p-1 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.openWithdrawGoalMoneyModal(${acc.savings_goal_id})" title="Withdraw from savings goal" aria-label="Withdraw from ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
           <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button onclick="MoneyTrackApp.filterByAccount(${acc.id})" title="Filter transactions for this wallet" class="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
-          <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-        </button>
-        <button onclick="MoneyTrackApp.openDeleteGoalModal(${acc.savings_goal_id})" title="Delete savings goal & return money" class="p-1 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.openDeleteGoalModal(${acc.savings_goal_id})" title="Delete savings goal & return money" aria-label="Delete ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
           <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
       ` : `
-        <button onclick="MoneyTrackApp.openTransferModal(${acc.id})" title="Transfer money from this account" class="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.openTransferModal('${acc.id}')" title="Transfer from ${safeName}" aria-label="Transfer from ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 dark:hover:text-emerald-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
           <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L21 16M17 20L13 16"/></svg>
         </button>
-        <button onclick="MoneyTrackApp.filterByAccount(${acc.id})" title="Filter transactions for this account" class="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
-          <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-        </button>
-        <button onclick="MoneyTrackApp.deleteAccount(${acc.id}, '${acc.name.replace(/'/g, "\\'")}')" title="Delete account" class="p-1 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.deleteAccount('${acc.id}')" title="Delete ${safeName}" aria-label="Delete ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
           <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
       `;
 
-      grid.innerHTML += `
-        <div class="p-4 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 shadow-sm hover:border-brand-500/50 transition relative group flex flex-col justify-between">
-          <div>
-            <div class="flex items-start justify-between mb-2.5">
-              <div class="flex items-center space-x-2.5">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style="background-color: ${acc.color}20; color: ${acc.color};">
-                  ${icon}
-                </div>
-                <div>
-                  <div class="font-bold text-xs text-slate-900 dark:text-white flex items-center space-x-1.5">
-                    <span>${this.escapeHtml(acc.name)}</span>
-                    ${isDefaultBadge}
-                  </div>
-                  <span class="inline-block mt-0.5 px-2 py-0.5 rounded border text-[10px] font-semibold ${badgeStyle}">
-                    ${badgeLabel}
-                  </span>
-                </div>
+      const cardClasses = isSelected
+        ? 'ring-2 ring-brand-500/80 border-brand-500 bg-brand-50/40 dark:bg-emerald-950/20'
+        : 'border-gray-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-gray-300 dark:hover:border-slate-700';
+
+      return `
+        <div role="button" tabindex="0" onclick="MoneyTrackApp.filterByAccount('${acc.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();MoneyTrackApp.filterByAccount('${acc.id}');}" title="Click to ${isSelected ? 'clear filter' : 'filter ledger by ' + safeName}"
+          class="p-4 sm:p-5 rounded-2xl border ${cardClasses} shadow-sm transition-all cursor-pointer flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center space-x-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background-color: ${safeColor}1A; color: ${safeColor};">
+                ${icon}
               </div>
-              <div class="flex items-center space-x-1">
-                ${actionButtons}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-semibold text-sm text-slate-900 dark:text-white truncate">${safeName}</span>
+                  ${badges.join('')}
+                </div>
+                <span class="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 text-[10px] font-medium border border-gray-200/60 dark:border-slate-800">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${safeColor}"></span>
+                  <span>${subtitleText}</span>
+                </span>
               </div>
             </div>
-
-            <div class="mt-2">
-              <div class="text-[11px] text-slate-400 font-medium">${balSubtext}</div>
-              <div class="text-xl font-black ${balColor} tracking-tight">
-                ${isNegative ? '-' : ''}${balDisplay}
-              </div>
+            <div class="flex items-center space-x-0.5 shrink-0">
+              ${actionButtons}
             </div>
           </div>
 
-          <div class="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
-            <div>In: <span class="text-brand-600 dark:text-brand-400 font-semibold">+₹${acc.total_inflow.toLocaleString()}</span></div>
-            <div>Out: <span class="text-slate-800 dark:text-slate-200 font-semibold">-₹${acc.total_outflow.toLocaleString()}</span></div>
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">${balSubtext}</div>
+            <div class="text-xl font-bold ${balColor} tracking-tight tabular-nums mt-0.5">${isNegative ? '-' : ''}${balDisplay}</div>
+          </div>
+
+          <div class="pt-3 border-t border-gray-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <span>In: <strong class="text-emerald-600 dark:text-emerald-400 font-semibold">+${this.escapeHtml(curr)}${formatWholeMoney(acc.total_inflow)}</strong></span>
+            <span>Out: <strong class="text-slate-700 dark:text-slate-300 font-semibold">-${this.escapeHtml(curr)}${formatWholeMoney(acc.total_outflow)}</strong></span>
           </div>
         </div>
       `;
     });
+
+    grid.innerHTML = cardsHtml.join('');
   },
 
   populateAccountSelects: function() {
@@ -1323,22 +1581,36 @@ const MoneyTrackApp = {
     const deleteDest = document.getElementById('delete-goal-dest-account');
 
     if (filterSelect) {
-      const curFilterVal = filterSelect.value || 'ALL';
-      filterSelect.innerHTML = '<option value="ALL">All Accounts</option>';
-      this.state.accounts.forEach(acc => {
-        filterSelect.innerHTML += `<option value="${acc.id}">${this.escapeHtml(acc.name)} (${acc.type_label})</option>`;
-      });
+      let curFilterVal = this.state.selectedMoneyAccountId || filterSelect.value || 'ALL';
+      if (curFilterVal !== 'ALL' && !this.state.accounts.some(a => String(a.id) === String(curFilterVal))) {
+        curFilterVal = 'ALL';
+        this.state.selectedMoneyAccountId = 'ALL';
+      }
+      filterSelect.innerHTML = '<option value="ALL">All Accounts</option>' +
+        this.state.accounts.map(acc => `<option value="${acc.id}">${this.escapeHtml(acc.name)} (${this.escapeHtml(acc.type_label || acc.account_type)})</option>`).join('');
       filterSelect.value = curFilterVal;
     }
 
     const calAccFilter = document.getElementById('calendar-account-filter');
     if (calAccFilter) {
-      const curCalVal = calAccFilter.value || 'ALL';
-      calAccFilter.innerHTML = '<option value="ALL">All Accounts & Wallets</option>';
-      this.state.accounts.forEach(acc => {
-        calAccFilter.innerHTML += `<option value="${acc.id}">${this.escapeHtml(acc.name)} (${acc.type_label})</option>`;
-      });
+      let curCalVal = (this.state.calendarState && this.state.calendarState.accountId) || calAccFilter.value || 'ALL';
+      if (curCalVal !== 'ALL' && !this.state.accounts.some(a => String(a.id) === String(curCalVal))) {
+        curCalVal = 'ALL';
+        if (this.state.calendarState) this.state.calendarState.accountId = 'ALL';
+      }
+      calAccFilter.innerHTML = '<option value="ALL">All accounts</option>' +
+        this.state.accounts.map(acc => `<option value="${acc.id}">${this.escapeHtml(acc.name)}</option>`).join('');
       calAccFilter.value = curCalVal;
+    }
+
+    const calFormAcc = document.getElementById('cal-form-account');
+    if (calFormAcc) {
+      const curFormAcc = calFormAcc.value || '';
+      calFormAcc.innerHTML = '<option value="">No specific account</option>' +
+        this.state.accounts.map(acc => `<option value="${acc.id}">${this.escapeHtml(acc.name)}</option>`).join('');
+      if (curFormAcc && this.state.accounts.some(a => String(a.id) === String(curFormAcc))) {
+        calFormAcc.value = curFormAcc;
+      }
     }
 
     const anaAccFilter = document.getElementById('analytics-account-filter');
@@ -1490,8 +1762,8 @@ const MoneyTrackApp = {
     document.getElementById('acc-form-name').value = '';
     document.getElementById('acc-form-type').value = 'savings';
     document.getElementById('acc-form-balance').value = '0.00';
-    document.getElementById('acc-form-color').value = '#3B82F6';
     document.getElementById('acc-form-default').checked = false;
+    this.syncColorSwatches('#3B82F6');
     this.openModal('add-account-modal');
   },
 
@@ -1532,27 +1804,81 @@ const MoneyTrackApp = {
   },
 
   deleteAccount: function(accId, accName) {
-    if (confirm(`Delete account "${accName}"? Any transactions assigned to this account will remain in your records.`)) {
-      fetch('/api/accounts/' + accId, { method: 'DELETE' })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            this.refreshAllData();
-          } else {
-            alert(res.error || 'Failed to delete account.');
-          }
-        });
-    }
+    const acc = (this.state.accounts || []).find(a => String(a.id) === String(accId));
+    const displayName = accName || (acc ? acc.name : 'this account');
+    this.openConfirmModal(
+      'Delete Account',
+      `Delete "${displayName}"? Existing transactions assigned to this account will remain in your ledger.`,
+      'Delete Account',
+      () => {
+        fetch('/api/accounts/' + accId, { method: 'DELETE' })
+          .then(r => r.json())
+          .then(res => {
+            if (res.success) {
+              if (String(this.state.selectedMoneyAccountId) === String(accId)) {
+                this.state.selectedMoneyAccountId = 'ALL';
+              }
+              this.showToast('Account Deleted', `"${displayName}" was removed.`, 'info');
+              this.refreshAllData();
+            } else {
+              this.showToast('Delete Failed', res.error || 'Failed to delete account.', 'danger');
+            }
+          })
+          .catch(() => {
+            this.showToast('Delete Failed', 'An unexpected error occurred while deleting the account.', 'danger');
+          });
+      }
+    );
   },
 
   filterByAccount: function(accId) {
+    const nextRaw = (accId === 'ALL' || accId === null || accId === undefined) ? 'ALL' : String(accId);
+    if (nextRaw === 'ALL') {
+      this.state.selectedMoneyAccountId = 'ALL';
+    } else if (String(this.state.selectedMoneyAccountId) === nextRaw) {
+      this.state.selectedMoneyAccountId = 'ALL';
+    } else {
+      this.state.selectedMoneyAccountId = nextRaw;
+    }
+
     const filterSelect = document.getElementById('tx-account-filter');
     if (filterSelect) {
-      filterSelect.value = accId;
-      this.renderTransactionsTable();
-      const table = document.getElementById('transactions-table-body');
-      if (table) table.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      filterSelect.value = this.state.selectedMoneyAccountId;
     }
+    this.renderMoneySummaryStrip();
+    this.renderAccounts();
+    this.renderTransactionsTable();
+  },
+
+  onAccountFilterSelect: function(val) {
+    this.state.selectedMoneyAccountId = val || 'ALL';
+    this.renderMoneySummaryStrip();
+    this.renderAccounts();
+    this.renderTransactionsTable();
+  },
+
+  clearSearch: function() {
+    const input = document.getElementById('tx-search-input');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    this.renderTransactionsTable();
+  },
+
+  resetAllFilters: function() {
+    this.state.selectedMoneyAccountId = 'ALL';
+    const searchInput = document.getElementById('tx-search-input');
+    const accFilter = document.getElementById('tx-account-filter');
+    const catFilter = document.getElementById('tx-category-filter');
+    const sortFilter = document.getElementById('tx-sort-filter');
+    if (searchInput) searchInput.value = '';
+    if (accFilter) accFilter.value = 'ALL';
+    if (catFilter) catFilter.value = 'ALL';
+    if (sortFilter) sortFilter.value = 'date_desc';
+    this.renderMoneySummaryStrip();
+    this.renderAccounts();
+    this.filterTransactionsTab('all');
   },
 
   openTransferModal: function(preselectedFromId = null) {
@@ -1645,154 +1971,364 @@ const MoneyTrackApp = {
   filterTransactionsTab: function(tab) {
     this.state.transactionsFilter = tab;
     document.querySelectorAll('.money-tab-btn').forEach(btn => {
-      btn.classList.remove('bg-brand-600', 'text-white');
-      btn.classList.add('bg-gray-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-400');
+      btn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm', 'font-semibold', 'bg-brand-600');
+      btn.classList.add('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white', 'font-medium');
     });
     const activeBtn = document.getElementById('tab-btn-' + tab);
     if (activeBtn) {
-      activeBtn.classList.remove('bg-gray-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-400');
-      activeBtn.classList.add('bg-brand-600', 'text-white');
+      activeBtn.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white', 'font-medium');
+      activeBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm', 'font-semibold');
     }
     this.renderTransactionsTable();
   },
 
   renderTransactionsTable: function() {
     const tbody = document.getElementById('transactions-table-body');
+    const mobileList = document.getElementById('transactions-mobile-list');
     const emptyState = document.getElementById('tx-empty-state');
-    const search = (document.getElementById('tx-search-input').value || '').toLowerCase();
-    const catFilter = document.getElementById('tx-category-filter').value;
-    const accFilter = document.getElementById('tx-account-filter') ? document.getElementById('tx-account-filter').value : 'ALL';
+    const emptyTitle = document.getElementById('tx-empty-title');
+    const emptyDesc = document.getElementById('tx-empty-desc');
+    const emptyActionBtn = document.getElementById('tx-empty-action-btn');
+    const visibleCountEl = document.getElementById('tx-visible-count');
+    const resetBtn = document.getElementById('tx-reset-filters-btn');
+    const searchInput = document.getElementById('tx-search-input');
+    const searchClearBtn = document.getElementById('tx-search-clear-btn');
+    const catSelect = document.getElementById('tx-category-filter');
+    const accSelect = document.getElementById('tx-account-filter');
+    const sortSelect = document.getElementById('tx-sort-filter');
 
-    tbody.innerHTML = '';
+    if (!tbody) return;
+
+    const allTxs = this.state.transactions || [];
+    const curr = (this.state.user && this.state.user.currency) ? this.state.user.currency : '₹';
+
+    // Dynamically sync category dropdown with existing transaction categories
+    let catFilter = catSelect ? catSelect.value : 'ALL';
+    if (catSelect) {
+      const catSet = new Set();
+      allTxs.forEach(t => { if (t.category) catSet.add(t.category); });
+      const sortedCats = Array.from(catSet).sort((a, b) => a.localeCompare(b));
+      if (catFilter !== 'ALL' && !catSet.has(catFilter)) {
+        catFilter = 'ALL';
+      }
+      catSelect.innerHTML = '<option value="ALL">All Categories</option>' +
+        sortedCats.map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('');
+      catSelect.value = catFilter;
+    }
+
+    const searchRaw = searchInput ? (searchInput.value || '') : '';
+    const search = searchRaw.trim().toLowerCase();
+    const accFilter = this.state.selectedMoneyAccountId || (accSelect ? accSelect.value : 'ALL') || 'ALL';
+    if (accSelect && accSelect.value !== accFilter) {
+      accSelect.value = accFilter;
+    }
+    const sortMode = sortSelect ? (sortSelect.value || 'date_desc') : 'date_desc';
+
+    if (searchClearBtn) {
+      searchClearBtn.classList.toggle('hidden', searchRaw.length === 0);
+    }
+
+    const hasActiveFilters = (
+      this.state.transactionsFilter !== 'all' ||
+      accFilter !== 'ALL' ||
+      catFilter !== 'ALL' ||
+      search.length > 0 ||
+      sortMode !== 'date_desc'
+    );
+    if (resetBtn) {
+      resetBtn.classList.toggle('hidden', !hasActiveFilters);
+    }
 
     const typeIcons = {
-      'savings': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 3l9 5H3l9-5z"/></svg>',
-      'current': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6z"/></svg>',
-      'cash': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
-      'credit_card': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
-      'wallet': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M20 7h-7m-4 0H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 13h.01"/></svg>',
-      'investment': '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
+      'savings': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 3l9 5H3l9-5z"/></svg>',
+      'current': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6z"/></svg>',
+      'cash': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
+      'credit_card': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
+      'wallet': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><path d="M20 7h-7m-4 0H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 13h.01"/></svg>',
+      'investment': '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
     };
 
-    let filtered = this.state.transactions.filter(tx => {
+    const filtered = allTxs.filter(tx => {
+      const descLower = (tx.description || '').toLowerCase();
+      const catLower = (tx.category || '').toLowerCase();
+      const accLower = (tx.source_account_name || tx.account_name || '').toLowerCase();
+      const destLower = (tx.dest_account_name || tx.dest_name || '').toLowerCase();
+      const dateLower = (tx.date || '').toLowerCase();
+
       if (this.state.transactionsFilter === 'income' && tx.type !== 'income') return false;
       if (this.state.transactionsFilter === 'expense' && tx.type !== 'expense') return false;
       if (this.state.transactionsFilter === 'transfer' && tx.type !== 'transfer') return false;
-      if (this.state.transactionsFilter === 'subscriptions' && !(tx.category === 'Bills & Utilities' || tx.description.toLowerCase().includes('pass') || tx.description.toLowerCase().includes('sub'))) return false;
+      if (this.state.transactionsFilter === 'subscriptions' && !(tx.category === 'Bills & Utilities' || descLower.includes('pass') || descLower.includes('sub'))) return false;
       if (catFilter !== 'ALL' && tx.category !== catFilter) return false;
       if (accFilter !== 'ALL' && String(tx.account_id) !== String(accFilter) && String(tx.destination_account_id) !== String(accFilter)) return false;
-      if (search && !tx.description.toLowerCase().includes(search) && !tx.category.toLowerCase().includes(search) && !(tx.account_name && tx.account_name.toLowerCase().includes(search))) return false;
+      if (search && !descLower.includes(search) && !catLower.includes(search) && !accLower.includes(search) && !destLower.includes(search) && !dateLower.includes(search)) return false;
       return true;
     });
 
-    if (filtered.length === 0) {
-      emptyState.classList.remove('hidden');
-      return;
-    } else {
-      emptyState.classList.add('hidden');
+    filtered.sort((a, b) => {
+      const dateA = a.date || '';
+      const dateB = b.date || '';
+      const amtA = Number(a.amount) || 0;
+      const amtB = Number(b.amount) || 0;
+      const idA = Number(a.id) || 0;
+      const idB = Number(b.id) || 0;
+
+      switch (sortMode) {
+        case 'date_asc':
+          return dateA !== dateB ? dateA.localeCompare(dateB) : (idA - idB);
+        case 'amount_desc':
+          return amtB !== amtA ? (amtB - amtA) : (dateB !== dateA ? dateB.localeCompare(dateA) : idB - idA);
+        case 'amount_asc':
+          return amtA !== amtB ? (amtA - amtB) : (dateB !== dateA ? dateB.localeCompare(dateA) : idB - idA);
+        case 'date_desc':
+        default:
+          return dateB !== dateA ? dateB.localeCompare(dateA) : (idB - idA);
+      }
+    });
+
+    if (visibleCountEl) {
+      visibleCountEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`;
     }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+      if (emptyState) {
+        emptyState.classList.remove('hidden');
+        if (allTxs.length === 0) {
+          if (emptyTitle) emptyTitle.textContent = 'No transactions recorded yet';
+          if (emptyDesc) emptyDesc.textContent = 'Add your first income or expense entry to start building your ledger.';
+          if (emptyActionBtn) {
+            emptyActionBtn.textContent = 'Add First Transaction';
+            emptyActionBtn.onclick = () => MoneyTrackApp.openAddTransactionModal('expense');
+          }
+        } else {
+          if (emptyTitle) emptyTitle.textContent = 'No matching transactions';
+          if (emptyDesc) emptyDesc.textContent = 'Try adjusting your search query or clearing active filters.';
+          if (emptyActionBtn) {
+            emptyActionBtn.textContent = 'Clear Filters';
+            emptyActionBtn.onclick = () => MoneyTrackApp.resetAllFilters();
+          }
+        }
+      }
+      return;
+    }
+
+    if (emptyState) emptyState.classList.add('hidden');
+
+    const desktopRows = [];
+    const mobileCards = [];
 
     filtered.forEach(tx => {
       const isIncome = tx.type === 'income';
       const isTransfer = tx.type === 'transfer';
       const sourceName = tx.source_account_name || tx.account_name || 'Account';
       const destName = tx.dest_account_name || tx.dest_name || 'Destination';
-      const sourceIcon = typeIcons[tx.account_type] || '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
-      const destIcon = typeIcons[tx.dest_type] || '<svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
+      const sourceIcon = typeIcons[tx.account_type] || '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
+      const destIcon = typeIcons[tx.dest_type] || '<svg class="w-3 h-3 stroke-current fill-none stroke-2 inline-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
+      const formattedAmt = `${this.escapeHtml(curr)}${this.formatMoneyAmount(tx.amount)}`;
+      const safeId = this.escapeHtml(tx.id);
 
       let amtDisplay = '';
       let amtColor = '';
-      let tagHtml = '';
+      let dirBadge = '';
+      let subtitleHtml = '';
       let accountHtml = '';
+      let mobileAccText = '';
 
       if (isTransfer) {
         if (accFilter !== 'ALL') {
           if (String(tx.account_id) === String(accFilter)) {
-            // Outgoing transfer from active filtered account
-            amtDisplay = `-${this.state.user.currency}${parseFloat(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-            amtColor = 'text-slate-900 dark:text-white font-bold';
-            tagHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">Transfer Out</span>`;
+            amtDisplay = `-${formattedAmt}`;
+            amtColor = 'text-slate-900 dark:text-white font-semibold';
+            dirBadge = '<span class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></span>';
+            subtitleHtml = '<span class="text-[10px] font-medium text-amber-600 dark:text-amber-400">Transfer Out</span>';
             accountHtml = `
-              <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700">
-                <span class="text-slate-400 font-medium">To:</span>
+              <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-gray-200/70 dark:border-slate-700/70">
+                <span class="text-slate-400">To</span>
                 <span>${destIcon}</span>
-                <span>${this.escapeHtml(destName)}</span>
+                <span class="truncate max-w-[120px]">${this.escapeHtml(destName)}</span>
               </span>
             `;
+            mobileAccText = `To ${this.escapeHtml(destName)}`;
           } else {
-            // Incoming transfer to active filtered account
-            amtDisplay = `+${this.state.user.currency}${parseFloat(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-            amtColor = 'text-brand-600 dark:text-brand-400 font-bold';
-            tagHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 border border-brand-200 dark:border-brand-800">Transfer In</span>`;
+            amtDisplay = `+${formattedAmt}`;
+            amtColor = 'text-brand-600 dark:text-brand-400 font-semibold';
+            dirBadge = '<span class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg></span>';
+            subtitleHtml = '<span class="text-[10px] font-medium text-brand-600 dark:text-brand-400">Transfer In</span>';
             accountHtml = `
-              <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-                <span class="text-slate-400 font-medium">From:</span>
+              <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/70">
+                <span class="text-brand-600/70 dark:text-brand-400/70">From</span>
                 <span>${sourceIcon}</span>
-                <span>${this.escapeHtml(sourceName)}</span>
+                <span class="truncate max-w-[120px]">${this.escapeHtml(sourceName)}</span>
               </span>
             `;
+            mobileAccText = `From ${this.escapeHtml(sourceName)}`;
           }
         } else {
-          // All accounts transfer display
-          amtDisplay = `↔ ${this.state.user.currency}${parseFloat(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          amtColor = 'text-blue-600 dark:text-blue-400 font-bold';
-          tagHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">Transfer</span>`;
+          amtDisplay = `&harr; ${formattedAmt}`;
+          amtColor = 'text-blue-600 dark:text-blue-400 font-semibold';
+          dirBadge = '<span class="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L21 16M17 20L13 16"/></svg></span>';
+          subtitleHtml = '<span class="text-[10px] font-medium text-blue-600 dark:text-blue-400">Internal Transfer</span>';
           accountHtml = `
-            <div class="flex items-center space-x-1 text-[10px]">
-              <span class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded font-medium bg-gray-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700">
+            <div class="inline-flex items-center space-x-1 text-[10px]">
+              <span class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md font-medium bg-gray-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-gray-200/70 dark:border-slate-700/70">
                 <span>${sourceIcon}</span>
-                <span>${this.escapeHtml(sourceName)}</span>
+                <span class="truncate max-w-[85px]">${this.escapeHtml(sourceName)}</span>
               </span>
-              <span class="text-slate-400 font-bold">→</span>
-              <span class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <span class="text-slate-400 font-bold">&rarr;</span>
+              <span class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
                 <span>${destIcon}</span>
-                <span>${this.escapeHtml(destName)}</span>
+                <span class="truncate max-w-[85px]">${this.escapeHtml(destName)}</span>
               </span>
             </div>
           `;
+          mobileAccText = `${this.escapeHtml(sourceName)} &rarr; ${this.escapeHtml(destName)}`;
         }
       } else if (isIncome) {
-        amtDisplay = `+${this.state.user.currency}${parseFloat(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        amtColor = 'text-brand-600 dark:text-brand-400 font-bold';
-        tagHtml = `<span class="capitalize text-slate-500">Income</span>`;
+        amtDisplay = `+${formattedAmt}`;
+        amtColor = 'text-brand-600 dark:text-brand-400 font-semibold';
+        dirBadge = '<span class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></span>';
+        subtitleHtml = '<span class="text-[10px] font-medium text-brand-600 dark:text-brand-400">Income</span>';
         accountHtml = `
-          <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700">
+          <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-gray-200/70 dark:border-slate-700/70">
             <span>${sourceIcon}</span>
-            <span>${this.escapeHtml(sourceName)}</span>
+            <span class="truncate max-w-[130px]">${this.escapeHtml(sourceName)}</span>
           </span>
         `;
+        mobileAccText = this.escapeHtml(sourceName);
       } else {
-        // Regular expense
-        amtDisplay = `-${this.state.user.currency}${parseFloat(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        amtColor = 'text-slate-900 dark:text-white font-bold';
-        tagHtml = `<span class="capitalize text-slate-500">${this.escapeHtml(tx.typeTag || 'expense')}</span>`;
+        const isOptional = String(tx.typeTag || '').toLowerCase() === 'optional';
+        const dotColor = isOptional ? 'bg-amber-400' : 'bg-slate-400 dark:bg-slate-500';
+        const tagText = isOptional ? 'Want' : 'Need';
+        amtDisplay = `-${formattedAmt}`;
+        amtColor = 'text-slate-900 dark:text-white font-semibold';
+        dirBadge = '<span class="w-7 h-7 rounded-lg bg-gray-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg></span>';
+        subtitleHtml = `<span class="inline-flex items-center space-x-1 text-[10px] font-medium text-slate-500 dark:text-slate-400"><span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span><span>${tagText}</span></span>`;
         accountHtml = `
-          <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700">
+          <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-gray-200/70 dark:border-slate-700/70">
             <span>${sourceIcon}</span>
-            <span>${this.escapeHtml(sourceName)}</span>
+            <span class="truncate max-w-[130px]">${this.escapeHtml(sourceName)}</span>
           </span>
         `;
+        mobileAccText = this.escapeHtml(sourceName);
       }
 
-      tbody.innerHTML += `
-        <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-900/40 transition">
-          <td class="py-3 px-4 font-medium text-slate-500">${this.escapeHtml(tx.date)}</td>
-          <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">${this.escapeHtml(tx.description)}</td>
-          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${this.escapeHtml(tx.category)}</span></td>
-          <td class="py-3 px-4">${accountHtml}</td>
-          <td class="py-3 px-4">${tagHtml}</td>
-          <td class="py-3 px-4 text-right ${amtColor}">${amtDisplay}</td>
-          <td class="py-3 px-4 text-center">
-            <button onclick="MoneyTrackApp.openEditTransactionModal('${tx.id}')" class="p-1 rounded text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition mr-1" title="Edit Transaction">
-              <svg class="w-4 h-4 stroke-current fill-none stroke-2 inline" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      desktopRows.push(`
+        <tr class="hover:bg-gray-50/70 dark:hover:bg-slate-900/40 transition">
+          <td class="py-3 px-4 font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">${this.escapeHtml(tx.date)}</td>
+          <td class="py-3 px-4">
+            <div class="flex items-center space-x-2.5 min-w-[160px]">
+              ${dirBadge}
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-900 dark:text-white truncate max-w-[260px]">${this.escapeHtml(tx.description)}</div>
+                ${subtitleHtml}
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-gray-200/60 dark:border-slate-700/60">${this.escapeHtml(tx.category)}</span>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">${accountHtml}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap tabular-nums ${amtColor}">${amtDisplay}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button type="button" onclick="MoneyTrackApp.openEditTransactionModal('${safeId}')" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition mr-0.5" title="Edit Transaction" aria-label="Edit transaction">
+              <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            <button onclick="MoneyTrackApp.deleteTransaction('${tx.id}')" class="p-1 rounded text-slate-400 hover:text-accent-rose hover:bg-gray-100 dark:hover:bg-slate-800 transition" title="Delete Transaction">
-              <svg class="w-4 h-4 stroke-current fill-none stroke-2 inline" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <button type="button" onclick="MoneyTrackApp.deleteTransaction('${safeId}')" class="p-1.5 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-rose-50 dark:hover:bg-rose-950/30 transition" title="Delete Transaction" aria-label="Delete transaction">
+              <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 inline" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </td>
         </tr>
-      `;
+      `);
+
+      mobileCards.push(`
+        <div class="p-4 flex flex-col gap-2.5 hover:bg-gray-50/50 dark:hover:bg-slate-900/30 transition">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center space-x-2.5 min-w-0">
+              ${dirBadge}
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${this.escapeHtml(tx.description)}</div>
+                <div class="flex items-center space-x-1.5 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  <span class="tabular-nums">${this.escapeHtml(tx.date)}</span>
+                  <span>&middot;</span>
+                  <span class="truncate">${this.escapeHtml(tx.category)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs tabular-nums ${amtColor}">${amtDisplay}</div>
+              <div class="mt-0.5">${subtitleHtml}</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pl-9">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[65%]">${mobileAccText}</span>
+            <div class="flex items-center space-x-1 shrink-0">
+              <button type="button" onclick="MoneyTrackApp.openEditTransactionModal('${safeId}')" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition" aria-label="Edit transaction">
+                <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+              <button type="button" onclick="MoneyTrackApp.deleteTransaction('${safeId}')" class="p-1.5 rounded-lg text-slate-400 hover:text-accent-rose hover:bg-rose-50 dark:hover:bg-rose-950/30 transition" aria-label="Delete transaction">
+                <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `);
     });
+
+    tbody.innerHTML = desktopRows.join('');
+    if (mobileList) mobileList.innerHTML = mobileCards.join('');
+  },
+
+  setAddTxType: function(type) {
+    const normalized = type === 'income' ? 'income' : 'expense';
+    const typeInput = document.getElementById('tx-form-type');
+    const titleEl = document.getElementById('tx-modal-title');
+    const submitBtn = document.getElementById('tx-form-submit-btn');
+    const descInput = document.getElementById('tx-form-desc');
+    const amountInput = document.getElementById('tx-form-amount');
+    const necContainer = document.getElementById('tx-form-necessity-container');
+    const swExpense = document.getElementById('add-tx-switch-expense');
+    const swIncome = document.getElementById('add-tx-switch-income');
+    const catSelect = document.getElementById('tx-form-category');
+
+    if (typeInput) typeInput.value = normalized;
+    if (titleEl) titleEl.textContent = normalized === 'income' ? 'Add Income' : 'Add Expense';
+    if (submitBtn) submitBtn.textContent = normalized === 'income' ? 'Save Income' : 'Save Expense';
+
+    const activeCls = ['bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm', 'font-semibold'];
+    const inactiveCls = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200', 'font-medium'];
+
+    if (swExpense && swIncome) {
+      if (normalized === 'income') {
+        swIncome.classList.remove(...inactiveCls);
+        swIncome.classList.add(...activeCls);
+        swExpense.classList.remove(...activeCls);
+        swExpense.classList.add(...inactiveCls);
+      } else {
+        swExpense.classList.remove(...inactiveCls);
+        swExpense.classList.add(...activeCls);
+        swIncome.classList.remove(...activeCls);
+        swIncome.classList.add(...inactiveCls);
+      }
+    }
+
+    if (normalized === 'income') {
+      if (descInput) descInput.placeholder = 'e.g. Monthly Salary, Freelance Payment, Investment Dividend';
+      if (amountInput) amountInput.placeholder = '50000.00';
+      if (necContainer) necContainer.classList.add('hidden');
+    } else {
+      if (descInput) descInput.placeholder = 'e.g. Grocery Shopping, Electric Bill, Restaurant Dinner';
+      if (amountInput) amountInput.placeholder = '1500.00';
+      if (necContainer) necContainer.classList.remove('hidden');
+    }
+
+    if (catSelect) {
+      const cats = normalized === 'income'
+        ? ['Salary', 'Freelance', 'Investments', 'Rental', 'Bonus', 'Gifts', 'Other Income']
+        : ['Housing', 'Food & Dining', 'Transportation', 'Bills & Utilities', 'Healthcare', 'Entertainment', 'Shopping', 'Personal', 'Education', 'Debt & Loans', 'Savings & Investments', 'Other'];
+      catSelect.innerHTML = cats.map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('');
+    }
   },
 
   openAddTransactionModal: function(type) {
@@ -1802,15 +2338,10 @@ const MoneyTrackApp = {
       return;
     }
 
-    document.getElementById('tx-form-type').value = type;
-    document.getElementById('tx-modal-title').textContent = type === 'income' ? 'Add Income' : 'Add Expense';
     document.getElementById('tx-form-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('tx-form-amount').value = '';
     document.getElementById('tx-form-desc').value = '';
 
-    const descInput = document.getElementById('tx-form-desc');
-    const amountInput = document.getElementById('tx-form-amount');
-    const necContainer = document.getElementById('tx-form-necessity-container');
     const warningEl = document.getElementById('tx-no-account-warning');
     const submitBtn = document.getElementById('tx-form-submit-btn');
 
@@ -1820,35 +2351,17 @@ const MoneyTrackApp = {
       submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
     }
 
-    // Set context-specific placeholders and necessity classification
-    if (type === 'income') {
-      if (descInput) descInput.placeholder = 'e.g. Monthly Salary, Freelance Payment, Rental Income, Investment Dividend';
-      if (amountInput) amountInput.placeholder = '50000.00';
-      if (necContainer) necContainer.classList.add('hidden');
-    } else {
-      if (descInput) descInput.placeholder = 'e.g. Grocery Shopping, Electric Bill, Restaurant Dinner, Fuel';
-      if (amountInput) amountInput.placeholder = '1500.00';
-      if (necContainer) necContainer.classList.remove('hidden');
-    }
+    this.setAddTxType(type === 'income' ? 'income' : 'expense');
+    this.populateAccountSelects();
 
-    // Populate category dropdown based on type
-    const catSelect = document.getElementById('tx-form-category');
-    if (catSelect) {
-      catSelect.innerHTML = '';
-      if (type === 'income') {
-        const incomeCats = ['Salary', 'Freelance', 'Investments', 'Rental', 'Bonus', 'Gifts', 'Other Income'];
-        incomeCats.forEach(c => {
-          catSelect.innerHTML += `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`;
-        });
-      } else {
-        const expenseCats = ['Housing', 'Food & Dining', 'Transportation', 'Bills & Utilities', 'Healthcare', 'Entertainment', 'Shopping', 'Personal', 'Education', 'Debt & Loans', 'Savings & Investments', 'Other'];
-        expenseCats.forEach(c => {
-          catSelect.innerHTML += `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`;
-        });
+    // If user is scoped to a single account in Money & Transactions, preselect it in the add form
+    const formAcc = document.getElementById('tx-form-account');
+    if (formAcc && this.state.selectedMoneyAccountId && this.state.selectedMoneyAccountId !== 'ALL') {
+      if (this.state.accounts.some(a => String(a.id) === String(this.state.selectedMoneyAccountId))) {
+        formAcc.value = String(this.state.selectedMoneyAccountId);
       }
     }
 
-    this.populateAccountSelects();
     this.openModal('add-tx-modal');
   },
 
@@ -2077,14 +2590,28 @@ const MoneyTrackApp = {
   },
 
   deleteTransaction: function(id) {
-    if (confirm('Delete this transaction?')) {
-      fetch('/api/transactions/' + id, { method: 'DELETE' })
-        .then(r => r.json())
-        .then(() => {
-          this.showToast('Transaction Deleted', 'Transaction removed from ledger.', 'info');
-          this.refreshAllData();
-        });
-    }
+    const tx = (this.state.transactions || []).find(t => String(t.id) === String(id));
+    const desc = tx ? `"${tx.description}"` : 'this transaction';
+    this.openConfirmModal(
+      'Delete Transaction',
+      `Remove ${desc} from your ledger? Related account balances will be recalculated automatically.`,
+      'Delete',
+      () => {
+        fetch('/api/transactions/' + id, { method: 'DELETE' })
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.success === false) {
+              this.showToast('Delete Failed', res.error || 'Could not delete transaction.', 'danger');
+            } else {
+              this.showToast('Transaction Deleted', 'Transaction removed from ledger.', 'info');
+              this.refreshAllData();
+            }
+          })
+          .catch(() => {
+            this.showToast('Delete Failed', 'An unexpected error occurred while deleting the transaction.', 'danger');
+          });
+      }
+    );
   },
 
   promptSetBudget: function(category, currentLimit) {
@@ -2488,13 +3015,10 @@ const MoneyTrackApp = {
   },
 
   // ==========================================
-  // MONEY CALENDAR (Redesigned & Real-Time)
+  // MONEY CALENDAR (Redesigned Module Delegation)
   // ==========================================
   initCalendar: function() {
-    const today = new Date();
-    this.state.calendarState.year = today.getFullYear();
-    this.state.calendarState.month = today.getMonth() + 1;
-    this.state.calendarState.selectedDate = this.formatDateIso(today);
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.init(this);
   },
 
   formatDateIso: function(d) {
@@ -2505,283 +3029,51 @@ const MoneyTrackApp = {
   },
 
   loadCalendarView: function() {
-    const s = this.state.calendarState;
-    const url = `/api/calendar/month?year=${s.year}&month=${s.month}&account_id=${s.accountId || 'ALL'}&type=${s.txType || 'all'}`;
-
-    fetch(url)
-      .then(r => r.json())
-      .then(data => {
-        this.state.calendarState.data = data;
-        const curMonthEl = document.getElementById('cal-current-month-display');
-        if (curMonthEl) curMonthEl.textContent = `${data.month_name} ${data.year}`;
-
-        // Monthly Summary Badges
-        const incEl = document.getElementById('cal-month-income');
-        const expEl = document.getElementById('cal-month-expenses');
-        const netEl = document.getElementById('cal-month-net');
-        const cntEl = document.getElementById('cal-month-tx-count');
-
-        if (incEl) incEl.textContent = `+${data.currency}${Number(data.month_summary.income || 0).toLocaleString()}`;
-        if (expEl) expEl.textContent = `-${data.currency}${Number(data.month_summary.expenses || 0).toLocaleString()}`;
-        if (netEl) {
-          const net = Number(data.month_summary.net_cashflow || 0);
-          netEl.textContent = `${net >= 0 ? '+' : ''}${data.currency}${net.toLocaleString()}`;
-        }
-        if (cntEl) cntEl.textContent = String(data.month_summary.transaction_count || 0);
-
-        this.renderCalendarGrid(data);
-
-        // If no date selected or selected date is not in this month, select 1st or today
-        const todayStr = this.formatDateIso(new Date());
-        let dateToSelect = this.state.calendarState.selectedDate;
-        if (!dateToSelect || !dateToSelect.startsWith(data.month_year)) {
-          if (todayStr.startsWith(data.month_year)) {
-            dateToSelect = todayStr;
-          } else {
-            dateToSelect = `${data.month_year}-01`;
-          }
-        }
-        this.selectCalendarDate(dateToSelect);
-      })
-      .catch(err => {
-        console.error("Error loading calendar data:", err);
-      });
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.load(this);
   },
 
   navigateCalendarMonth: function(delta) {
-    let y = this.state.calendarState.year;
-    let m = this.state.calendarState.month + delta;
-    if (m < 1) {
-      m = 12;
-      y -= 1;
-    } else if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-    this.state.calendarState.year = y;
-    this.state.calendarState.month = m;
-    this.loadCalendarView();
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.navigateMonth(this, delta);
   },
 
   setCalendarToday: function() {
-    const today = new Date();
-    this.state.calendarState.year = today.getFullYear();
-    this.state.calendarState.month = today.getMonth() + 1;
-    this.state.calendarState.selectedDate = this.formatDateIso(today);
-    this.loadCalendarView();
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.goToToday(this);
   },
 
   onCalendarAccountChange: function(val) {
-    this.state.calendarState.accountId = val;
-    this.loadCalendarView();
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.onAccountChange(this, val);
   },
 
   onCalendarTypeChange: function(val) {
-    this.state.calendarState.txType = val;
-    this.loadCalendarView();
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.onTypeChange(this, val);
   },
 
   selectCalendarDate: function(dateStr) {
-    this.state.calendarState.selectedDate = dateStr;
-    const cells = document.querySelectorAll('.calendar-day-cell');
-    cells.forEach(c => {
-      if (c.getAttribute('data-date') === dateStr) {
-        c.classList.add('border-brand-500', 'bg-brand-50/50', 'dark:bg-brand-950/30', 'ring-1', 'ring-brand-500');
-        c.classList.remove('border-gray-100', 'dark:border-slate-800');
-      } else {
-        c.classList.remove('border-brand-500', 'bg-brand-50/50', 'dark:bg-brand-950/30', 'ring-1', 'ring-brand-500');
-        c.classList.add('border-gray-100', 'dark:border-slate-800');
-      }
-    });
-
-    this.renderCalendarSelectedDate(dateStr);
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.selectDate(this, dateStr, false);
   },
 
   renderCalendarGrid: function(data) {
-    const container = document.getElementById('calendar-grid-cells');
-    if (!container) return;
-    container.innerHTML = '';
-
-    const todayStr = this.formatDateIso(new Date());
-
-    // 1. Padding days for Sunday-first calendar
-    for (let i = 0; i < data.first_weekday; i++) {
-      container.innerHTML += `<div class="h-16 sm:h-20 p-1 rounded-xl bg-gray-50/30 dark:bg-slate-900/20 border border-transparent opacity-30"></div>`;
-    }
-
-    // 2. Days in month
-    for (let day = 1; day <= data.total_days; day++) {
-      const dateKey = `${data.month_year}-${String(day).padStart(2, '0')}`;
-      const dayData = data.days[dateKey] || { income: 0, expenses: 0, incoming_transfers: 0, outgoing_transfers: 0, transaction_count: 0, transactions: [], events: [] };
-      const isToday = dateKey === todayStr;
-      const isSelected = dateKey === this.state.calendarState.selectedDate;
-
-      const inc = dayData.income || 0;
-      const exp = dayData.expenses || 0;
-      const xfer = (dayData.incoming_transfers || 0) + (dayData.outgoing_transfers || 0);
-      const evCount = (dayData.events || []).length;
-      const txCount = dayData.transaction_count || 0;
-
-      let actHtml = '';
-      if (inc > 0) {
-        const fmtInc = inc >= 1000 ? `+₹${(inc / 1000).toFixed(1)}k` : `+₹${inc}`;
-        actHtml += `<div class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 truncate flex items-center space-x-0.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span><span class="truncate">${fmtInc}</span></div>`;
-      }
-      if (exp > 0) {
-        const fmtExp = exp >= 1000 ? `-₹${(exp / 1000).toFixed(1)}k` : `-₹${exp}`;
-        actHtml += `<div class="text-[9px] font-bold text-rose-600 dark:text-rose-400 truncate flex items-center space-x-0.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span><span class="truncate">${fmtExp}</span></div>`;
-      }
-      if (xfer > 0) {
-        actHtml += `<div class="text-[9px] font-semibold text-indigo-600 dark:text-indigo-400 truncate flex items-center space-x-0.5"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span><span>↔ Transfer</span></div>`;
-      }
-      if (evCount > 0 && inc === 0 && exp === 0) {
-        actHtml += `<div class="text-[9px] font-semibold text-amber-600 dark:text-amber-400 truncate flex items-center space-x-0.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span><span>Planned</span></div>`;
-      }
-
-      const todayBorder = isToday ? 'ring-2 ring-brand-500/80 font-black' : '';
-      const selectedClass = isSelected ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500' : 'border-gray-100 dark:border-slate-800';
-
-      container.innerHTML += `
-        <div onclick="MoneyTrackApp.selectCalendarDate('${dateKey}')" data-date="${dateKey}" class="calendar-day-cell h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl bg-white dark:bg-slate-900/80 border ${selectedClass} ${todayBorder} hover:border-brand-300 dark:hover:border-brand-700 cursor-pointer flex flex-col justify-between transition-all">
-          <div class="flex items-center justify-between">
-            <span class="text-xs ${isToday ? 'font-black text-brand-600 dark:text-brand-400' : 'font-semibold text-slate-800 dark:text-slate-200'}">${day}</span>
-            ${txCount > 1 ? `<span class="text-[8px] font-bold px-1 rounded-full bg-gray-100 dark:bg-slate-800 text-slate-500">${txCount}</span>` : ''}
-          </div>
-          <div class="space-y-0.5 overflow-hidden">
-            ${actHtml}
-          </div>
-        </div>
-      `;
-    }
+    if (window.MoneyTrackCalendar && data) MoneyTrackCalendar.renderGrid(this, data);
   },
 
   renderCalendarSelectedDate: function(dateStr) {
-    const data = this.state.calendarState.data;
-    if (!data) return;
-
-    const dayObj = (data.days && data.days[dateStr]) || {
-      date: dateStr,
-      day_name: '',
-      income: 0,
-      expenses: 0,
-      incoming_transfers: 0,
-      outgoing_transfers: 0,
-      transaction_count: 0,
-      transactions: [],
-      events: []
-    };
-
-    let formattedDate = dateStr;
-    try {
-      const dtParts = dateStr.split('-');
-      const dt = new Date(parseInt(dtParts[0]), parseInt(dtParts[1]) - 1, parseInt(dtParts[2]));
-      formattedDate = dt.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-    } catch (e) {
-      formattedDate = dateStr;
-    }
-
-    const titleEl = document.getElementById('cal-selected-date-title');
-    const badgeEl = document.getElementById('cal-selected-count-badge');
-    const incEl = document.getElementById('cal-selected-income');
-    const expEl = document.getElementById('cal-selected-expenses');
-    const inXferEl = document.getElementById('cal-selected-in-transfers');
-    const outXferEl = document.getElementById('cal-selected-out-transfers');
-
-    if (titleEl) titleEl.textContent = formattedDate;
-    if (badgeEl) badgeEl.textContent = `${dayObj.transaction_count || 0} transactions`;
-    if (incEl) incEl.textContent = `+${data.currency}${(dayObj.income || 0).toLocaleString()}`;
-    if (expEl) expEl.textContent = `-${data.currency}${(dayObj.expenses || 0).toLocaleString()}`;
-    if (inXferEl) inXferEl.textContent = `${data.currency}${(dayObj.incoming_transfers || 0).toLocaleString()}`;
-    if (outXferEl) outXferEl.textContent = `${data.currency}${(dayObj.outgoing_transfers || 0).toLocaleString()}`;
-
-    // Render Transaction List
-    const txContainer = document.getElementById('cal-selected-tx-list');
-    if (txContainer) {
-      txContainer.innerHTML = '';
-      if (!dayObj.transactions || dayObj.transactions.length === 0) {
-        txContainer.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">No transactions recorded for this date.</div>`;
-      } else {
-        dayObj.transactions.forEach(t => {
-          const isInc = t.type === 'income';
-          const isXfer = t.type === 'transfer';
-          const amtClass = isInc ? 'text-emerald-600 dark:text-emerald-400' : (isXfer ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400');
-          const prefix = isInc ? '+' : (isXfer ? '↔ ' : '-');
-
-          let routeText = this.escapeHtml(t.account_name);
-          if (isXfer && t.destination_account_name) {
-            routeText = `${this.escapeHtml(t.account_name)} → ${this.escapeHtml(t.destination_account_name)}`;
-          }
-
-          txContainer.innerHTML += `
-            <div class="p-2.5 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/50 flex items-center justify-between text-xs">
-              <div class="flex items-center space-x-2.5 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${t.category_color || '#3b82f6'};"></span>
-                <div class="min-w-0">
-                  <span class="font-bold text-slate-900 dark:text-white block truncate">${this.escapeHtml(t.description)}</span>
-                  <span class="text-[11px] text-slate-400 block truncate">${routeText} • <span class="capitalize">${t.category_name}</span></span>
-                </div>
-              </div>
-              <div class="text-right shrink-0 ml-2">
-                <span class="font-bold ${amtClass}">${prefix}${data.currency}${Number(t.amount).toLocaleString()}</span>
-                <span class="block text-[9px] uppercase font-semibold text-slate-400">${t.type_tag || t.type}</span>
-              </div>
-            </div>
-          `;
-        });
-      }
-    }
-
-    // Render Scheduled Events
-    const evSection = document.getElementById('cal-selected-events-section');
-    const evList = document.getElementById('cal-selected-events-list');
-    if (evSection && evList) {
-      if (dayObj.events && dayObj.events.length > 0) {
-        evSection.classList.remove('hidden');
-        evList.innerHTML = '';
-        dayObj.events.forEach(ev => {
-          evList.innerHTML += `
-            <div class="p-2.5 rounded-xl border border-amber-200/60 dark:border-amber-900/40 bg-amber-50/30 dark:bg-amber-950/20 flex items-center justify-between text-xs">
-              <div>
-                <span class="font-bold text-slate-900 dark:text-white block">${this.escapeHtml(ev.title)}</span>
-                <span class="text-[10px] text-amber-600 dark:text-amber-400 capitalize">${ev.frequency} Scheduled ${ev.type}</span>
-              </div>
-              <span class="font-bold text-slate-900 dark:text-white">${data.currency}${Number(ev.amount).toLocaleString()}</span>
-            </div>
-          `;
-        });
-      } else {
-        evSection.classList.add('hidden');
-      }
-    }
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.renderSelectedDate(this, dateStr);
   },
 
   renderCalendar: function() {
     this.loadCalendarView();
   },
 
-  submitCalendarForm: function(e) {
-    e.preventDefault();
-    const title = document.getElementById('cal-form-title').value;
-    const amount = parseFloat(document.getElementById('cal-form-amount').value);
-    const type = document.getElementById('cal-form-type').value;
-    const date = document.getElementById('cal-form-date').value;
+  openCalendarEventModal: function(dateStr) {
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.openModal(this, dateStr);
+  },
 
-    fetch('/api/calendar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, amount, type, date })
-    }).then(r => r.json()).then(res => {
-      if (res.success) {
-        this.closeModal('add-calendar-event-modal');
-        this.refreshAllData();
-      }
-    });
+  submitCalendarForm: function(e) {
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.submitForm(this, e);
   },
 
   deleteCalendarEvent: function(id) {
-    if (confirm('Delete this scheduled cashflow?')) {
-      fetch('/api/calendar/' + id, { method: 'DELETE' }).then(() => this.refreshAllData());
-    }
+    if (window.MoneyTrackCalendar) MoneyTrackCalendar.deleteEvent(id);
   },
 
   // Financial Planner (Try a Scenario & Check Before You Buy)
@@ -3570,6 +3862,34 @@ const MoneyTrackApp = {
   },
 
   // Modals
+  handleBackdropClick: function(event, modalId) {
+    if (event && event.target === event.currentTarget) {
+      this.closeModal(modalId);
+    }
+  },
+
+  openConfirmModal: function(title, message, actionLabel, onConfirm) {
+    const titleEl = document.getElementById('confirm-modal-title');
+    const msgEl = document.getElementById('confirm-modal-message');
+    const actionBtn = document.getElementById('confirm-modal-action-btn');
+
+    if (titleEl) titleEl.textContent = title || 'Confirm Action';
+    if (msgEl) msgEl.textContent = message || 'Are you sure you want to proceed?';
+    this.pendingConfirmAction = typeof onConfirm === 'function' ? onConfirm : null;
+
+    if (actionBtn) {
+      actionBtn.textContent = actionLabel || 'Confirm';
+      actionBtn.onclick = () => {
+        const fn = this.pendingConfirmAction;
+        this.pendingConfirmAction = null;
+        this.closeModal('confirm-modal');
+        if (fn) fn();
+      };
+    }
+
+    this.openModal('confirm-modal');
+  },
+
   openModal: function(modalId) {
     const m = document.getElementById(modalId);
     if (m) {
@@ -3583,8 +3903,13 @@ const MoneyTrackApp = {
   closeModal: function(modalId) {
     const m = document.getElementById(modalId);
     if (m) m.classList.add('hidden');
+    if (modalId === 'confirm-modal') {
+      this.pendingConfirmAction = null;
+    }
   }
 };
+
+window.MoneyTrackApp = MoneyTrackApp;
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', function() {

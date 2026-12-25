@@ -102,8 +102,10 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     due_date TEXT NOT NULL, -- Format: YYYY-MM-DD
     frequency TEXT NOT NULL DEFAULT 'monthly' CHECK(frequency IN ('once', 'weekly', 'monthly', 'yearly')),
     status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled', 'paid', 'cancelled')),
+    account_id INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL
 );
 
 -- 7. Educational Lessons Curriculum

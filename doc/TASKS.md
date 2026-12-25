@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Requirement:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/TASKS.md`  
-**Current Release Version:** `v0.8.8-beta` 
-**Test Suite Status:** 104/104 Tests Passing (`python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.13-beta` 
+**Test Suite Status:** 109/109 Tests Passing (`python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -70,6 +70,9 @@ gantt
 | **Phase 12** | Dashboard UI/UX Redesign & Modularization | **Completed (100%)** | Modular Jinja2 partials (`templates/components/dashboard/`), `static/js/dashboard.js`, Cashflow Overview & Spending Breakdown Chart.js graphs, Recent Transactions & Goals snapshot, `ALL` account scope, 102/102 tests passing. |
 | **Phase 13** | Financial Calculators & Wealth Planning Redesign & Cleanup | **Completed (100%)** | Reorganized into `Overview`, `Calculators`, `Wealth Planning`, and `My Plans` (`templates/components/tools/`, `static/js/calculators.js`), focused split-pane layouts, collapsed advanced/guide sections, and removed Learn & Quizzes UI/API, 101/101 tests passing. |
 | **Phase 14** | Analytics & Financial Trends Rebuild | **Completed (100%)** | Real-time Necessary vs Optional & Expense Distribution 6-month line charts, explicit unclassified handling, plain-English What Changed? insights, loading/empty/error states (`templates/components/analytics/`, `static/js/analytics.js`), 104/104 tests passing. |
+| **Phase 15** | Dashboard Redesign, Performance & Motion Polish | **Completed (100%)** | Example `.mt-dash` layout, Spending Breakdown proportional bar, instant control updates (`window.MoneyTrackApp`), N+1 SQL optimizations, empty-state overlap fix, `get_goals()` clamp fix, dashboard-only privacy toggle, GPU-friendly animations, 106/106 tests passing. |
+| **Phase 16** | Money & Transactions UI/UX Redesign | **Completed (100%)** | Unified hairline summary strip (`assets - liabilities`), selectable account cards preserving savings-goal wallet actions, segmented ledger toolbar with search/clear/sort/reset, desktop 6-col table + mobile card list, context-aware empty states, upgraded modals + color swatches + `#confirm-modal`, 107/107 tests passing. |
+| **Phase 17** | Money Calendar UI/UX Redesign & Planned Actions | **Completed (100%)** | Scoped `calendar.css`/`calendar.js`, quiet monthly summary strip, pill type filters (`All · In · Out · Transfers`), outside-month navigation, desktop chips & mobile dots, cell quick-add `+`, clean day panel with conditional Transfers row, mark-as-done/delete with Undo toast, optional `account_id` on `calendar_events`, keyboard shortcuts, zero demo/sample toggles, 109/109 tests passing. |
 | **Backlog** | Standalone Desktop Packaging | **Planned** | Standalone PyInstaller / AppImage distribution. |
 
 ---
@@ -430,6 +433,20 @@ gantt
 - [x] **TASK-1105: Comprehensive Unit & API Testing (101/101 Tests Passing)**
   - **Description:** Created unit tests in `tests/test_calculators.py` for `calculate_savings_growth`, zero interest rate, zero tenure, and schedule generation. Added API test in `tests/test_api.py` for `/api/calculators/savings`. Entire project test suite achieves 101/101 passing tests with zero errors.
   - **Verification:** Verified via `python3 -m unittest discover -s tests` (Ran 101 tests, OK).
+
+---
+
+## Phase 15 — Full Dashboard UI/UX Replacement (Completed)
+
+- [x] **TASK-1501: Replace Old Dashboard UI with Example Design System**
+  - **Description:** Replaced `#view-dashboard` with the full example UI/UX from `sample_ui/FIX UI-UX/moneytrack-dashboard/` (`static/css/dashboard.css`, `.mt-dash`), featuring sliding-thumb segmented controls, compact account strip, 4 KPI cards with inline monotone spline sparklines & number tweens, interactive **Monotone Cubic Hermite Spline SVG Line Graph** (`Cashflow | Net Worth | Expenses`, `3M | 6M | 12M`, toggleable legends, crosshair scrubbing, frosted tooltip), minimal typographic Financial Health Score card, Category Budgets, Savings Goals, Recent Transactions (live search + edit/delete), and Watchlist (status dot + restore). Full light/dark mode and phone-to-PC responsiveness.
+  - **Verification:** Verified in `static/css/dashboard.css`, `templates/components/dashboard/*`, `static/js/dashboard.js`, and `tests/test_dashboard_analytics_and_alerts.py`.
+- [x] **TASK-1502: Redesign Dashboard Spending Breakdown & Remove Quick Actions**
+  - **Description:** Implemented the redesigned Spending Breakdown (`All | Needs | Wants` proportional horizontal allocation bar, ranked category rows with transaction counts and inline micro progress bars, MoM delta pill, hover/click linked highlighting, insight line) matching `Spending Breakdown sample ui.png`, and removed `Add Income` / `Add Expense` / `Transfer` buttons from `#view-dashboard` only (preserving `#view-money` and APIs).
+  - **Verification:** Verified via `test_api_dashboard_spending_breakdown_and_ui_updates`.
+- [x] **TASK-1503: Real 12-Month Series API, Dynamic Greeting, Local Date & Visibility Toggle**
+  - **Description:** Added integer-paise `FinancialService.get_dashboard_monthly_series()` (`monthly_series_12m`) for `3M | 6M | 12M` asset/liability-accurate spline trajectories, dynamic local-time greeting & formatted date on desktop and mobile, and persistent eye/eye-off privacy masking (`••••••`) across all Dashboard values, chart axes, and tooltips.
+  - **Verification:** Verified via `python3 -m unittest discover -s tests` (`105/105` tests passing).
 
 ---
 
