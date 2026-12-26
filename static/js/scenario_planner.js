@@ -795,8 +795,17 @@
 
     renderAnalysisCharts(ev) {
       if (typeof Chart === 'undefined') return;
-      const gridColor = isDark() ? '#1e293b' : '#e5e7eb';
-      const axisColor = isDark() ? '#94a3b8' : '#64748b';
+      const chartTheme = (window.MoneyTrackApp && typeof window.MoneyTrackApp.getChartTheme === 'function')
+        ? window.MoneyTrackApp.getChartTheme()
+        : {
+            isDark: isDark(),
+            gridColor: isDark() ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+            textColor: isDark() ? '#94a3b8' : '#64748b',
+            surfaceBg: isDark() ? '#020617' : '#ffffff',
+            tooltip: {}
+          };
+      const gridColor = chartTheme.gridColor;
+      const axisColor = chartTheme.textColor;
       const self = this;
 
       // 1. Category Expense Distribution (Doughnut)
@@ -812,7 +821,7 @@
               data: dist.map((d) => paiseToRupees(d.amount_paise)),
               backgroundColor: dist.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length]),
               borderWidth: 2,
-              borderColor: isDark() ? '#020617' : '#ffffff'
+              borderColor: chartTheme.surfaceBg
             }]
           },
           options: {
@@ -822,6 +831,7 @@
             plugins: {
               legend: { position: 'right', labels: { color: axisColor, boxWidth: 10, font: { size: 11 } } },
               tooltip: {
+                ...chartTheme.tooltip,
                 callbacks: {
                   label: (ctx) => `${ctx.label}: ${self.fmt(ctx.parsed * 100)}`
                 }
@@ -864,7 +874,7 @@
             },
             plugins: {
               legend: { labels: { color: axisColor, boxWidth: 10, font: { size: 11 } } },
-              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${self.fmt(ctx.parsed.y * 100)}` } }
+              tooltip: { ...chartTheme.tooltip, callbacks: { label: (ctx) => `${ctx.dataset.label}: ${self.fmt(ctx.parsed.y * 100)}` } }
             }
           }
         });
@@ -910,7 +920,7 @@
             },
             plugins: {
               legend: { labels: { color: axisColor, boxWidth: 10, font: { size: 11 } } },
-              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${self.fmt(ctx.parsed.y * 100)}` } }
+              tooltip: { ...chartTheme.tooltip, callbacks: { label: (ctx) => `${ctx.dataset.label}: ${self.fmt(ctx.parsed.y * 100)}` } }
             }
           }
         });
@@ -944,7 +954,7 @@
             },
             plugins: {
               legend: { display: false },
-              tooltip: { callbacks: { label: (ctx) => `${self.fmt(ctx.parsed.y * 100)} / mo` } }
+              tooltip: { ...chartTheme.tooltip, callbacks: { label: (ctx) => `${self.fmt(ctx.parsed.y * 100)} / mo` } }
             }
           }
         });
@@ -1057,8 +1067,15 @@
       this.destroyChart('whatif');
       const ctx = document.getElementById('lsp-chart-whatif');
       if (ctx && typeof Chart !== 'undefined' && this.state.whatIf.length) {
-        const gridColor = isDark() ? '#1e293b' : '#e5e7eb';
-        const axisColor = isDark() ? '#94a3b8' : '#64748b';
+        const chartTheme = (window.MoneyTrackApp && typeof window.MoneyTrackApp.getChartTheme === 'function')
+          ? window.MoneyTrackApp.getChartTheme()
+          : {
+              gridColor: isDark() ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+              textColor: isDark() ? '#94a3b8' : '#64748b',
+              tooltip: {}
+            };
+        const gridColor = chartTheme.gridColor;
+        const axisColor = chartTheme.textColor;
         const self = this;
         const labels = this.state.whatIf.map((v) => v.name);
         const availLine = labels.map(() => paiseToRupees(Math.max(0, avail)));
@@ -1101,7 +1118,7 @@
             },
             plugins: {
               legend: { labels: { color: axisColor, boxWidth: 10, font: { size: 11 } } },
-              tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${self.fmt(c.parsed.y * 100)}/mo` } }
+              tooltip: { ...chartTheme.tooltip, callbacks: { label: (c) => `${c.dataset.label}: ${self.fmt(c.parsed.y * 100)}/mo` } }
             }
           }
         });
@@ -1278,11 +1295,16 @@
       const effBudget = d.sync_budget
         ? d.expenses.reduce((s, x) => s + (Number(x.amount_paise) || 0), 0)
         : d.target_budget_paise;
+      const planName = document.getElementById('lsp-save-name').value.trim();
+      if (!planName) {
+        toast('Please enter a plan name.', 'error');
+        return;
+      }
       const overwrite = d.editing_saved_plan_id && document.getElementById('lsp-save-overwrite').checked;
       const payload = {
         id: overwrite ? d.editing_saved_plan_id : undefined,
         scenario_slug: d.scenario_slug,
-        name: document.getElementById('lsp-save-name').value.trim(),
+        name: planName,
         description: document.getElementById('lsp-save-desc').value.trim(),
         expenses: d.expenses,
         target_budget_paise: effBudget,
@@ -1298,6 +1320,9 @@
         this.scheduleDraftSave();
         this.closeModal('lsp-modal-save');
         await this.loadSavedPlans();
+        if (window.MoneyTrackApp && typeof window.MoneyTrackApp.invalidateDashboard === 'function') {
+          window.MoneyTrackApp.invalidateDashboard();
+        }
         toast('Plan saved! Your real accounts & transactions are unchanged.', 'success');
       } catch (err) {
         toast(err.message, 'error');
@@ -1456,6 +1481,9 @@
         await this.evaluateNow();
         this.renderProfileStrip();
         this.closeModal('lsp-modal-assumptions');
+        if (window.MoneyTrackApp && typeof window.MoneyTrackApp.invalidateDashboard === 'function') {
+          window.MoneyTrackApp.invalidateDashboard();
+        }
         toast('Assumptions updated (read-only stress test).', 'success');
       } catch (err) {
         toast(err.message, 'error');
@@ -1502,6 +1530,9 @@
         await this.refreshProfile();
         await this.evaluateNow();
         this.renderProfileStrip();
+        if (window.MoneyTrackApp && typeof window.MoneyTrackApp.invalidateDashboard === 'function') {
+          window.MoneyTrackApp.invalidateDashboard();
+        }
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -1606,6 +1637,15 @@
       reader.readAsText(file);
     },
 
+    onThemeChanged() {
+      if (this.state.evaluation) {
+        this.renderAnalysisCharts(this.state.evaluation);
+      }
+      if (this.state.whatIf && this.state.whatIf.length) {
+        this.renderWhatIf();
+      }
+    },
+
     async runCsvImport(dryRun) {
       const csvContent = document.getElementById('lsp-csv-text').value;
       const accountId = document.getElementById('lsp-csv-account').value || null;
@@ -1631,6 +1671,9 @@
           await this.refreshProfile();
           await this.evaluateNow();
           this.renderProfileStrip();
+          if (window.MoneyTrackApp && typeof window.MoneyTrackApp.invalidateDashboard === 'function') {
+            window.MoneyTrackApp.invalidateDashboard({ full: true });
+          }
           toast(`Imported ${res.imported_count} transaction(s) from CSV.`, 'success');
         }
       } catch (err) {

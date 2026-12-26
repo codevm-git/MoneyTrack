@@ -4,7 +4,7 @@
  */
 const APP_CONFIG = {
   name: "MoneyTrack",
-  version: "1.3.7",
+  version: "1.4.3",
   stage: "Stable"
 };
 
@@ -118,6 +118,7 @@ const MoneyTrackApp = {
     selectedDashboardAccountId: null,
     accountSummaries: [],
     activeDashboardData: null,
+    dashboardDirty: false,
     diagnosticsData: null,
     alertsData: [],
     dismissedAlertIds: new Set(),
@@ -677,6 +678,26 @@ const MoneyTrackApp = {
     this.applyTheme();
   },
 
+  getChartTheme: function() {
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+      isDark,
+      textColor: isDark ? '#94a3b8' : '#64748b',
+      titleColor: isDark ? '#f1f5f9' : '#0f172a',
+      gridColor: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+      surfaceBg: isDark ? '#020617' : '#ffffff',
+      tooltip: {
+        backgroundColor: isDark ? '#0f172a' : '#ffffff',
+        titleColor: isDark ? '#f8fafc' : '#0f172a',
+        bodyColor: isDark ? '#cbd5e1' : '#334155',
+        borderColor: isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(15, 23, 42, 0.12)',
+        borderWidth: 1,
+        padding: 10,
+        cornerRadius: 10
+      }
+    };
+  },
+
   applyTheme: function() {
     const isDark = this.state.theme === 'dark';
     if (isDark) {
@@ -691,6 +712,9 @@ const MoneyTrackApp = {
     }
     if (this.state.lastAffordData) {
       this.renderAffordChart(this.state.lastAffordData);
+    }
+    if (window.LifeScenarioPlanner && typeof window.LifeScenarioPlanner.onThemeChanged === 'function') {
+      window.LifeScenarioPlanner.onThemeChanged();
     }
     if (this.state.currentTab === 'analytics' && window.MoneyTrackAnalytics) {
       MoneyTrackAnalytics.onThemeChanged(this);
@@ -748,6 +772,9 @@ const MoneyTrackApp = {
 
     if (this.state.currentTab === 'dashboard' && window.MoneyTrackDashboard) {
       MoneyTrackDashboard.onShown();
+      if (this.state.dashboardDirty) {
+        this.refreshDashboardOnly();
+      }
     }
     if (viewId === 'calendar') {
       this.loadCalendarView();
@@ -779,8 +806,59 @@ const MoneyTrackApp = {
     }
   },
 
-  // Refresh data from SQLite API (resilient: a failing auxiliary endpoint never blocks Dashboard refresh)
+  invalidateDashboard: function(options = {}) {
+    this.state.dashboardDirty = true;
+    if (options.full) {
+      return this.refreshAllData();
+    }
+    if (options.immediate || this.state.currentTab === 'dashboard') {
+      return this.refreshDashboardOnly();
+    }
+    return Promise.resolve();
+  },
+
+  refreshDashboardOnly: function() {
+    if (this._dashboardAbortController) {
+      this._dashboardAbortController.abort();
+    }
+    this._dashboardAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const fetchOpts = this._dashboardAbortController ? { signal: this._dashboardAbortController.signal } : {};
+    const dashUrl = this.state.selectedDashboardAccountId
+      ? `/api/dashboard?account_id=${encodeURIComponent(this.state.selectedDashboardAccountId)}`
+      : '/api/dashboard';
+
+    this.showInAppLoader();
+    return fetch(dashUrl, fetchOpts)
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then(dashData => {
+        this.state.user = dashData.user || this.state.user;
+        this.state.accountSummaries = dashData.account_summaries || [];
+        this.state.activeDashboardData = dashData;
+        this.state.diagnosticsData = dashData.diagnostics || null;
+        this.state.alertsData = dashData.alerts || [];
+        this.state.dashboardDirty = false;
+        this.renderHeaderAndUser();
+        this.renderDashboard(dashData);
+        this.hideInAppLoader();
+      })
+      .catch(err => {
+        if (err && err.name === 'AbortError') return;
+        console.error('Error refreshing dashboard:', err);
+        this.hideInAppLoader();
+        this.showToast('Sync Warning', 'Could not refresh dashboard metrics. Please try again.', 'warning', 3500);
+      });
+  },
+
+  // Refresh data from SQLite API (coalesced & resilient: prevents duplicate overlapping calls)
   refreshAllData: function() {
+    if (this._refreshInFlight) {
+      this._refreshPending = true;
+      return this._refreshInFlight;
+    }
+
     this.showInAppLoader();
     const dashUrl = this.state.selectedDashboardAccountId
       ? `/api/dashboard?account_id=${encodeURIComponent(this.state.selectedDashboardAccountId)}`
@@ -794,7 +872,7 @@ const MoneyTrackApp = {
         return r.json();
       });
 
-    Promise.allSettled([
+    this._refreshInFlight = Promise.allSettled([
       fetchJsonSafe(dashUrl),
       fetchJsonSafe('/api/transactions'),
       fetchJsonSafe('/api/accounts'),
@@ -839,6 +917,7 @@ const MoneyTrackApp = {
         this.state.activeDashboardData = dashData;
         this.state.diagnosticsData = dashData.diagnostics || null;
         this.state.alertsData = dashData.alerts || [];
+        this.state.dashboardDirty = false;
 
         if (!this.state.selectedDashboardAccountId && dashData.selected_account_id) {
           this.state.selectedDashboardAccountId = String(dashData.selected_account_id);
@@ -848,7 +927,9 @@ const MoneyTrackApp = {
         this.renderDashboard(dashData);
         this.checkAndTriggerAlertNotifications(dashData.alerts);
       } else if (dashRes.status === 'rejected') {
+        this.state.dashboardDirty = true;
         console.error('Error refreshing dashboard:', dashRes.reason);
+        this.showToast('Sync Warning', 'Dashboard refresh failed. Data will retry automatically.', 'warning', 3500);
       }
 
       this.renderMoneySummaryStrip();
@@ -873,8 +954,17 @@ const MoneyTrackApp = {
       this.hideInAppLoader();
     }).catch(err => {
       console.error("Error refreshing data:", err);
+      this.state.dashboardDirty = true;
       this.hideInAppLoader();
+    }).finally(() => {
+      this._refreshInFlight = null;
+      if (this._refreshPending) {
+        this._refreshPending = false;
+        this.refreshAllData();
+      }
     });
+
+    return this._refreshInFlight;
   },
 
   selectDashboardAccount: function(accountId) {
@@ -3264,9 +3354,9 @@ const MoneyTrackApp = {
     }
 
     const mode = this.state.scenarioChartMode || 'trend';
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-    const gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.6)';
+    const chartTheme = this.getChartTheme();
+    const textColor = chartTheme.textColor;
+    const gridColor = chartTheme.gridColor;
 
     if (mode === 'trend') {
       const lineColor = res.impact === 'negative' ? '#f43f5e' : (res.impact === 'positive' ? '#16a34a' : '#3b82f6');
@@ -3311,6 +3401,7 @@ const MoneyTrackApp = {
               labels: { color: textColor, boxWidth: 12, font: { size: 10, weight: 600 } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: function(context) {
                   return `${context.dataset.label}: ₹${Number(context.raw).toLocaleString()}`;
@@ -3366,6 +3457,7 @@ const MoneyTrackApp = {
               labels: { color: textColor, boxWidth: 12, font: { size: 10, weight: 600 } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: function(context) {
                   return `${context.dataset.label}: ₹${Number(context.raw).toLocaleString()}`;
@@ -3485,9 +3577,9 @@ const MoneyTrackApp = {
       this.simAffordChart = null;
     }
 
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-    const gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.6)';
+    const chartTheme = this.getChartTheme();
+    const textColor = chartTheme.textColor;
+    const gridColor = chartTheme.gridColor;
 
     const postAccColor = (res.status === 'critical') ? '#f43f5e' : ((res.status === 'warning') ? '#f59e0b' : '#16a34a');
 
@@ -3520,6 +3612,7 @@ const MoneyTrackApp = {
         plugins: {
           legend: { display: false },
           tooltip: {
+            ...chartTheme.tooltip,
             callbacks: {
               label: function(context) {
                 return `Amount: ₹${Number(context.raw).toLocaleString()}`;
