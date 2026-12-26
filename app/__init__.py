@@ -64,9 +64,11 @@ def create_app(db_path=None):
     # Register blueprints
     from app.routes.views import views_bp
     from app.routes.api import api_bp
+    from app.routes.planner_api import planner_api_bp
     
     app.register_blueprint(views_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(planner_api_bp)
 
     # Safe error handlers to prevent exposing stack traces
     @app.errorhandler(400)

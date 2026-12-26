@@ -3078,8 +3078,11 @@ const MoneyTrackApp = {
     if (window.MoneyTrackCalendar) MoneyTrackCalendar.deleteEvent(id);
   },
 
-  // Financial Planner (Try a Scenario & Check Before You Buy)
+  // Financial Planner (Life Scenario Planner, Quick What-If & Check Before You Buy)
   initSimulatorView: function() {
+    if (window.LifeScenarioPlanner) {
+      window.LifeScenarioPlanner.init();
+    }
     this.populateSimulatorAccounts();
     fetch('/api/simulate/baseline')
       .then(r => r.json())
@@ -3170,36 +3173,39 @@ const MoneyTrackApp = {
   },
 
   switchSimulatorTab: function(tab) {
+    const plannerPanel = document.getElementById('sim-panel-planner');
     const scenarioPanel = document.getElementById('sim-panel-scenario');
     const affordPanel = document.getElementById('sim-panel-afford');
+    const plannerBtn = document.getElementById('sim-tab-btn-planner');
     const scenarioBtn = document.getElementById('sim-tab-btn-scenario');
     const affordBtn = document.getElementById('sim-tab-btn-afford');
 
-    if (scenarioPanel) scenarioPanel.classList.add('hidden');
-    if (affordPanel) affordPanel.classList.add('hidden');
-    if (scenarioBtn) {
-      scenarioBtn.classList.replace('text-brand-600', 'text-slate-400');
-      scenarioBtn.classList.remove('border-brand-600');
-      scenarioBtn.classList.add('border-transparent');
-    }
-    if (affordBtn) {
-      affordBtn.classList.replace('text-brand-600', 'text-slate-400');
-      affordBtn.classList.remove('border-brand-600');
-      affordBtn.classList.add('border-transparent');
-    }
+    [plannerPanel, scenarioPanel, affordPanel].forEach((p) => { if (p) p.classList.add('hidden'); });
+    [plannerBtn, scenarioBtn, affordBtn].forEach((b) => {
+      if (!b) return;
+      b.classList.remove('text-brand-600', 'dark:text-brand-400', 'border-brand-600');
+      b.classList.add('text-slate-400', 'border-transparent');
+    });
 
-    if (tab === 'scenario') {
+    if (tab === 'planner') {
+      if (plannerPanel) plannerPanel.classList.remove('hidden');
+      if (plannerBtn) {
+        plannerBtn.classList.remove('text-slate-400', 'border-transparent');
+        plannerBtn.classList.add('text-brand-600', 'dark:text-brand-400', 'border-brand-600');
+      }
+      if (window.LifeScenarioPlanner) window.LifeScenarioPlanner.init();
+    } else if (tab === 'scenario') {
       if (scenarioPanel) scenarioPanel.classList.remove('hidden');
       if (scenarioBtn) {
-        scenarioBtn.classList.replace('text-slate-400', 'text-brand-600');
-        scenarioBtn.classList.replace('border-transparent', 'border-brand-600');
+        scenarioBtn.classList.remove('text-slate-400', 'border-transparent');
+        scenarioBtn.classList.add('text-brand-600', 'dark:text-brand-400', 'border-brand-600');
       }
       this.runSimulation();
     } else {
       if (affordPanel) affordPanel.classList.remove('hidden');
       if (affordBtn) {
-        affordBtn.classList.replace('text-slate-400', 'text-brand-600');
-        affordBtn.classList.replace('border-transparent', 'border-brand-600');
+        affordBtn.classList.remove('text-slate-400', 'border-transparent');
+        affordBtn.classList.add('text-brand-600', 'dark:text-brand-400', 'border-brand-600');
       }
       this.evaluateAffordability();
     }

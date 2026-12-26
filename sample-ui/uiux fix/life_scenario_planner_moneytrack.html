@@ -1,0 +1,4141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Scenario Planner – MoneyTrack</title>
+  <style>
+    /* ==========================================================
+       MONEYTRACK DESIGN SYSTEM TOKENS (Light & Dark)
+       ========================================================== */
+    :root {
+      /* Brand Green Palette (MoneyTrack Turn 1) */
+      --brand-50: #f0fdf4;
+      --brand-100: #dcfce7;
+      --brand-200: #bbf7d0;
+      --brand-400: #4ade80;
+      --brand-500: #22c55e;
+      --brand-600: #16a34a;
+      --brand-700: #15803d;
+      --brand-900: #14532d;
+
+      /* Semantic Status Accents */
+      --ok-text: #059669;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+
+      --warn-text: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+
+      --bad-text: #be123c;
+      --bad-bg: #fff1f2;
+      --bad-border: #fecdd3;
+
+      --info-text: #1d4ed8;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+
+      /* Light Surfaces & Borders */
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --bg-glass: rgba(255, 255, 255, 0.84);
+      --border: #e5e7eb;
+      --border-strong: #cbd5e1;
+      --divider: #f1f5f9;
+
+      /* Typography Colors */
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      /* Radii & Elevation */
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 10px;
+      --radius-pill: 999px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 14px 36px rgba(15, 23, 42, 0.12);
+
+      /* Layout Metrics */
+      --sidebar-w: 256px;
+      --header-h: 64px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+      /* Chart Tokens */
+      --chart-grid: #e5e7eb;
+      --chart-axis: #64748b;
+      --chart-target: #0f172a;
+      --chart-ring-gap: #ffffff;
+    }
+
+    [data-theme="dark"] {
+      --brand-50: rgba(22, 163, 74, 0.14);
+      --brand-100: rgba(22, 163, 74, 0.22);
+      --brand-200: rgba(34, 197, 94, 0.35);
+      --brand-600: #22c55e;
+      --brand-700: #16a34a;
+      --brand-900: #86efac;
+
+      --ok-text: #34d399;
+      --ok-bg: rgba(16, 185, 129, 0.12);
+      --ok-border: rgba(52, 211, 153, 0.28);
+
+      --warn-text: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.28);
+
+      --bad-text: #fb7185;
+      --bad-bg: rgba(244, 63, 94, 0.12);
+      --bad-border: rgba(251, 113, 133, 0.28);
+
+      --info-text: #60a5fa;
+      --info-bg: rgba(59, 130, 246, 0.12);
+      --info-border: rgba(96, 165, 250, 0.28);
+
+      --bg-app: #0f172a;
+      --bg-surface: #020617;
+      --bg-subtle: #0f172a;
+      --bg-hover: #1e293b;
+      --bg-glass: rgba(2, 6, 23, 0.82);
+      --border: #1e293b;
+      --border-strong: #334155;
+      --divider: rgba(30, 41, 59, 0.85);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.38);
+      --shadow-md: 0 20px 44px rgba(0, 0, 0, 0.65);
+
+      --chart-grid: #1e293b;
+      --chart-axis: #94a3b8;
+      --chart-target: #f8fafc;
+      --chart-ring-gap: #020617;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .num, td.num, th.num { font-variant-numeric: tabular-nums; }
+    button { font-family: var(--font); cursor: pointer; }
+    input, select, textarea { font-family: var(--font); font-size: 14px; color: var(--text-primary); }
+
+    /* ==========================================================
+       APP SHELL: SIDEBAR + MAIN + STICKY 64PX HEADER
+       ========================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 45;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .sidebar-backdrop.open { display: block; opacity: 1; }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 50;
+      transition: transform 0.28s var(--ease-out), background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .sidebar-brand {
+      height: var(--header-h);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #16a34a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.28);
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-info strong {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .brand-pill {
+      font-family: var(--font);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-50);
+      color: var(--brand-700);
+      border: 1px solid var(--brand-200);
+    }
+
+    .sidebar-nav {
+      padding: 16px 12px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 6px 12px 8px;
+    }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .nav-item svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--brand-50);
+      color: var(--brand-700);
+      font-weight: 600;
+      border-color: var(--brand-100);
+    }
+    .nav-item.active svg { opacity: 1; }
+
+    .sidebar-footer {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .local-mode-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+    }
+
+    .local-mode-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+      flex-shrink: 0;
+    }
+
+    .local-mode-card p {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Main Content Wrapper */
+    .main-area {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* ULTRA-CLEAN SINGLE-ROW 64PX STICKY HEADER */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: var(--header-h);
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .header-inner {
+      height: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .header-title h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-title p {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-utils {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .local-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .icon-util-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .icon-util-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .icon-util-btn.active {
+      background: var(--brand-50);
+      color: var(--brand-700);
+      border-color: var(--brand-200);
+    }
+
+    /* Main Content Container */
+    .content-wrap {
+      padding: 28px 32px 108px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    /* ==========================================================
+       ANIMATED SLIDING SEGMENTED NAVIGATION BAR (Inside <main>)
+       ========================================================== */
+    .segmented-wrap {
+      display: flex;
+      justify-content: flex-start;
+      margin-bottom: 28px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .segmented-wrap::-webkit-scrollbar { display: none; }
+
+    .segmented-track {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      gap: 2px;
+      min-width: max-content;
+    }
+
+    .segmented-thumb {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      height: calc(100% - 8px);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-xs);
+      transition: transform 0.28s var(--ease-out), width 0.28s var(--ease-out);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .tab-btn {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 9px;
+      white-space: nowrap;
+      transition: color 0.18s ease;
+    }
+
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active { color: var(--text-primary); font-weight: 600; }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-50);
+      color: var(--brand-700);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--brand-100);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active {
+      display: block;
+      animation: panelEnter 0.24s var(--ease-out);
+    }
+
+    @keyframes panelEnter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================
+       BUTTONS, CARDS, BADGES, INPUTS, TOGGLES, SLIDERS
+       ========================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:active { transform: scale(0.99); }
+
+    .btn-primary {
+      background: var(--brand-600);
+      border-color: var(--brand-600);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(22, 163, 74, 0.24);
+    }
+    .btn-primary:hover {
+      background: var(--brand-700);
+      border-color: var(--brand-700);
+    }
+
+    .btn-soft {
+      background: var(--brand-50);
+      border-color: var(--brand-200);
+      color: var(--brand-700);
+    }
+    .btn-soft:hover {
+      background: var(--brand-100);
+      border-color: var(--brand-200);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border-color: transparent;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 7px;
+      border-radius: var(--radius-sm);
+    }
+    .btn-danger-ghost:hover {
+      background: var(--bad-bg);
+      color: var(--bad-text);
+    }
+
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: var(--radius-sm); }
+    .btn-lg { padding: 11px 20px; font-size: 14px; font-weight: 600; }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .card-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-header h2, .card-header h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .card-header p {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .card-body { padding: 22px 24px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge-ok { color: var(--ok-text); background: var(--ok-bg); border-color: var(--ok-border); }
+    .badge-warn { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-border); }
+    .badge-bad { color: var(--bad-text); background: var(--bad-bg); border-color: var(--bad-border); }
+    .badge-info { color: var(--info-text); background: var(--info-bg); border-color: var(--info-border); }
+    .badge-neutral { color: var(--text-secondary); background: var(--bg-hover); border-color: var(--border); }
+
+    .input, .select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.2s ease;
+    }
+
+    .input:disabled {
+      opacity: 0.65;
+      background: var(--bg-subtle);
+      cursor: not-allowed;
+    }
+
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--brand-500);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+
+    .callout {
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      line-height: 1.45;
+    }
+    .callout-info { background: var(--brand-50); border: 1px solid var(--brand-200); color: var(--brand-900); }
+    .callout-warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+    .callout-bad { background: var(--bad-bg); border: 1px solid var(--bad-border); color: var(--bad-text); }
+
+    /* iOS-style Pill Toggle Switch */
+    .toggle-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .toggle-switch-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-pill);
+      background: var(--border-strong);
+      transition: background-color 0.2s ease;
+    }
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: transform 0.2s var(--ease-out);
+    }
+    .switch input:checked + .switch-slider { background: var(--brand-600); }
+    .switch input:checked + .switch-slider::before { transform: translateX(16px); }
+    .switch input:focus-visible + .switch-slider { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+
+    /* Custom Brand-Green Range Slider */
+    input[type="range"].mt-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(to right, var(--brand-600) 0%, var(--brand-600) var(--pct, 0%), var(--border) var(--pct, 0%), var(--border) 100%);
+      outline: none;
+      margin: 10px 0 4px;
+      cursor: pointer;
+    }
+    input[type="range"].mt-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid var(--brand-600);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type="range"].mt-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.18);
+    }
+    input[type="range"].mt-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid var(--brand-600);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+      cursor: pointer;
+    }
+
+    /* ==========================================================
+       TAB 1: SCENARIO SELECTION GRID
+       ========================================================== */
+    .section-intro {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .section-intro h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .section-intro p {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .scenario-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s var(--ease-out), background 0.2s ease;
+    }
+
+    .scenario-card:hover {
+      border-color: var(--brand-200);
+      box-shadow: var(--shadow-sm);
+      transform: translateY(-2px);
+    }
+
+    .scenario-card.selected {
+      border-color: var(--brand-600);
+      box-shadow: 0 0 0 1px var(--brand-600), var(--shadow-sm);
+      background: radial-gradient(circle at top right, var(--brand-50), var(--bg-surface) 72%);
+    }
+
+    .sc-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sc-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-hover);
+      color: var(--brand-700);
+      flex-shrink: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .scenario-card.selected .sc-icon {
+      background: var(--brand-600);
+      color: #ffffff;
+    }
+
+    .sc-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: transparent;
+      flex-shrink: 0;
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+
+    .scenario-card.selected .sc-check {
+      background: var(--brand-600);
+      border-color: var(--brand-600);
+      color: #ffffff;
+    }
+
+    .sc-name {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .sc-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .sc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--divider);
+      margin-top: auto;
+    }
+
+    .sc-cost-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scenario-card.selected .sc-cost-pill {
+      background: var(--brand-50);
+      color: var(--brand-700);
+    }
+
+    .sc-cat-count {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================
+       UNIFIED HAIRLINE-DIVIDED STRIP (Profile & Saved Summary)
+       ========================================================== */
+    .unified-strip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .unified-strip-head {
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .strip-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .hairline-grid-6 {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .hairline-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .hairline-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hl-cell {
+      padding: 16px 20px;
+      border-right: 1px solid var(--divider);
+      min-width: 0;
+    }
+    .hl-cell:last-child { border-right: none; }
+
+    .hl-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .hl-value {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hl-value.brand { color: var(--brand-600); }
+    .hl-value.bad { color: var(--bad-text); }
+
+    .hl-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ==========================================================
+       TAB 2: TWO-COLUMN CUSTOMIZE & GOAL
+       ========================================================== */
+    .two-col-planner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(330px, 0.95fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .sticky-goal-card {
+      position: sticky;
+      top: 88px;
+    }
+
+    /* Hairline-separated minimal expense rows */
+    .expense-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .expense-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 1.45fr) 128px 112px 36px;
+      gap: 10px;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--divider);
+    }
+    .expense-row:first-child { padding-top: 0; }
+    .expense-row:last-child { border-bottom: none; padding-bottom: 4px; }
+
+    .exp-share-wrap {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: -2px;
+    }
+
+    .exp-share-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--bg-hover);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .exp-share-fill {
+      height: 100%;
+      background: var(--brand-600);
+      border-radius: var(--radius-pill);
+      transition: width 0.25s var(--ease-out);
+    }
+
+    .exp-share-fill.optional { background: #94a3b8; }
+
+    .exp-share-text {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      min-width: 40px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .add-expense-form {
+      display: grid;
+      grid-template-columns: minmax(120px, 1.4fr) 115px 112px auto;
+      gap: 8px;
+      padding: 14px;
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      margin-top: 18px;
+    }
+
+    .subtotal-strip {
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+
+    .subtotal-strip .hl-cell.total {
+      background: var(--brand-50);
+    }
+    .subtotal-strip .hl-cell.total .hl-value {
+      color: var(--brand-700);
+    }
+
+    .goal-preview-strip {
+      margin-top: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+    .goal-preview-strip .hl-cell {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .goal-preview-strip .hl-cell:nth-child(n+3) { border-bottom: none; }
+    .goal-preview-strip .hl-cell:nth-child(even) { border-right: none; }
+
+    /* ==========================================================
+       TAB 3: FINANCIAL ANALYSIS DASHBOARD
+       ========================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .feasibility-card {
+      margin-bottom: 24px;
+      border-left: 4px solid var(--brand-600);
+    }
+    .feasibility-card.status-ok { border-left-color: var(--ok-text); }
+    .feasibility-card.status-warn { border-left-color: var(--warn-text); }
+    .feasibility-card.status-bad { border-left-color: var(--bad-text); }
+
+    .feas-strip {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    details.rules-disclosure {
+      margin-top: 14px;
+      border-top: 1px solid var(--divider);
+      padding-top: 12px;
+    }
+    details.rules-disclosure summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    details.rules-disclosure summary::-webkit-details-marker { display: none; }
+    details.rules-disclosure summary::before {
+      content: "▸";
+      display: inline-block;
+      transition: transform 0.18s ease;
+    }
+    details.rules-disclosure[open] summary::before { transform: rotate(90deg); }
+
+    .rules-list {
+      margin: 10px 0 0;
+      padding: 14px 16px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      list-style: none;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rules-list li strong { color: var(--text-primary); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 250px;
+    }
+    .chart-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .chart-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      z-index: 95;
+      display: none;
+      max-width: 240px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .doughnut-layout {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 224px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .legend-val {
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Progress Track */
+    .progress-track-outer { padding: 14px 0 8px; }
+    .progress-track {
+      height: 22px;
+      background: var(--bg-hover);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      display: flex;
+    }
+    .prog-seg { height: 100%; transition: width 0.35s var(--ease-out); }
+    .prog-allocated { background: #16a34a; }
+    .prog-projected { background: #4ade80; }
+    .prog-gap { background: #fda4af; }
+
+    .prog-milestones {
+      position: relative;
+      height: 26px;
+      margin-top: 6px;
+    }
+    .prog-mark {
+      position: absolute;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .prog-mark::before {
+      content: "";
+      display: block;
+      width: 1px;
+      height: 5px;
+      background: var(--border-strong);
+      margin: 0 auto 2px;
+    }
+
+    .prog-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Recommendations */
+    .rec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .rec-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .rec-card h4 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .rec-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .rec-rule {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--bg-subtle);
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+
+    /* ==========================================================
+       TAB 4: WHAT-IF COMPARISON TABLE
+       ========================================================== */
+    .table-scroll { width: 100%; overflow-x: auto; }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+    table.data-table th {
+      text-align: left;
+      padding: 13px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--divider);
+      font-size: 13px;
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tbody tr { transition: background-color 0.14s ease; }
+    table.data-table tbody tr:hover { background: var(--bg-subtle); }
+
+    /* ==========================================================
+       TAB 5: SAVED PLANS
+       ========================================================== */
+    .saved-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .saved-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .saved-stats {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .saved-stats .hl-cell { padding: 10px 12px; border-bottom: 1px solid var(--divider); }
+    .saved-stats .hl-cell:nth-child(n+3) { border-bottom: none; }
+    .saved-stats .hl-cell:nth-child(even) { border-right: none; }
+    .saved-stats .hl-value { font-size: 14px; }
+
+    /* ==========================================================
+       DOCKED GLASSMORPHIC BOTTOM ACTION BAR
+       (Holds Reset Scenario & Save Scenario — NEVER in <header>)
+       ========================================================== */
+    .action-dock {
+      position: fixed;
+      bottom: 0;
+      left: var(--sidebar-w);
+      right: 0;
+      z-index: 32;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      transition: left 0.28s var(--ease-out), background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .action-dock-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .dock-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .dock-summary {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .dock-summary-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .dock-summary-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .dock-cost {
+      color: var(--brand-600);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .dock-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================
+       MODALS & TOAST STACK
+       ========================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      width: 100%;
+      max-width: 480px;
+      box-shadow: var(--shadow-md);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalIn 0.2s var(--ease-out);
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      padding: 14px 22px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--bg-subtle);
+    }
+
+    .toast-stack {
+      position: fixed;
+      bottom: 84px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 90;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      max-width: 340px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      animation: panelEnter 0.2s var(--ease-out);
+    }
+    .toast.success { border-left: 3px solid #22c55e; }
+    .toast.info { border-left: 3px solid #60a5fa; }
+    .toast.warn { border-left: 3px solid #fbbf24; }
+
+    /* ==========================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================== */
+    @media (max-width: 1140px) {
+      .hairline-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .hairline-grid-6 .hl-cell:nth-child(-n+3) { border-bottom: 1px solid var(--divider); }
+      .hairline-grid-6 .hl-cell:nth-child(3n) { border-right: none; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-grid { grid-template-columns: 1fr; }
+      .saved-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 960px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-md); }
+      .main-area { margin-left: 0; }
+      .action-dock { left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .header-inner { padding: 0 20px; }
+      .content-wrap { padding: 20px 20px 132px; }
+      .action-dock-inner { padding: 12px 20px; }
+      .scenario-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col-planner { grid-template-columns: 1fr; }
+      .sticky-goal-card { position: static; }
+      .rec-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .local-pill { display: none; }
+      .header-title p { display: none; }
+      .header-inner { padding: 0 14px; }
+      .content-wrap { padding: 16px 14px 148px; }
+      .action-dock-inner { padding: 10px 14px; gap: 10px; }
+      .dock-left { width: 100%; justify-content: space-between; }
+      .dock-right { width: 100%; }
+      .dock-right .btn { flex: 1; padding: 8px 10px; font-size: 12px; }
+      .scenario-grid { grid-template-columns: 1fr; }
+      .hairline-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hairline-grid-6 .hl-cell { border-bottom: 1px solid var(--divider); }
+      .hairline-grid-6 .hl-cell:nth-child(3n) { border-right: 1px solid var(--divider); }
+      .hairline-grid-6 .hl-cell:nth-child(2n) { border-right: none; }
+      .hairline-grid-3 { grid-template-columns: 1fr; }
+      .hairline-grid-3 .hl-cell { border-right: none; border-bottom: 1px solid var(--divider); }
+      .hairline-grid-3 .hl-cell:last-child { border-bottom: none; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .saved-grid { grid-template-columns: 1fr; }
+      .expense-row { grid-template-columns: 1fr 1fr; }
+      .expense-row .exp-name { grid-column: 1 / -1; }
+      .add-expense-form { grid-template-columns: 1fr 1fr; }
+      .add-expense-form .add-name { grid-column: 1 / -1; }
+      .add-expense-form .add-btn { grid-column: 1 / -1; }
+      .doughnut-layout { grid-template-columns: 1fr; justify-items: center; }
+      .toast-stack { left: 14px; right: 14px; bottom: 118px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== LEFT SIDEBAR ==================== -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </div>
+        <div class="brand-info">
+          <strong>MoneyTrack</strong>
+          <div class="brand-meta">
+            <span>v1.3.7</span>
+            <span class="brand-pill">Stable</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item" data-nav="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          Dashboard
+        </button>
+        <button class="nav-item" data-nav="Money & Transactions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10h14l-4-4"/><path d="M17 14H3l4 4"/></svg>
+          Money &amp; Transactions
+        </button>
+        <button class="nav-item" data-nav="Savings Goals">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+          Savings Goals
+        </button>
+        <button class="nav-item active" data-nav="Financial Planner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>
+          Financial Planner
+        </button>
+        <button class="nav-item" data-nav="Money Calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Money Calendar
+        </button>
+        <button class="nav-item" data-nav="Analytics & Trends">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          Analytics &amp; Trends
+        </button>
+        <button class="nav-item" data-nav="Financial Calculators">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>
+          Financial Calculators
+        </button>
+        <button class="nav-item" data-nav="Settings & Data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings &amp; Data
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="local-mode-card">
+          <div class="local-mode-title">
+            <span class="status-dot" aria-hidden="true"></span>
+            100% Local Planning Mode
+          </div>
+          <p>Actual wallet balances &amp; transactions are never modified.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <div class="main-area">
+      <!-- ULTRA-CLEAN 64PX STICKY HEADER (No Reset / Save / Saved Plans buttons) -->
+      <header class="top-header">
+        <div class="header-inner">
+          <div class="header-left">
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </button>
+            <div class="header-title">
+              <h1>Life Scenario Planner</h1>
+              <p>Plan future milestones with calm clarity</p>
+            </div>
+          </div>
+
+          <div class="header-utils">
+            <span class="local-pill" title="All calculations run locally in your browser">
+              <span class="status-dot" aria-hidden="true"></span>
+              Local Mode
+            </span>
+            <button class="icon-util-btn" id="btnPrivacyToggle" title="Toggle privacy mask" aria-label="Toggle privacy mask">
+              <svg id="eyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+            <button class="icon-util-btn" id="btnThemeToggle" title="Toggle light or dark theme" aria-label="Toggle theme">
+              <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- ANIMATED SLIDING SEGMENTED NAVIGATION BAR -->
+        <div class="segmented-wrap">
+          <nav class="segmented-track" id="segmentedTrack" role="tablist" aria-label="Planner views">
+            <div class="segmented-thumb" id="segmentedThumb" aria-hidden="true"></div>
+            <button class="tab-btn active" role="tab" aria-selected="true" data-tab="scenarios">Scenarios</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="customize">Customize &amp; Goal</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="analysis">Analysis</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="compare">What-If Compare</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="saved">
+              Saved Plans <span class="tab-count" id="savedCountTab">1</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- ========== TAB 1: SCENARIOS ========== -->
+        <section class="tab-panel active" id="panel-scenarios">
+          <div class="section-intro">
+            <div>
+              <h2>Choose a Life Scenario</h2>
+              <p>Select a major financial goal below. Each loads realistic Indian Rupee expense categories.</p>
+            </div>
+            <button class="btn btn-soft" id="btnOpenCustomTop">+ Create Custom Scenario</button>
+          </div>
+
+          <div class="scenario-grid" id="scenarioGrid"></div>
+        </section>
+
+        <!-- ========== TAB 2: CUSTOMIZE & GOAL ========== -->
+        <section class="tab-panel" id="panel-customize">
+          <!-- Unified Hairline-Divided 6-Column Financial Profile Strip -->
+          <div class="unified-strip">
+            <div class="unified-strip-head">
+              <div class="strip-title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--brand-600)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                MoneyTrack Financial Profile
+                <span class="badge badge-neutral">Sample Data</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnEditProfile">Edit Assumptions</button>
+                <button class="btn btn-ghost btn-sm" id="btnRestoreProfile">Restore Default</button>
+              </div>
+            </div>
+            <div class="hairline-grid-6" id="profileMetricsStrip"></div>
+          </div>
+
+          <!-- Two-Column Planner -->
+          <div class="two-col-planner">
+            <!-- Left: Expense Categories -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 id="customizeScenarioHeading">Marriage Planning — Expenses</h2>
+                  <p>Inline-edit names, amounts, or Essential / Optional tags.</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btnResetCategories">Reset Categories</button>
+              </div>
+              <div class="card-body">
+                <div class="expense-list" id="expenseList"></div>
+
+                <form class="add-expense-form" id="addExpenseForm">
+                  <input type="text" class="input add-name" id="newExpName" placeholder="New category (e.g. Honeymoon)" required />
+                  <input type="number" class="input num" id="newExpAmount" placeholder="Amount ₹" min="0" step="500" required />
+                  <select class="select" id="newExpTag" aria-label="Priority tag">
+                    <option value="Essential">Essential</option>
+                    <option value="Optional">Optional</option>
+                  </select>
+                  <button type="submit" class="btn btn-primary add-btn">+ Add</button>
+                </form>
+
+                <div class="subtotal-strip">
+                  <div class="hairline-grid-3">
+                    <div class="hl-cell">
+                      <div class="hl-label">Essential Subtotal</div>
+                      <div class="hl-value" id="essentialSubtotal">₹0</div>
+                    </div>
+                    <div class="hl-cell">
+                      <div class="hl-label">Optional Subtotal</div>
+                      <div class="hl-value" id="optionalSubtotal">₹0</div>
+                    </div>
+                    <div class="hl-cell total">
+                      <div class="hl-label">Total Estimated Cost</div>
+                      <div class="hl-value" id="totalEstimatedCost">₹0</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="callout callout-info" style="margin-top:16px;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  <span>Hypothetical planning items only — never posted to Transactions or deducted from your wallet.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Sticky Goal & Timeline Card -->
+            <div class="card sticky-goal-card">
+              <div class="card-header">
+                <div>
+                  <h2>Goal &amp; Timeline</h2>
+                  <p>Tune target budget, allocation, and monthly pace.</p>
+                </div>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:16px;">
+                <div>
+                  <div class="field-label">
+                    <span>Target Budget (₹)</span>
+                    <label class="toggle-switch-inline">
+                      <span>Sync with total</span>
+                      <span class="switch">
+                        <input type="checkbox" id="syncBudgetToggle" checked />
+                        <span class="switch-slider"></span>
+                      </span>
+                    </label>
+                  </div>
+                  <input type="number" class="input num" id="targetBudgetInput" min="0" step="1000" disabled />
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <span>Target Completion Date</span>
+                    <span id="monthsRemainingBadge" class="badge badge-neutral">18 mo</span>
+                  </div>
+                  <input type="month" class="input" id="targetDateInput" />
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <span>Savings Allocated to Goal (₹)</span>
+                    <span id="unallocCapHint" style="font-weight:500;color:var(--text-muted);font-variant-numeric:tabular-nums;">Unallocated: ₹0</span>
+                  </div>
+                  <input type="number" class="input num" id="goalSavingsInput" min="0" step="1000" />
+                  <input type="range" class="mt-slider" id="goalSavingsSlider" min="0" max="500000" step="1000" />
+                  <div id="savingsWarningBox" class="callout callout-warn" style="display:none;margin-top:8px;"></div>
+                </div>
+
+                <div>
+                  <div class="field-label">
+                    <span>Planned Monthly Contribution (₹)</span>
+                    <span id="availMonthlyHint" style="font-weight:500;color:var(--text-muted);font-variant-numeric:tabular-nums;">Available: ₹0/mo</span>
+                  </div>
+                  <input type="number" class="input num" id="monthlyContribInput" min="0" step="500" />
+                  <input type="range" class="mt-slider" id="monthlyContribSlider" min="0" max="100000" step="500" />
+                  <div class="field-hint" id="contribTickNote"></div>
+                </div>
+
+                <label class="toggle-switch-row" style="padding:11px 13px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);">
+                  <span>Apply illustrative <strong>6% annual return</strong></span>
+                  <span class="switch">
+                    <input type="checkbox" id="returnRateToggle" />
+                    <span class="switch-slider"></span>
+                  </span>
+                </label>
+
+                <div class="goal-preview-strip">
+                  <div class="hairline-grid-2">
+                    <div class="hl-cell">
+                      <div class="hl-label">Remaining Amount</div>
+                      <div class="hl-value" id="gpRemaining">₹0</div>
+                    </div>
+                    <div class="hl-cell">
+                      <div class="hl-label">Required Monthly</div>
+                      <div class="hl-value brand" id="gpRequired">₹0</div>
+                    </div>
+                    <div class="hl-cell">
+                      <div class="hl-label">Est. Completion</div>
+                      <div class="hl-value" style="font-size:14px;" id="gpEta">—</div>
+                    </div>
+                    <div class="hl-cell">
+                      <div class="hl-label">Achievability</div>
+                      <div style="margin-top:3px;" id="gpFeasBadge"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <button class="btn btn-primary btn-lg" id="btnGoAnalysis" style="width:100%;">View Financial Analysis &rarr;</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 3: FINANCIAL ANALYSIS ========== -->
+        <section class="tab-panel" id="panel-analysis">
+          <div class="kpi-grid" id="analysisKpiGrid"></div>
+
+          <div class="card feasibility-card" id="feasibilityCard">
+            <div class="card-body">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                <h2 style="margin:0;font-size:16px;letter-spacing:-0.015em;">Feasibility Assessment</h2>
+                <span id="feasBigBadge" class="badge badge-ok">Comfortable</span>
+              </div>
+              <p id="feasNarrative" style="margin:0;color:var(--text-secondary);font-size:13.5px;max-width:780px;"></p>
+
+              <div class="feas-strip">
+                <div class="hairline-grid-3" id="feasMetricsGrid"></div>
+              </div>
+
+              <details class="rules-disclosure">
+                <summary>Transparent Calculation Rules</summary>
+                <ul class="rules-list">
+                  <li><strong>Comfortable:</strong> Income &gt; ₹0, Available Savings &gt; ₹0, Required Monthly &le; 65% of Available, Emergency Reserve untouched.</li>
+                  <li><strong>Achievable with adjustments:</strong> Required Monthly is 66%–100% of Available (or up to 125% if trimming optional items / extending date fits).</li>
+                  <li><strong>Financially challenging:</strong> Income &le; ₹0, Available Savings &le; ₹0, Required Monthly &gt; 100% of Available, or Emergency Reserve dipped into.</li>
+                </ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <!-- Chart 1: Doughnut -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Expense Category Distribution</h3>
+                  <p>Hover segments to inspect ₹ amount and share</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="doughnut-layout">
+                  <div class="chart-canvas-wrap" style="height:220px;">
+                    <canvas id="chartDoughnut"></canvas>
+                  </div>
+                  <div class="chart-legend" id="doughnutLegend"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 2: Savings Progress -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Savings Progress &amp; Milestones</h3>
+                  <p>Allocated now plus projected additions by target date</p>
+                </div>
+                <span class="badge badge-neutral" id="progressPctPill">0% Covered</span>
+              </div>
+              <div class="card-body">
+                <div class="progress-track-outer">
+                  <div class="progress-track">
+                    <div class="prog-seg prog-allocated" id="progAllocSeg" style="width:0%"></div>
+                    <div class="prog-seg prog-projected" id="progProjSeg" style="width:0%"></div>
+                    <div class="prog-seg prog-gap" id="progGapSeg" style="width:0%"></div>
+                  </div>
+                  <div class="prog-milestones">
+                    <span class="prog-mark" style="left:0%">0%</span>
+                    <span class="prog-mark" style="left:25%">25%</span>
+                    <span class="prog-mark" style="left:50%">50%</span>
+                    <span class="prog-mark" style="left:75%">75%</span>
+                    <span class="prog-mark" style="left:98%">100%</span>
+                  </div>
+                </div>
+                <div class="prog-legend-row" id="progressLegendDetails"></div>
+                <div id="milestoneBreakdownList" style="margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"></div>
+              </div>
+            </div>
+
+            <!-- Chart 3: Projection Line -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Monthly Savings Projection</h3>
+                  <p>Planned trajectory vs required pace vs target budget</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-canvas-wrap">
+                  <canvas id="chartProjection"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 4: Comparison Bars -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Current vs Required Monthly Savings</h3>
+                  <p>Available capacity, planned contribution, and required pace</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-canvas-wrap">
+                  <canvas id="chartComparison"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-intro" style="margin-bottom:14px;">
+            <div>
+              <h2>Rule-Based Recommendations</h2>
+              <p>Deterministic guidance calculated directly from your numbers and thresholds.</p>
+            </div>
+          </div>
+          <div class="rec-grid" id="recommendationsGrid"></div>
+
+          <div class="card">
+            <div class="card-body">
+              <details class="rules-disclosure" style="margin-top:0;border-top:none;padding-top:0;">
+                <summary>Calculation Assumptions &amp; Safety Notes</summary>
+                <div style="margin-top:12px;font-size:12.5px;color:var(--text-secondary);display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
+                  <div><strong style="color:var(--text-primary);">Return Assumption:</strong> Defaults to 0% conservative cash savings. Optional 6% annual return compounds monthly on future contributions only.</div>
+                  <div><strong style="color:var(--text-primary);">No Double-Counting:</strong> Savings already allocated to saved plans and your protected Emergency Fund Reserve are excluded from unallocated liquid savings.</div>
+                  <div><strong style="color:var(--text-primary);">Scope Exclusion:</strong> Estimates exclude inflation, taxes, and loan interest unless added as explicit expense rows.</div>
+                  <div><strong style="color:var(--text-primary);">Read-Only Profile:</strong> Planning scenarios are stored locally and never alter MoneyTrack wallet balances.</div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 4: WHAT-IF COMPARE ========== -->
+        <section class="tab-panel" id="panel-compare">
+          <div class="section-intro">
+            <div>
+              <h2 id="compareHeading">What-If Comparison</h2>
+              <p>Compare multiple budget versions side by side against your available monthly capacity.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-soft" id="btnSnapshotActive">Snapshot Active Plan</button>
+              <button class="btn btn-primary" id="btnAddWhatIf">+ Add What-If Version</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;overflow:hidden;">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Version</th>
+                    <th class="num">Total Expenses</th>
+                    <th class="num">Allocated Savings</th>
+                    <th>Target Date</th>
+                    <th class="num">Required / mo</th>
+                    <th>Est. Completion</th>
+                    <th class="num">Remaining Disposable</th>
+                    <th>Feasibility</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="compareTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Required Monthly Savings vs Available Capacity</h3>
+                <p>Dashed line marks your available monthly savings (<span id="compareAvailLabel">₹45,000</span>)</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="chart-canvas-wrap" style="height:260px;">
+                <canvas id="chartWhatIf"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 5: SAVED PLANS ========== -->
+        <section class="tab-panel" id="panel-saved">
+          <div class="section-intro">
+            <div>
+              <h2>Saved Plans</h2>
+              <p>Independent planning records stored locally. Allocated savings are tracked so funds are never counted twice.</p>
+            </div>
+            <button class="btn btn-primary" id="btnSaveFromTab">+ Save Current Plan</button>
+          </div>
+
+          <div class="unified-strip" id="savedAllocationSummary"></div>
+          <div class="saved-grid" id="savedPlansGrid"></div>
+        </section>
+      </main>
+
+      <!-- DOCKED GLASSMORPHIC BOTTOM ACTION BAR (Holds Reset Scenario & Save Scenario) -->
+      <footer class="action-dock" aria-label="Scenario actions">
+        <div class="action-dock-inner">
+          <div class="dock-left">
+            <button class="btn btn-ghost btn-sm" id="dockBackBtn">&larr; Back</button>
+            <div class="dock-summary">
+              <span class="dock-summary-label">Active Scenario</span>
+              <div class="dock-summary-main">
+                <span id="dockScenarioName">Marriage Planning</span>
+                <span style="color:var(--border-strong);">·</span>
+                <span class="dock-cost" id="dockScenarioCost">₹8,50,000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-right">
+            <button class="btn" id="btnResetScenario">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Reset Scenario
+            </button>
+            <button class="btn btn-primary" id="btnSaveScenario">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Save Scenario
+            </button>
+            <button class="btn btn-soft" id="dockNextBtn">Next &rarr;</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Tooltip & Toasts -->
+  <div class="chart-tooltip" id="chartTooltip"></div>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- Modal: Custom Scenario -->
+  <div class="modal-backdrop" id="modalCustomScenario">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Create Custom Scenario</h3>
+        <button class="btn btn-ghost btn-sm" data-close="modalCustomScenario">Close</button>
+      </div>
+      <form id="customScenarioForm">
+        <div class="modal-body">
+          <div>
+            <label class="field-label">Scenario Name</label>
+            <input type="text" class="input" id="customName" placeholder="e.g., Solar Rooftop Installation" required />
+          </div>
+          <div>
+            <label class="field-label">Short Description</label>
+            <input type="text" class="input" id="customDesc" placeholder="e.g., Home solar panels, inverter & net metering" required />
+          </div>
+          <div>
+            <label class="field-label">Starting Expense Item 1 (₹)</label>
+            <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;">
+              <input type="text" class="input" id="customItem1Name" value="Primary Expense" required />
+              <input type="number" class="input num" id="customItem1Amt" value="100000" min="0" required />
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Starting Expense Item 2 (Optional, ₹)</label>
+            <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;">
+              <input type="text" class="input" id="customItem2Name" value="Buffer / Miscellaneous" />
+              <input type="number" class="input num" id="customItem2Amt" value="25000" min="0" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="modalCustomScenario">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create &amp; Customize</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Profile Assumptions -->
+  <div class="modal-backdrop" id="modalEditProfile">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Edit Profile Assumptions</h3>
+        <button class="btn btn-ghost btn-sm" data-close="modalEditProfile">Close</button>
+      </div>
+      <form id="editProfileForm">
+        <div class="modal-body">
+          <p style="margin:0;font-size:12.5px;color:var(--text-muted);">Simulate income changes, ₹0 income stress-tests, or higher commitments. Actual MoneyTrack accounts are never modified.</p>
+          <div>
+            <label class="field-label">Monthly Income (₹)</label>
+            <input type="number" class="input num" id="profIncome" min="0" step="1000" required />
+          </div>
+          <div>
+            <label class="field-label">Monthly Living Expenses (₹)</label>
+            <input type="number" class="input num" id="profExpenses" min="0" step="1000" required />
+          </div>
+          <div>
+            <label class="field-label">Existing Financial Commitments (₹)</label>
+            <input type="number" class="input num" id="profCommitments" min="0" step="1000" required />
+            <div class="field-hint">Default note: Loan EMI ₹15,000 + Insurance ₹4,000 + Recurring ₹8,000</div>
+          </div>
+          <div>
+            <label class="field-label">Total Current Savings (₹)</label>
+            <input type="number" class="input num" id="profTotalSavings" min="0" step="5000" required />
+          </div>
+          <div>
+            <label class="field-label">Protected Emergency Fund Reserve (₹)</label>
+            <input type="number" class="input num" id="profEmergency" min="0" step="5000" required />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="modalEditProfile">Cancel</button>
+          <button type="submit" class="btn btn-primary">Apply Assumptions</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit What-If Version -->
+  <div class="modal-backdrop" id="modalWhatIf">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="whatIfModalTitle">Add What-If Version</h3>
+        <button class="btn btn-ghost btn-sm" data-close="modalWhatIf">Close</button>
+      </div>
+      <form id="whatIfForm">
+        <input type="hidden" id="whatIfEditId" />
+        <div class="modal-body">
+          <div>
+            <label class="field-label">Version Name</label>
+            <input type="text" class="input" id="wiName" placeholder="e.g., Scenario D: Modest Budget" required />
+          </div>
+          <div>
+            <label class="field-label">Total Estimated Budget (₹)</label>
+            <input type="number" class="input num" id="wiBudget" min="0" step="5000" required />
+          </div>
+          <div>
+            <label class="field-label">Current Savings Allocated (₹)</label>
+            <input type="number" class="input num" id="wiSavings" min="0" step="1000" required />
+          </div>
+          <div>
+            <label class="field-label">Target Completion Date</label>
+            <input type="month" class="input" id="wiDate" required />
+          </div>
+          <div>
+            <label class="field-label">Planned Monthly Contribution (₹)</label>
+            <input type="number" class="input num" id="wiMonthly" min="0" step="500" required />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="modalWhatIf">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Version</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ----------------------------------------------------------
+         UTILITIES: Currency, Privacy Mask, Dates & Theme Tokens
+         ---------------------------------------------------------- */
+      const TAB_ORDER = ["scenarios", "customize", "analysis", "compare", "saved"];
+      const TAB_LABELS = {
+        scenarios: "Scenarios",
+        customize: "Customize",
+        analysis: "Analysis",
+        compare: "Compare",
+        saved: "Saved Plans"
+      };
+
+      let privacyMode = false;
+
+      const inrFormatter = new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0
+      });
+
+      const formatINR = (val) => {
+        if (privacyMode) return "₹ •••••";
+        const n = Number.isFinite(Number(val)) ? Math.round(Number(val)) : 0;
+        return inrFormatter.format(n);
+      };
+
+      const addMonthsToNow = (monthsAhead) => {
+        const d = new Date();
+        d.setDate(1);
+        d.setMonth(d.getMonth() + Math.max(0, Math.round(monthsAhead)));
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        return `${y}-${m}`;
+      };
+
+      const formatMonthLabel = (ym) => {
+        if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "—";
+        const [y, m] = ym.split("-").map(Number);
+        const d = new Date(y, m - 1, 1);
+        return d.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+      };
+
+      const monthsBetweenNowAnd = (ym) => {
+        if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 0;
+        const now = new Date();
+        const [y, m] = ym.split("-").map(Number);
+        return Math.max(0, (y - now.getFullYear()) * 12 + (m - (now.getMonth() + 1)));
+      };
+
+      const deepClone = (obj) => JSON.parse(JSON.stringify(obj));
+
+      const escapeHtml = (str) =>
+        String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      const getCssVar = (name) =>
+        getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+      const updateSliderFill = (el) => {
+        const min = Number(el.min) || 0;
+        const max = Number(el.max) || 100;
+        const val = Number(el.value) || 0;
+        const pct = max > min ? Math.min(100, Math.max(0, ((val - min) / (max - min)) * 100)) : 0;
+        el.style.setProperty("--pct", `${pct.toFixed(1)}%`);
+      };
+
+      const ICONS = {
+        marriage: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>`,
+        house: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>`,
+        car: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l2-7h10l2 7"/><rect x="3" y="13" width="18" height="5" rx="2"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/></svg>`,
+        education: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></svg>`,
+        trip: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`,
+        business: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg>`,
+        renovation: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+        medical: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg>`,
+        electronics: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>`,
+        custom: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`
+      };
+
+      /* ==========================================================
+         MODULE 1: SampleData
+         ========================================================== */
+      const SampleData = {
+        defaultProfile: {
+          monthlyIncome: 120000,
+          monthlyExpenses: 48000,
+          existingCommitments: 27000,
+          totalCurrentSavings: 480000,
+          emergencyReserve: 250000
+        },
+
+        scenarios: [
+          {
+            id: "marriage",
+            name: "Marriage Planning",
+            icon: "marriage",
+            description: "Plan venue, catering, jewellery, clothing, and guest hospitality without dipping into emergency reserves.",
+            expenses: [
+              { id: "m1", name: "Venue", amount: 220000, tag: "Essential" },
+              { id: "m2", name: "Catering", amount: 200000, tag: "Essential" },
+              { id: "m3", name: "Jewellery", amount: 150000, tag: "Optional" },
+              { id: "m4", name: "Clothing", amount: 80000, tag: "Essential" },
+              { id: "m5", name: "Photography", amount: 65000, tag: "Optional" },
+              { id: "m6", name: "Decoration", amount: 55000, tag: "Optional" },
+              { id: "m7", name: "Transportation", amount: 30000, tag: "Essential" },
+              { id: "m8", name: "Accommodation", amount: 30000, tag: "Essential" },
+              { id: "m9", name: "Other expenses", amount: 20000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "house",
+            name: "Buying a House",
+            icon: "house",
+            description: "Estimate down payment, stamp duty, registration, legal fees, and interior setup costs.",
+            expenses: [
+              { id: "h1", name: "Down Payment", amount: 1200000, tag: "Essential" },
+              { id: "h2", name: "Stamp Duty & Registration", amount: 280000, tag: "Essential" },
+              { id: "h3", name: "Legal & Brokerage Fees", amount: 80000, tag: "Essential" },
+              { id: "h4", name: "Interiors & Furniture", amount: 160000, tag: "Optional" },
+              { id: "h5", name: "Moving & Setup", amount: 30000, tag: "Essential" },
+              { id: "h6", name: "Contingency Buffer", amount: 50000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "car",
+            name: "Buying a Car",
+            icon: "car",
+            description: "Budget your down payment, road tax, comprehensive insurance, accessories, and initial upkeep.",
+            expenses: [
+              { id: "c1", name: "Down Payment", amount: 280000, tag: "Essential" },
+              { id: "c2", name: "Road Tax & Registration", amount: 95000, tag: "Essential" },
+              { id: "c3", name: "Comprehensive Insurance", amount: 35000, tag: "Essential" },
+              { id: "c4", name: "Accessories & Extended Warranty", amount: 25000, tag: "Optional" },
+              { id: "c5", name: "Initial Maintenance Reserve", amount: 15000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "education",
+            name: "Higher Education",
+            icon: "education",
+            description: "Prepare for tuition fees, hostel stay, study materials, relocation, and living allowance.",
+            expenses: [
+              { id: "e1", name: "Tuition & Admission Fees", amount: 380000, tag: "Essential" },
+              { id: "e2", name: "Hostel & Accommodation", amount: 120000, tag: "Essential" },
+              { id: "e3", name: "Books & Study Material", amount: 25000, tag: "Essential" },
+              { id: "e4", name: "Exam & Visa Fees", amount: 30000, tag: "Essential" },
+              { id: "e5", name: "Relocation & Laptop", amount: 55000, tag: "Optional" },
+              { id: "e6", name: "Living Allowance Reserve", amount: 40000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "trip",
+            name: "Foreign Trip",
+            icon: "trip",
+            description: "Plan flights, stay, visa, local transport, food, sightseeing, and a travel buffer.",
+            expenses: [
+              { id: "t1", name: "Round-Trip Flights", amount: 75000, tag: "Essential" },
+              { id: "t2", name: "Hotel & Stay", amount: 65000, tag: "Essential" },
+              { id: "t3", name: "Visa & Travel Insurance", amount: 18000, tag: "Essential" },
+              { id: "t4", name: "Local Transport", amount: 22000, tag: "Essential" },
+              { id: "t5", name: "Food & Dining", amount: 28000, tag: "Essential" },
+              { id: "t6", name: "Activities & Sightseeing", amount: 18000, tag: "Optional" },
+              { id: "t7", name: "Shopping & Buffer", amount: 14000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "business",
+            name: "Starting a Business",
+            icon: "business",
+            description: "Calculate licensing, office deposit, equipment, initial inventory, marketing, and working capital.",
+            expenses: [
+              { id: "b1", name: "Registration & Licensing", amount: 35000, tag: "Essential" },
+              { id: "b2", name: "Office / Lease Deposit", amount: 120000, tag: "Essential" },
+              { id: "b3", name: "Equipment & Tech", amount: 95000, tag: "Essential" },
+              { id: "b4", name: "Initial Inventory", amount: 80000, tag: "Essential" },
+              { id: "b5", name: "Branding & Marketing", amount: 45000, tag: "Optional" },
+              { id: "b6", name: "3-Month Working Capital", amount: 125000, tag: "Essential" }
+            ]
+          },
+          {
+            id: "renovation",
+            name: "Home Renovation",
+            icon: "renovation",
+            description: "Organize civil & electrical work, modular kitchen, flooring, painting, fixtures, and labour buffer.",
+            expenses: [
+              { id: "r1", name: "Civil & Electrical Work", amount: 90000, tag: "Essential" },
+              { id: "r2", name: "Modular Kitchen & Wardrobes", amount: 140000, tag: "Optional" },
+              { id: "r3", name: "Flooring & Tiling", amount: 70000, tag: "Essential" },
+              { id: "r4", name: "Painting & False Ceiling", amount: 55000, tag: "Optional" },
+              { id: "r5", name: "Lighting & Fixtures", amount: 30000, tag: "Optional" },
+              { id: "r6", name: "Labour Contingency", amount: 35000, tag: "Essential" }
+            ]
+          },
+          {
+            id: "medical",
+            name: "Medical Emergency",
+            icon: "medical",
+            description: "Prepare a dedicated buffer for hospitalization deposit, diagnostics, medicines, and post-care.",
+            expenses: [
+              { id: "me1", name: "Hospitalization Deposit", amount: 100000, tag: "Essential" },
+              { id: "me2", name: "Diagnostic Tests & Scans", amount: 35000, tag: "Essential" },
+              { id: "me3", name: "Procedure & Surgery Buffer", amount: 110000, tag: "Essential" },
+              { id: "me4", name: "Medicines & Post-Care", amount: 35000, tag: "Essential" },
+              { id: "me5", name: "Transport & Attendant Care", amount: 20000, tag: "Optional" }
+            ]
+          },
+          {
+            id: "electronics",
+            name: "Buying Electronics",
+            icon: "electronics",
+            description: "Budget for a laptop workstation, monitor, smartphone/tablet, extended warranty, and setup.",
+            expenses: [
+              { id: "el1", name: "Laptop / Workstation", amount: 65000, tag: "Essential" },
+              { id: "el2", name: "Monitor & Accessories", amount: 22000, tag: "Optional" },
+              { id: "el3", name: "Smartphone / Tablet", amount: 32000, tag: "Optional" },
+              { id: "el4", name: "Extended Warranty", amount: 8000, tag: "Optional" },
+              { id: "el5", name: "Software & Setup", amount: 8000, tag: "Essential" }
+            ]
+          },
+          {
+            id: "custom",
+            name: "Custom Scenario",
+            icon: "custom",
+            description: "Build your own financial goal with custom name, description, and expense categories.",
+            expenses: [
+              { id: "cu1", name: "Primary Expense", amount: 100000, tag: "Essential" },
+              { id: "cu2", name: "Buffer / Miscellaneous", amount: 25000, tag: "Optional" }
+            ]
+          }
+        ],
+
+        defaultSavedPlans: [
+          {
+            id: "saved-europe-2027",
+            scenarioId: "trip",
+            name: "Europe Trip 2027",
+            description: "Saved independent plan demonstrating double-counting prevention.",
+            targetBudget: 240000,
+            goalSavings: 40000,
+            targetDate: addMonthsToNow(16),
+            plannedMonthly: 12500,
+            useReturnRate: false,
+            expenses: [
+              { id: "se1", name: "Round-Trip Flights", amount: 75000, tag: "Essential" },
+              { id: "se2", name: "Hotel & Stay", amount: 65000, tag: "Essential" },
+              { id: "se3", name: "Visa & Travel Insurance", amount: 18000, tag: "Essential" },
+              { id: "se4", name: "Local Transport", amount: 22000, tag: "Essential" },
+              { id: "se5", name: "Food & Dining", amount: 28000, tag: "Essential" },
+              { id: "se6", name: "Activities & Sightseeing", amount: 18000, tag: "Optional" },
+              { id: "se7", name: "Shopping & Buffer", amount: 14000, tag: "Optional" }
+            ],
+            savedAt: new Date().toISOString()
+          }
+        ],
+
+        buildDefaultComparisons(scenario) {
+          const total = scenario.expenses.reduce((s, e) => s + e.amount, 0);
+          if (scenario.id === "marriage") {
+            return [
+              { id: "wi-m1", name: "Scenario A: Intimate", budget: 500000, goalSavings: 100000, targetDate: addMonthsToNow(18), plannedMonthly: 22500 },
+              { id: "wi-m2", name: "Scenario B: Standard", budget: 800000, goalSavings: 120000, targetDate: addMonthsToNow(18), plannedMonthly: 35000 },
+              { id: "wi-m3", name: "Scenario C: Grand", budget: 1000000, goalSavings: 150000, targetDate: addMonthsToNow(18), plannedMonthly: 42000 }
+            ];
+          }
+          const b1 = Math.max(25000, Math.round((total * 0.7) / 5000) * 5000);
+          const b2 = Math.max(25000, Math.round(total / 5000) * 5000);
+          const b3 = Math.max(25000, Math.round((total * 1.25) / 5000) * 5000);
+          return [
+            { id: `wi-${scenario.id}-1`, name: `Budget (${scenario.name.split(" ")[0]})`, budget: b1, goalSavings: 80000, targetDate: addMonthsToNow(18), plannedMonthly: Math.round(Math.max(0, b1 - 80000) / 18 / 500) * 500 },
+            { id: `wi-${scenario.id}-2`, name: `Standard (${scenario.name.split(" ")[0]})`, budget: b2, goalSavings: 100000, targetDate: addMonthsToNow(18), plannedMonthly: Math.round(Math.max(0, b2 - 100000) / 18 / 500) * 500 },
+            { id: `wi-${scenario.id}-3`, name: `Premium (${scenario.name.split(" ")[0]})`, budget: b3, goalSavings: 120000, targetDate: addMonthsToNow(24), plannedMonthly: Math.round(Math.max(0, b3 - 120000) / 24 / 500) * 500 }
+          ];
+        }
+      };
+
+      /* ==========================================================
+         MODULE 2: StorageManager
+         ========================================================== */
+      const StorageManager = {
+        KEY: "moneytrack_lsp_v1",
+        load() {
+          try {
+            const raw = localStorage.getItem(this.KEY);
+            return raw ? JSON.parse(raw) : null;
+          } catch (err) {
+            return null;
+          }
+        },
+        save(payload) {
+          try {
+            localStorage.setItem(this.KEY, JSON.stringify(payload));
+          } catch (err) {
+            /* Graceful ignore */
+          }
+        }
+      };
+
+      /* ==========================================================
+         MODULE 3: ProfileState
+         ========================================================== */
+      const persisted = StorageManager.load();
+
+      const ProfileState = {
+        activeTab: "scenarios",
+        profile: persisted?.profile ? deepClone(persisted.profile) : deepClone(SampleData.defaultProfile),
+        scenarios: persisted?.scenarios ? deepClone(persisted.scenarios) : deepClone(SampleData.scenarios),
+        savedPlans: persisted?.savedPlans ? deepClone(persisted.savedPlans) : deepClone(SampleData.defaultSavedPlans),
+        comparisonsByScenario: persisted?.comparisonsByScenario ? deepClone(persisted.comparisonsByScenario) : {},
+
+        activeScenarioId: "marriage",
+        editingSavedId: null,
+        expenses: [],
+        syncBudget: true,
+        targetBudget: 850000,
+        targetDate: addMonthsToNow(18),
+        goalSavings: 120000,
+        plannedMonthly: 35000,
+        useReturnRate: false,
+
+        getActiveScenario() {
+          return this.scenarios.find((s) => s.id === this.activeScenarioId) || this.scenarios[0];
+        },
+        getExpenseTotal() {
+          return this.expenses.reduce((sum, e) => sum + Math.max(0, Number(e.amount) || 0), 0);
+        },
+        getEffectiveBudget() {
+          return this.syncBudget ? this.getExpenseTotal() : Math.max(0, Number(this.targetBudget) || 0);
+        },
+        getAllocatedElsewhere() {
+          return this.savedPlans
+            .filter((p) => p.id !== this.editingSavedId)
+            .reduce((sum, p) => sum + Math.max(0, Number(p.goalSavings) || 0), 0);
+        },
+        getProfileDerived() {
+          const income = Math.max(0, Number(this.profile.monthlyIncome) || 0);
+          const expenses = Math.max(0, Number(this.profile.monthlyExpenses) || 0);
+          const commitments = Math.max(0, Number(this.profile.existingCommitments) || 0);
+          const availableMonthly = income - expenses - commitments;
+          const totalSavings = Math.max(0, Number(this.profile.totalCurrentSavings) || 0);
+          const emergencyReserve = Math.min(totalSavings, Math.max(0, Number(this.profile.emergencyReserve) || 0));
+          const liquidSavings = Math.max(0, totalSavings - emergencyReserve);
+          const allocatedElsewhere = this.getAllocatedElsewhere();
+          const unallocatedLiquid = Math.max(0, liquidSavings - allocatedElsewhere);
+          const coreMonthlyBurn = expenses + commitments;
+          const emergencyMonths = coreMonthlyBurn > 0 ? emergencyReserve / coreMonthlyBurn : (emergencyReserve > 0 ? 12 : 0);
+          return {
+            income, expenses, commitments, availableMonthly,
+            totalSavings, emergencyReserve, liquidSavings,
+            allocatedElsewhere, unallocatedLiquid, coreMonthlyBurn, emergencyMonths
+          };
+        },
+        getComparisons(scenarioId) {
+          if (!this.comparisonsByScenario[scenarioId]) {
+            const sc = this.scenarios.find((s) => s.id === scenarioId) || this.getActiveScenario();
+            this.comparisonsByScenario[scenarioId] = SampleData.buildDefaultComparisons(sc);
+          }
+          return this.comparisonsByScenario[scenarioId];
+        },
+        selectScenario(id, preserveSavedId = null) {
+          const sc = this.scenarios.find((s) => s.id === id);
+          if (!sc) return;
+          this.activeScenarioId = sc.id;
+          this.editingSavedId = preserveSavedId;
+          this.expenses = deepClone(sc.expenses);
+          this.syncBudget = true;
+          this.targetBudget = this.getExpenseTotal();
+          this.targetDate = addMonthsToNow(18);
+          const pd = this.getProfileDerived();
+          this.goalSavings = Math.min(pd.unallocatedLiquid, Math.round((this.targetBudget * 0.15) / 5000) * 5000);
+          const months = monthsBetweenNowAnd(this.targetDate) || 18;
+          const rem = Math.max(0, this.targetBudget - this.goalSavings);
+          this.plannedMonthly = Math.max(0, Math.min(Math.max(0, pd.availableMonthly), Math.round(rem / months / 500) * 500));
+          this.persist();
+        },
+        persist() {
+          StorageManager.save({
+            profile: this.profile,
+            scenarios: this.scenarios,
+            savedPlans: this.savedPlans,
+            comparisonsByScenario: this.comparisonsByScenario
+          });
+        }
+      };
+
+      ProfileState.selectScenario("marriage");
+
+      /* ==========================================================
+         MODULE 4: FinancialEngine
+         ========================================================== */
+      const FinancialEngine = {
+        annualRate(useReturnRate) { return useReturnRate ? 0.06 : 0; },
+
+        requiredMonthlySavings(remaining, months, useReturnRate) {
+          if (remaining <= 0) return 0;
+          if (months <= 0) return remaining;
+          const r = this.annualRate(useReturnRate) / 12;
+          if (r === 0) return Math.ceil(remaining / months);
+          const factor = (Math.pow(1 + r, months) - 1) / r;
+          return factor > 0 ? Math.ceil(remaining / factor) : Math.ceil(remaining / months);
+        },
+
+        estimateMonthsToReach(remaining, monthlyContrib, useReturnRate) {
+          if (remaining <= 0) return 0;
+          if (monthlyContrib <= 0) return null;
+          const r = this.annualRate(useReturnRate) / 12;
+          if (r === 0) return Math.ceil(remaining / monthlyContrib);
+          const n = Math.log(1 + (remaining * r) / monthlyContrib) / Math.log(1 + r);
+          return Number.isFinite(n) ? Math.min(600, Math.ceil(n)) : null;
+        },
+
+        futureValueSeries(startSavings, monthlyContrib, monthsCount, useReturnRate) {
+          const r = this.annualRate(useReturnRate) / 12;
+          const points = [Math.round(startSavings)];
+          let bal = startSavings;
+          for (let i = 1; i <= monthsCount; i++) {
+            bal = bal * (1 + r) + monthlyContrib;
+            points.push(Math.round(bal));
+          }
+          return points;
+        },
+
+        assessFeasibility({ requiredMonthly, availableMonthly, income, dipsIntoEmergency, optionalMonthlyReduction }) {
+          if (income <= 0 || availableMonthly <= 0 || dipsIntoEmergency) {
+            return { key: "bad", label: "Financially challenging", badgeClass: "badge-bad" };
+          }
+          const loadRatio = requiredMonthly / availableMonthly;
+          if (loadRatio <= 0.65) {
+            return { key: "ok", label: "Comfortable", badgeClass: "badge-ok" };
+          }
+          const trimmedReq = Math.max(0, requiredMonthly - optionalMonthlyReduction);
+          if (loadRatio <= 1.0 || (trimmedReq <= availableMonthly * 1.25 && loadRatio <= 1.25)) {
+            return { key: "warn", label: "Achievable with adjustments", badgeClass: "badge-warn" };
+          }
+          return { key: "bad", label: "Financially challenging", badgeClass: "badge-bad" };
+        },
+
+        evaluateCurrentPlan() {
+          const pd = ProfileState.getProfileDerived();
+          const budget = ProfileState.getEffectiveBudget();
+          const goalSavings = Math.max(0, Number(ProfileState.goalSavings) || 0);
+          const plannedMonthly = Math.max(0, Number(ProfileState.plannedMonthly) || 0);
+          const monthsRemaining = monthsBetweenNowAnd(ProfileState.targetDate);
+          const remaining = Math.max(0, budget - goalSavings);
+          const requiredMonthly = this.requiredMonthlySavings(remaining, monthsRemaining, ProfileState.useReturnRate);
+          const etaMonths = this.estimateMonthsToReach(remaining, plannedMonthly, ProfileState.useReturnRate);
+          const projectedArr = this.futureValueSeries(goalSavings, plannedMonthly, Math.max(0, monthsRemaining), ProfileState.useReturnRate);
+          const projectedAtTarget = projectedArr[projectedArr.length - 1];
+
+          const essentialTotal = ProfileState.expenses.filter(e => e.tag === "Essential").reduce((s, e) => s + Math.max(0, Number(e.amount) || 0), 0);
+          const optionalTotal = ProfileState.expenses.filter(e => e.tag === "Optional").reduce((s, e) => s + Math.max(0, Number(e.amount) || 0), 0);
+          const optionalMonthlyReduction = monthsRemaining > 0 ? Math.round((optionalTotal * 0.35) / monthsRemaining) : 0;
+
+          const overlapLiquid = Math.max(0, goalSavings - pd.unallocatedLiquid);
+          const dipsIntoEmergency = goalSavings > pd.liquidSavings;
+          const feas = this.assessFeasibility({
+            requiredMonthly,
+            availableMonthly: pd.availableMonthly,
+            income: pd.income,
+            dipsIntoEmergency,
+            optionalMonthlyReduction
+          });
+          const savingsLoadRatio = pd.availableMonthly > 0 ? (requiredMonthly / pd.availableMonthly) * 100 : (requiredMonthly > 0 ? 999 : 0);
+
+          return {
+            pd, budget, goalSavings, plannedMonthly, monthsRemaining, remaining,
+            requiredMonthly, etaMonths, projectedAtTarget,
+            essentialTotal, optionalTotal, overlapLiquid, dipsIntoEmergency,
+            feas, savingsLoadRatio
+          };
+        }
+      };
+
+      /* ==========================================================
+         MODULE 5: RecommendationsEngine (Rule-Based)
+         ========================================================== */
+      const RecommendationsEngine = {
+        generate(ev) {
+          const recs = [];
+          const { pd, budget, goalSavings, plannedMonthly, monthsRemaining, remaining, requiredMonthly, optionalTotal, dipsIntoEmergency, feas } = ev;
+
+          if (pd.income <= 0 || pd.availableMonthly <= 0) {
+            recs.push({
+              title: "Restore Positive Monthly Cash Flow First",
+              priority: "Warning",
+              badgeClass: "badge-bad",
+              rule: `Rule: Income (${formatINR(pd.income)}) or Available (${formatINR(pd.availableMonthly)}) <= ₹0`,
+              body: `Your current available monthly savings is ${formatINR(pd.availableMonthly)}. Pause non-essential goal contributions and focus on building stable income or reducing monthly commitments before committing to this target.`
+            });
+          }
+
+          if (dipsIntoEmergency) {
+            recs.push({
+              title: "Protect Your Emergency Fund Reserve",
+              priority: "Warning",
+              badgeClass: "badge-bad",
+              rule: `Rule: Allocated (${formatINR(goalSavings)}) > Liquid (${formatINR(pd.liquidSavings)})`,
+              body: `This goal allocation dips into your protected Emergency Fund Reserve (${formatINR(pd.emergencyReserve)}). Keep emergency savings untouched and cap allocation at ${formatINR(pd.unallocatedLiquid)}.`
+            });
+          } else if (pd.emergencyMonths < 4) {
+            recs.push({
+              title: "Strengthen Emergency Savings Coverage",
+              priority: "Tip",
+              badgeClass: "badge-warn",
+              rule: `Rule: Coverage (${pd.emergencyMonths.toFixed(1)} mo) < 4 mo`,
+              body: `Your emergency reserve covers ${pd.emergencyMonths.toFixed(1)} months of core expenses + commitments. Aim for 4–6 months (${formatINR(pd.coreMonthlyBurn * 4)}–${formatINR(pd.coreMonthlyBurn * 6)}).`
+            });
+          }
+
+          if (budget > 0 && optionalTotal / budget > 0.15) {
+            const trim25 = Math.round(optionalTotal * 0.25);
+            const monthlySave = monthsRemaining > 0 ? Math.round(trim25 / monthsRemaining) : trim25;
+            recs.push({
+              title: "Trim Optional Expense Categories",
+              priority: "Action",
+              badgeClass: "badge-info",
+              rule: `Rule: Optional Share (${((optionalTotal / budget) * 100).toFixed(0)}%) > 15%`,
+              body: `Optional items total ${formatINR(optionalTotal)}. Trimming them by 25% lowers your goal by ${formatINR(trim25)} (~${formatINR(monthlySave)}/mo less required).`,
+              actionLabel: "Trim Optional Items 25%",
+              actionType: "trimOptional"
+            });
+          }
+
+          if (pd.availableMonthly > 0 && plannedMonthly < requiredMonthly && requiredMonthly <= pd.availableMonthly) {
+            recs.push({
+              title: "Increase Monthly Contribution to Stay on Schedule",
+              priority: "Action",
+              badgeClass: "badge-info",
+              rule: `Rule: Planned (${formatINR(plannedMonthly)}) < Required (${formatINR(requiredMonthly)}) <= Available`,
+              body: `You have enough monthly capacity (${formatINR(pd.availableMonthly)}/mo) to close the gap. Raising your contribution by ${formatINR(requiredMonthly - plannedMonthly)}/mo hits your target on time.`,
+              actionLabel: "Match Required Contribution",
+              actionType: "matchRequired"
+            });
+          }
+
+          if (pd.availableMonthly > 0 && requiredMonthly > pd.availableMonthly * 0.65 && remaining > 0) {
+            const safeMonthly = Math.max(1000, Math.floor(pd.availableMonthly * 0.65));
+            const idealMonths = FinancialEngine.estimateMonthsToReach(remaining, safeMonthly, ProfileState.useReturnRate);
+            if (idealMonths && idealMonths > monthsRemaining) {
+              const extra = idealMonths - monthsRemaining;
+              recs.push({
+                title: `Extend Target Date by ${extra} Month${extra > 1 ? "s" : ""}`,
+                priority: "Action",
+                badgeClass: "badge-warn",
+                rule: `Rule: Load > 65% of Available (${formatINR(safeMonthly)}/mo safe target)`,
+                body: `Extending to ${formatMonthLabel(addMonthsToNow(idealMonths))} brings required savings down to ~${formatINR(safeMonthly)}/mo, keeping your plan in the Comfortable zone.`,
+                actionLabel: "Apply Extended Date",
+                actionType: "extendDate",
+                actionValue: addMonthsToNow(idealMonths)
+              });
+            }
+          }
+
+          if (budget > 0) {
+            recs.push({
+              title: "Break Goal Into 4 Structured Milestones",
+              priority: "Tip",
+              badgeClass: "badge-neutral",
+              rule: "Rule: Milestone checkpointing for goals > ₹0",
+              body: `Track steady progress instead of one lump sum: 25% (${formatINR(budget * 0.25)}), 50% (${formatINR(budget * 0.5)}), 75% (${formatINR(budget * 0.75)}), and 100% (${formatINR(budget)}).`
+            });
+          }
+
+          if (feas.key === "ok" && recs.length < 3) {
+            recs.unshift({
+              title: "Goal Is Comfortably Within Capacity",
+              priority: "Tip",
+              badgeClass: "badge-ok",
+              rule: "Rule: Load <= 65% & Emergency Reserve Intact",
+              body: `After saving ${formatINR(requiredMonthly)}/mo for this goal, you retain ${formatINR(pd.availableMonthly - requiredMonthly)}/mo of unallocated monthly savings flexibility.`
+            });
+          }
+
+          return recs;
+        }
+      };
+
+      /* ==========================================================
+         MODULE 6: ChartRenderer (Retina DPI, Theme-Aware Canvas)
+         ========================================================== */
+      const CHART_PALETTE = [
+        "#16a34a", "#22c55e", "#0ea5e9", "#6366f1",
+        "#14b8a6", "#f59e0b", "#64748b", "#8b5cf6", "#f43f5e"
+      ];
+
+      const tooltipEl = document.getElementById("chartTooltip");
+      function showTooltip(e, html) {
+        tooltipEl.innerHTML = html;
+        tooltipEl.style.display = "block";
+        const pad = 14;
+        let x = e.clientX + pad;
+        let y = e.clientY + pad;
+        if (x + 230 > window.innerWidth) x = e.clientX - 230;
+        if (y + 96 > window.innerHeight) y = e.clientY - 88;
+        tooltipEl.style.left = `${x}px`;
+        tooltipEl.style.top = `${y}px`;
+      }
+      function hideTooltip() { tooltipEl.style.display = "none"; }
+
+      const ChartRenderer = {
+        prepCanvas(canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const w = Math.max(10, Math.round(rect.width));
+          const h = Math.max(10, Math.round(rect.height));
+          if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+          }
+          const ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          return { ctx, w, h };
+        },
+
+        renderDoughnut(canvas, expenses, total) {
+          const { ctx, w, h } = this.prepCanvas(canvas);
+          const cx = w / 2, cy = h / 2;
+          const rOuter = Math.min(w, h) * 0.44;
+          const rInner = rOuter * 0.68;
+          const ringGap = getCssVar("--chart-ring-gap") || "#ffffff";
+          const textPrimary = getCssVar("--text-primary") || "#0f172a";
+          const textMuted = getCssVar("--text-muted") || "#64748b";
+
+          const items = expenses.filter(e => Number(e.amount) > 0);
+          if (!items.length || total <= 0) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+            ctx.strokeStyle = getCssVar("--chart-grid") || "#e5e7eb";
+            ctx.lineWidth = rOuter - rInner;
+            ctx.stroke();
+            ctx.fillStyle = textMuted;
+            ctx.font = "600 13px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("No Expenses", cx, cy + 4);
+            return;
+          }
+
+          let angle = -Math.PI / 2;
+          const slices = [];
+          items.forEach((item, idx) => {
+            const val = Number(item.amount) || 0;
+            const sweep = (val / total) * Math.PI * 2;
+            const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter, angle, angle + sweep);
+            ctx.arc(cx, cy, rInner, angle + sweep, angle, true);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = ringGap;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            slices.push({ start: angle, end: angle + sweep, item, pct: (val / total) * 100 });
+            angle += sweep;
+          });
+
+          ctx.fillStyle = textMuted;
+          ctx.font = "500 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Total Cost", cx, cy - 6);
+          ctx.fillStyle = textPrimary;
+          ctx.font = "700 15px Inter, sans-serif";
+          ctx.fillText(formatINR(total), cx, cy + 14);
+
+          canvas.onmousemove = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left - cx;
+            const my = e.clientY - rect.top - cy;
+            const dist = Math.hypot(mx, my);
+            if (dist < rInner || dist > rOuter) { hideTooltip(); return; }
+            let ang = Math.atan2(my, mx);
+            if (ang < -Math.PI / 2) ang += Math.PI * 2;
+            const hit = slices.find(s => ang >= s.start && ang <= s.end);
+            if (hit) {
+              showTooltip(e, `<strong>${escapeHtml(hit.item.name)}</strong><br/>${formatINR(hit.item.amount)} (${hit.pct.toFixed(1)}%)`);
+            } else { hideTooltip(); }
+          };
+          canvas.onmouseleave = hideTooltip;
+        },
+
+        renderProjection(canvas, ev, hoverIdx = null) {
+          const { ctx, w, h } = this.prepCanvas(canvas);
+          const padL = 62, padR = 18, padT = 24, padB = 34;
+          const cw = w - padL - padR;
+          const ch = h - padT - padB;
+          const grid = getCssVar("--chart-grid") || "#e5e7eb";
+          const axis = getCssVar("--chart-axis") || "#64748b";
+          const targetCol = getCssVar("--chart-target") || "#0f172a";
+
+          const horizon = Math.min(36, Math.max(12, ev.monthsRemaining || 12));
+          const plannedSeries = FinancialEngine.futureValueSeries(ev.goalSavings, ev.plannedMonthly, horizon, ProfileState.useReturnRate);
+          const requiredSeries = FinancialEngine.futureValueSeries(ev.goalSavings, ev.requiredMonthly, horizon, ProfileState.useReturnRate);
+          const maxVal = Math.max(ev.budget * 1.12, plannedSeries[plannedSeries.length - 1], requiredSeries[requiredSeries.length - 1], 10000);
+
+          const xAt = (i) => padL + (i / horizon) * cw;
+          const yAt = (v) => padT + ch - (v / maxVal) * ch;
+
+          ctx.strokeStyle = grid;
+          ctx.lineWidth = 1;
+          ctx.fillStyle = axis;
+          ctx.font = "11px Inter, sans-serif";
+          ctx.textAlign = "right";
+          for (let g = 0; g <= 4; g++) {
+            const v = (maxVal / 4) * g;
+            const y = yAt(v);
+            ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+            const label = privacyMode ? "•••" : (v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`);
+            ctx.fillText(label, padL - 8, y + 4);
+          }
+
+          // Translucent green gradient area under Planned curve
+          const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+          grad.addColorStop(0, "rgba(22, 163, 74, 0.18)");
+          grad.addColorStop(1, "rgba(22, 163, 74, 0.0)");
+          ctx.beginPath();
+          plannedSeries.forEach((v, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(v)) : ctx.lineTo(xAt(i), yAt(v))));
+          ctx.lineTo(xAt(horizon), padT + ch);
+          ctx.lineTo(xAt(0), padT + ch);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Target dashed line
+          const ty = yAt(ev.budget);
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = targetCol;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(w - padR, ty); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = targetCol;
+          ctx.textAlign = "left";
+          ctx.font = "600 10.5px Inter, sans-serif";
+          ctx.fillText(`Target ${formatINR(ev.budget)}`, padL + 6, Math.max(12, ty - 6));
+
+          // Required curve
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = axis;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          requiredSeries.forEach((v, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(v)) : ctx.lineTo(xAt(i), yAt(v))));
+          ctx.stroke();
+          ctx.restore();
+
+          // Planned curve
+          ctx.strokeStyle = "#16a34a";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          plannedSeries.forEach((v, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(v)) : ctx.lineTo(xAt(i), yAt(v))));
+          ctx.stroke();
+
+          // Hover crosshair dot
+          if (hoverIdx !== null && hoverIdx >= 0 && hoverIdx <= horizon) {
+            const hx = xAt(hoverIdx);
+            const hy = yAt(plannedSeries[hoverIdx]);
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = grid;
+            ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + ch); ctx.stroke();
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+            ctx.fillStyle = "#16a34a";
+            ctx.fill();
+            ctx.strokeStyle = getCssVar("--bg-surface") || "#fff";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = axis;
+          ctx.font = "11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          [0, Math.round(horizon / 2), horizon].forEach((i) => ctx.fillText(`M${i}`, xAt(i), h - 10));
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#16a34a";
+          ctx.fillText("— Planned", w - padR - 74, 13);
+          ctx.fillStyle = axis;
+          ctx.fillText("-- Required", w - padR, 13);
+
+          canvas.onmousemove = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            if (mx < padL || mx > w - padR) {
+              hideTooltip();
+              this.renderProjection(canvas, ev, null);
+              return;
+            }
+            const idx = Math.min(horizon, Math.max(0, Math.round(((mx - padL) / cw) * horizon)));
+            this.renderProjection(canvas, ev, idx);
+            showTooltip(
+              e,
+              `<strong>Month ${idx} (${formatMonthLabel(addMonthsToNow(idx))})</strong><br/>` +
+              `Planned: ${formatINR(plannedSeries[idx])}<br/>` +
+              `Required: ${formatINR(requiredSeries[idx])}`
+            );
+          };
+          canvas.onmouseleave = () => {
+            hideTooltip();
+            this.renderProjection(canvas, ev, null);
+          };
+        },
+
+        renderComparisonBars(canvas, ev) {
+          const { ctx, w, h } = this.prepCanvas(canvas);
+          const padL = 62, padR = 20, padT = 26, padB = 38;
+          const cw = w - padL - padR;
+          const ch = h - padT - padB;
+          const grid = getCssVar("--chart-grid") || "#e5e7eb";
+          const axis = getCssVar("--chart-axis") || "#64748b";
+          const textPrimary = getCssVar("--text-primary") || "#0f172a";
+
+          const bars = [
+            { label: "Available/mo", val: Math.max(0, ev.pd.availableMonthly), color: "#0ea5e9" },
+            { label: "Planned/mo", val: ev.plannedMonthly, color: "#16a34a" },
+            { label: "Required/mo", val: ev.requiredMonthly, color: ev.requiredMonthly > ev.pd.availableMonthly ? "#e11d48" : "#64748b" }
+          ];
+          const maxVal = Math.max(...bars.map(b => b.val), 10000) * 1.18;
+
+          ctx.strokeStyle = grid;
+          ctx.fillStyle = axis;
+          ctx.font = "11px Inter, sans-serif";
+          ctx.textAlign = "right";
+          for (let g = 0; g <= 4; g++) {
+            const v = (maxVal / 4) * g;
+            const y = padT + ch - (v / maxVal) * ch;
+            ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+            ctx.fillText(privacyMode ? "•••" : `₹${Math.round(v / 1000)}k`, padL - 8, y + 4);
+          }
+
+          const slotW = cw / bars.length;
+          const barW = Math.min(68, slotW * 0.54);
+          const boxes = [];
+
+          bars.forEach((b, i) => {
+            const bx = padL + slotW * i + (slotW - barW) / 2;
+            const bh = Math.max(2, (b.val / maxVal) * ch);
+            const by = padT + ch - bh;
+            ctx.fillStyle = b.color;
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(bx, by, barW, bh, [8, 8, 0, 0]) : ctx.rect(bx, by, barW, bh);
+            ctx.fill();
+
+            ctx.fillStyle = textPrimary;
+            ctx.font = "600 11.5px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(formatINR(b.val), bx + barW / 2, Math.max(12, by - 7));
+
+            ctx.fillStyle = axis;
+            ctx.font = "500 11.5px Inter, sans-serif";
+            ctx.fillText(b.label, bx + barW / 2, h - 12);
+            boxes.push({ bx, by, barW, bh, b });
+          });
+
+          canvas.onmousemove = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const hit = boxes.find(x => mx >= x.bx && mx <= x.bx + x.barW && my >= x.by && my <= x.by + x.bh);
+            if (hit) showTooltip(e, `<strong>${hit.b.label}</strong><br/>${formatINR(hit.b.val)}`);
+            else hideTooltip();
+          };
+          canvas.onmouseleave = hideTooltip;
+        },
+
+        renderWhatIfChart(canvas, versions, availableMonthly) {
+          const { ctx, w, h } = this.prepCanvas(canvas);
+          const padL = 62, padR = 20, padT = 26, padB = 42;
+          const cw = w - padL - padR;
+          const ch = h - padT - padB;
+          const grid = getCssVar("--chart-grid") || "#e5e7eb";
+          const axis = getCssVar("--chart-axis") || "#64748b";
+          const textPrimary = getCssVar("--text-primary") || "#0f172a";
+          const targetCol = getCssVar("--chart-target") || "#0f172a";
+
+          const reqs = versions.map(v =>
+            FinancialEngine.requiredMonthlySavings(Math.max(0, v.budget - v.goalSavings), monthsBetweenNowAnd(v.targetDate), false)
+          );
+          const maxVal = Math.max(...reqs, availableMonthly, 10000) * 1.22;
+
+          ctx.strokeStyle = grid;
+          ctx.fillStyle = axis;
+          ctx.font = "11px Inter, sans-serif";
+          ctx.textAlign = "right";
+          for (let g = 0; g <= 4; g++) {
+            const v = (maxVal / 4) * g;
+            const y = padT + ch - (v / maxVal) * ch;
+            ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+            ctx.fillText(privacyMode ? "•••" : `₹${Math.round(v / 1000)}k`, padL - 8, y + 4);
+          }
+
+          if (!versions.length) return;
+          const slotW = cw / versions.length;
+          const barW = Math.min(64, slotW * 0.54);
+          const boxes = [];
+
+          versions.forEach((v, i) => {
+            const req = reqs[i];
+            const bx = padL + slotW * i + (slotW - barW) / 2;
+            const bh = Math.max(2, (req / maxVal) * ch);
+            const by = padT + ch - bh;
+            ctx.fillStyle = req > availableMonthly ? "#e11d48" : req > availableMonthly * 0.65 ? "#f59e0b" : "#16a34a";
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(bx, by, barW, bh, [8, 8, 0, 0]) : ctx.rect(bx, by, barW, bh);
+            ctx.fill();
+
+            ctx.fillStyle = textPrimary;
+            ctx.font = "600 11px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(formatINR(req), bx + barW / 2, Math.max(12, by - 6));
+
+            ctx.fillStyle = axis;
+            const shortName = v.name.length > 16 ? v.name.slice(0, 15) + "…" : v.name;
+            ctx.fillText(shortName, bx + barW / 2, h - 14);
+            boxes.push({ bx, by, barW, bh, name: v.name, req });
+          });
+
+          const ry = padT + ch - (Math.max(0, availableMonthly) / maxVal) * ch;
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = targetCol;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(w - padR, ry); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = targetCol;
+          ctx.textAlign = "right";
+          ctx.font = "600 11px Inter, sans-serif";
+          ctx.fillText(`Available: ${formatINR(availableMonthly)}/mo`, w - padR, Math.max(12, ry - 6));
+
+          canvas.onmousemove = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const hit = boxes.find(x => mx >= x.bx && mx <= x.bx + x.barW && my >= x.by && my <= x.by + x.bh);
+            if (hit) showTooltip(e, `<strong>${escapeHtml(hit.name)}</strong><br/>Required: ${formatINR(hit.req)}/mo`);
+            else hideTooltip();
+          };
+          canvas.onmouseleave = hideTooltip;
+        }
+      };
+
+      /* ==========================================================
+         MODULE 7: UIController
+         ========================================================== */
+      const UIController = {
+        toast(message, type = "info") {
+          const stack = document.getElementById("toastStack");
+          const el = document.createElement("div");
+          el.className = `toast ${type}`;
+          el.textContent = message;
+          stack.appendChild(el);
+          setTimeout(() => { el.remove(); }, 3400);
+        },
+
+        positionSlidingThumb() {
+          const track = document.getElementById("segmentedTrack");
+          const thumb = document.getElementById("segmentedThumb");
+          const activeBtn = track.querySelector(".tab-btn.active");
+          if (!activeBtn || !thumb) return;
+          thumb.style.width = `${activeBtn.offsetWidth}px`;
+          thumb.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
+        },
+
+        switchTab(tabName) {
+          ProfileState.activeTab = tabName;
+          document.querySelectorAll(".tab-btn").forEach(btn => {
+            const isActive = btn.dataset.tab === tabName;
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-selected", String(isActive));
+          });
+          document.querySelectorAll(".tab-panel").forEach(p => {
+            p.classList.toggle("active", p.id === `panel-${tabName}`);
+          });
+          this.positionSlidingThumb();
+          this.renderAll();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+
+        openModal(id) { document.getElementById(id).classList.add("open"); },
+        closeModal(id) { document.getElementById(id).classList.remove("open"); },
+
+        renderAll() {
+          this.updateSavedCounts();
+          this.updateDockBar();
+          this.renderScenarios();
+          this.renderProfileStrip();
+          this.renderExpenseList();
+          this.renderGoalControls();
+          this.renderAnalysis();
+          this.renderCompare();
+          this.renderSavedPlans();
+          requestAnimationFrame(() => this.positionSlidingThumb());
+        },
+
+        updateSavedCounts() {
+          document.getElementById("savedCountTab").textContent = ProfileState.savedPlans.length;
+        },
+
+        updateDockBar() {
+          const active = ProfileState.getActiveScenario();
+          document.getElementById("dockScenarioName").textContent = active.name;
+          document.getElementById("dockScenarioCost").textContent = formatINR(ProfileState.getEffectiveBudget());
+
+          const idx = TAB_ORDER.indexOf(ProfileState.activeTab);
+          const backBtn = document.getElementById("dockBackBtn");
+          const nextBtn = document.getElementById("dockNextBtn");
+
+          if (idx <= 0) {
+            backBtn.style.visibility = "hidden";
+          } else {
+            backBtn.style.visibility = "visible";
+            backBtn.textContent = `← ${TAB_LABELS[TAB_ORDER[idx - 1]]}`;
+          }
+
+          if (idx >= TAB_ORDER.length - 1) {
+            nextBtn.style.display = "none";
+          } else {
+            nextBtn.style.display = "inline-flex";
+            nextBtn.textContent = `${TAB_LABELS[TAB_ORDER[idx + 1]]} →`;
+          }
+        },
+
+        renderScenarios() {
+          const grid = document.getElementById("scenarioGrid");
+          grid.innerHTML = ProfileState.scenarios.map(sc => {
+            const isSel = sc.id === ProfileState.activeScenarioId;
+            const total = sc.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            return `
+              <button type="button" class="scenario-card ${isSel ? "selected" : ""}" data-select-scenario="${escapeHtml(sc.id)}">
+                <div class="sc-top">
+                  <div class="sc-icon">${ICONS[sc.icon] || ICONS.custom}</div>
+                  <div class="sc-check" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                </div>
+                <h3 class="sc-name">${escapeHtml(sc.name)}</h3>
+                <p class="sc-desc">${escapeHtml(sc.description)}</p>
+                <div class="sc-footer">
+                  <span class="sc-cost-pill">${formatINR(total)}</span>
+                  <span class="sc-cat-count">${sc.expenses.length} categories</span>
+                </div>
+              </button>
+            `;
+          }).join("");
+        },
+
+        renderProfileStrip() {
+          const pd = ProfileState.getProfileDerived();
+          document.getElementById("profileMetricsStrip").innerHTML = `
+            <div class="hl-cell">
+              <div class="hl-label">Monthly Income</div>
+              <div class="hl-value">${formatINR(pd.income)}</div>
+              <div class="hl-sub">Sample DB baseline</div>
+            </div>
+            <div class="hl-cell">
+              <div class="hl-label">Living Expenses</div>
+              <div class="hl-value">${formatINR(pd.expenses)}</div>
+              <div class="hl-sub">Monthly baseline</div>
+            </div>
+            <div class="hl-cell" title="Loan EMI ₹15,000, Insurance ₹4,000, Recurring Commitments ₹8,000">
+              <div class="hl-label">Commitments</div>
+              <div class="hl-value">${formatINR(pd.commitments)}</div>
+              <div class="hl-sub">EMI · Ins · Recurring</div>
+            </div>
+            <div class="hl-cell">
+              <div class="hl-label">Available / mo</div>
+              <div class="hl-value ${pd.availableMonthly <= 0 ? "bad" : "brand"}">${formatINR(pd.availableMonthly)}</div>
+              <div class="hl-sub">Income − Exp − Comm</div>
+            </div>
+            <div class="hl-cell">
+              <div class="hl-label">Emergency Reserve</div>
+              <div class="hl-value">${formatINR(pd.emergencyReserve)}</div>
+              <div class="hl-sub">Protected (${pd.emergencyMonths.toFixed(1)} mo)</div>
+            </div>
+            <div class="hl-cell">
+              <div class="hl-label">Unallocated Liquid</div>
+              <div class="hl-value brand">${formatINR(pd.unallocatedLiquid)}</div>
+              <div class="hl-sub">${formatINR(pd.allocatedElsewhere)} in saved</div>
+            </div>
+          `;
+        },
+
+        renderExpenseList() {
+          const active = ProfileState.getActiveScenario();
+          document.getElementById("customizeScenarioHeading").textContent = `${active.name} — Expenses`;
+          const total = ProfileState.getExpenseTotal();
+
+          document.getElementById("expenseList").innerHTML = ProfileState.expenses.map((exp, idx) => {
+            const pct = total > 0 ? ((Math.max(0, Number(exp.amount) || 0) / total) * 100) : 0;
+            return `
+              <div class="expense-row">
+                <input type="text" class="input exp-name" value="${escapeHtml(exp.name)}" data-exp-idx="${idx}" data-exp-field="name" aria-label="Expense name" />
+                <input type="number" class="input num" value="${Number(exp.amount) || 0}" min="0" step="500" data-exp-idx="${idx}" data-exp-field="amount" aria-label="Expense amount" />
+                <select class="select" data-exp-idx="${idx}" data-exp-field="tag" aria-label="Priority tag">
+                  <option value="Essential" ${exp.tag === "Essential" ? "selected" : ""}>Essential</option>
+                  <option value="Optional" ${exp.tag === "Optional" ? "selected" : ""}>Optional</option>
+                </select>
+                <button type="button" class="btn btn-danger-ghost" data-del-exp="${idx}" title="Delete expense" aria-label="Delete expense">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                </button>
+                <div class="exp-share-wrap">
+                  <div class="exp-share-bar">
+                    <div class="exp-share-fill ${exp.tag === "Optional" ? "optional" : ""}" style="width:${pct.toFixed(1)}%"></div>
+                  </div>
+                  <span class="exp-share-text">${pct.toFixed(1)}%</span>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          const essential = ProfileState.expenses.filter(e => e.tag === "Essential").reduce((s, e) => s + Math.max(0, Number(e.amount) || 0), 0);
+          const optional = ProfileState.expenses.filter(e => e.tag === "Optional").reduce((s, e) => s + Math.max(0, Number(e.amount) || 0), 0);
+          document.getElementById("essentialSubtotal").textContent = formatINR(essential);
+          document.getElementById("optionalSubtotal").textContent = formatINR(optional);
+          document.getElementById("totalEstimatedCost").textContent = formatINR(total);
+        },
+
+        renderGoalControls() {
+          const ev = FinancialEngine.evaluateCurrentPlan();
+          document.getElementById("syncBudgetToggle").checked = ProfileState.syncBudget;
+          const budgetInput = document.getElementById("targetBudgetInput");
+          budgetInput.disabled = ProfileState.syncBudget;
+          budgetInput.value = ev.budget;
+
+          document.getElementById("targetDateInput").value = ProfileState.targetDate;
+          document.getElementById("monthsRemainingBadge").textContent = `${ev.monthsRemaining} mo`;
+
+          document.getElementById("unallocCapHint").textContent = `Unallocated: ${formatINR(ev.pd.unallocatedLiquid)}`;
+          const gsInput = document.getElementById("goalSavingsInput");
+          const gsSlider = document.getElementById("goalSavingsSlider");
+          gsInput.value = ev.goalSavings;
+          gsSlider.max = Math.max(ev.pd.totalSavings, ev.goalSavings, 100000);
+          gsSlider.value = ev.goalSavings;
+          updateSliderFill(gsSlider);
+
+          const warnBox = document.getElementById("savingsWarningBox");
+          if (ev.dipsIntoEmergency) {
+            warnBox.style.display = "flex";
+            warnBox.className = "callout callout-bad";
+            warnBox.innerHTML = `<span>Exceeds liquid savings (${formatINR(ev.pd.liquidSavings)}) and dips <strong>${formatINR(ev.goalSavings - ev.pd.liquidSavings)}</strong> into your protected Emergency Reserve.</span>`;
+          } else if (ev.overlapLiquid > 0) {
+            warnBox.style.display = "flex";
+            warnBox.className = "callout callout-warn";
+            warnBox.innerHTML = `<span>Overlaps <strong>${formatINR(ev.overlapLiquid)}</strong> already allocated to saved plans. Cap is ${formatINR(ev.pd.unallocatedLiquid)}.</span>`;
+          } else {
+            warnBox.style.display = "none";
+          }
+
+          document.getElementById("availMonthlyHint").textContent = `Available: ${formatINR(ev.pd.availableMonthly)}/mo`;
+          const mcInput = document.getElementById("monthlyContribInput");
+          const mcSlider = document.getElementById("monthlyContribSlider");
+          mcInput.value = ev.plannedMonthly;
+          mcSlider.max = Math.max(ev.pd.availableMonthly * 1.5, ev.requiredMonthly * 1.2, 50000);
+          mcSlider.value = ev.plannedMonthly;
+          updateSliderFill(mcSlider);
+          document.getElementById("contribTickNote").textContent =
+            `Required: ${formatINR(ev.requiredMonthly)}/mo · Available: ${formatINR(ev.pd.availableMonthly)}/mo`;
+
+          document.getElementById("returnRateToggle").checked = ProfileState.useReturnRate;
+          document.getElementById("gpRemaining").textContent = formatINR(ev.remaining);
+          document.getElementById("gpRequired").textContent = formatINR(ev.requiredMonthly);
+          document.getElementById("gpEta").textContent =
+            ev.remaining <= 0 ? "Funded now" :
+            ev.etaMonths === null ? "Unreachable at ₹0/mo" :
+            `${ev.etaMonths} mo (${formatMonthLabel(addMonthsToNow(ev.etaMonths))})`;
+          document.getElementById("gpFeasBadge").innerHTML = `<span class="badge ${ev.feas.badgeClass}">${ev.feas.label}</span>`;
+        },
+
+        renderAnalysis() {
+          const ev = FinancialEngine.evaluateCurrentPlan();
+          const delta = ev.pd.availableMonthly - ev.requiredMonthly;
+
+          document.getElementById("analysisKpiGrid").innerHTML = `
+            <div class="kpi-card">
+              <div class="kpi-label">Total Estimated Cost</div>
+              <div class="kpi-value">${formatINR(ev.budget)}</div>
+              <div class="kpi-sub">${ProfileState.syncBudget ? "Synced with expenses" : `Expenses: ${formatINR(ProfileState.getExpenseTotal())}`}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Savings Allocated</div>
+              <div class="kpi-value">${formatINR(ev.goalSavings)}</div>
+              <div class="kpi-sub">Reserve intact: ${formatINR(ev.pd.emergencyReserve)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Remaining Amount</div>
+              <div class="kpi-value">${formatINR(ev.remaining)}</div>
+              <div class="kpi-sub">${ev.monthsRemaining} mo until ${formatMonthLabel(ProfileState.targetDate)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Required Monthly Savings</div>
+              <div class="kpi-value">${formatINR(ev.requiredMonthly)}</div>
+              <div class="kpi-sub">
+                <span class="badge ${delta >= 0 ? "badge-ok" : "badge-bad"}">
+                  ${delta >= 0 ? `${formatINR(delta)} surplus` : `${formatINR(Math.abs(delta))} shortfall`}
+                </span>
+              </div>
+            </div>
+          `;
+
+          const fCard = document.getElementById("feasibilityCard");
+          fCard.className = `card feasibility-card status-${ev.feas.key}`;
+          const fBadge = document.getElementById("feasBigBadge");
+          fBadge.className = `badge ${ev.feas.badgeClass}`;
+          fBadge.textContent = ev.feas.label;
+
+          document.getElementById("feasNarrative").textContent =
+            ev.feas.key === "ok"
+              ? `Based on your current profile, this goal requires ${formatINR(ev.requiredMonthly)}/mo — comfortably under 65% of your ${formatINR(ev.pd.availableMonthly)}/mo available savings while keeping your emergency reserve intact.`
+              : ev.feas.key === "warn"
+                ? `This goal is within reach if you adjust your timeline, trim optional categories, or allocate more of your ${formatINR(ev.pd.availableMonthly)}/mo available savings.`
+                : `Under current assumptions this goal exceeds safe capacity (${ev.dipsIntoEmergency ? "dips into Emergency Reserve" : ev.pd.availableMonthly <= 0 ? "available monthly savings is ₹0 or negative" : "required monthly savings exceeds available cash flow"}). Review recommendations below.`;
+
+          const loadTxt = ev.pd.availableMonthly > 0 ? `${Math.min(999, Math.round(ev.savingsLoadRatio))}%` : (ev.requiredMonthly > 0 ? "N/A (≤₹0)" : "0%");
+          document.getElementById("feasMetricsGrid").innerHTML = `
+            <div class="hl-cell"><div class="hl-label">Savings Load Ratio</div><div class="hl-value">${loadTxt}</div></div>
+            <div class="hl-cell"><div class="hl-label">Monthly Surplus / Deficit</div><div class="hl-value ${delta >= 0 ? "brand" : "bad"}">${formatINR(delta)}</div></div>
+            <div class="hl-cell"><div class="hl-label">Emergency Coverage</div><div class="hl-value">${ev.pd.emergencyMonths.toFixed(1)} mo</div></div>
+          `;
+
+          const totalExp = ProfileState.getExpenseTotal();
+          document.getElementById("doughnutLegend").innerHTML = ProfileState.expenses.filter(e => Number(e.amount) > 0).map((e, i) => {
+            const pct = totalExp > 0 ? ((Number(e.amount) / totalExp) * 100).toFixed(1) : "0.0";
+            return `
+              <div class="legend-item">
+                <div class="legend-left">
+                  <span class="legend-dot" style="background:${CHART_PALETTE[i % CHART_PALETTE.length]}"></span>
+                  <span class="legend-name">${escapeHtml(e.name)}</span>
+                </div>
+                <span class="legend-val">${formatINR(e.amount)} (${pct}%)</span>
+              </div>
+            `;
+          }).join("");
+
+          const allocPct = ev.budget > 0 ? Math.min(100, (ev.goalSavings / ev.budget) * 100) : 100;
+          const projAdd = Math.max(0, ev.projectedAtTarget - ev.goalSavings);
+          const projPct = ev.budget > 0 ? Math.min(100 - allocPct, (projAdd / ev.budget) * 100) : 0;
+          const gapPct = Math.max(0, 100 - allocPct - projPct);
+          document.getElementById("progAllocSeg").style.width = `${allocPct.toFixed(1)}%`;
+          document.getElementById("progProjSeg").style.width = `${projPct.toFixed(1)}%`;
+          document.getElementById("progGapSeg").style.width = `${gapPct.toFixed(1)}%`;
+          document.getElementById("progressPctPill").textContent = `${Math.round(allocPct + projPct)}% Covered`;
+          document.getElementById("progressLegendDetails").innerHTML = `
+            <span><strong style="color:#16a34a;">■</strong> Allocated: ${formatINR(ev.goalSavings)} (${allocPct.toFixed(0)}%)</span>
+            <span><strong style="color:#4ade80;">■</strong> Projected: ${formatINR(projAdd)} (${projPct.toFixed(0)}%)</span>
+            <span><strong style="color:#fb7185;">■</strong> Gap: ${formatINR(Math.max(0, ev.budget - ev.projectedAtTarget))} (${gapPct.toFixed(0)}%)</span>
+          `;
+
+          document.getElementById("milestoneBreakdownList").innerHTML = [0.25, 0.5, 0.75, 1].map(m => {
+            const targetM = ev.budget * m;
+            const needM = Math.max(0, targetM - ev.goalSavings);
+            const mo = FinancialEngine.estimateMonthsToReach(needM, ev.plannedMonthly, ProfileState.useReturnRate);
+            return `
+              <div style="padding:9px;border:1px solid var(--border);border-radius:10px;background:var(--bg-subtle);">
+                <div class="hl-label">${m * 100}%</div>
+                <div style="font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${formatINR(targetM)}</div>
+                <div style="font-size:10.5px;color:var(--text-muted);">${needM <= 0 ? "Reached" : mo ? formatMonthLabel(addMonthsToNow(mo)) : "—"}</div>
+              </div>
+            `;
+          }).join("");
+
+          if (ProfileState.activeTab === "analysis") {
+            ChartRenderer.renderDoughnut(document.getElementById("chartDoughnut"), ProfileState.expenses, totalExp);
+            ChartRenderer.renderProjection(document.getElementById("chartProjection"), ev);
+            ChartRenderer.renderComparisonBars(document.getElementById("chartComparison"), ev);
+          }
+
+          const recs = RecommendationsEngine.generate(ev);
+          document.getElementById("recommendationsGrid").innerHTML = recs.map(r => `
+            <div class="rec-card">
+              <div class="rec-top">
+                <h4>${escapeHtml(r.title)}</h4>
+                <span class="badge ${r.badgeClass}">${r.priority}</span>
+              </div>
+              <p>${r.body}</p>
+              <div class="rec-rule">${escapeHtml(r.rule)}</div>
+              ${r.actionLabel ? `<button class="btn btn-soft btn-sm" style="align-self:flex-start;margin-top:2px;" data-rec-action="${r.actionType}" data-rec-val="${r.actionValue || ""}">${escapeHtml(r.actionLabel)}</button>` : ""}
+            </div>
+          `).join("");
+        },
+
+        renderCompare() {
+          const active = ProfileState.getActiveScenario();
+          const versions = ProfileState.getComparisons(active.id);
+          const pd = ProfileState.getProfileDerived();
+          document.getElementById("compareHeading").textContent = `What-If Comparison — ${active.name}`;
+          document.getElementById("compareAvailLabel").textContent = formatINR(pd.availableMonthly);
+
+          document.getElementById("compareTableBody").innerHTML = versions.map(v => {
+            const months = monthsBetweenNowAnd(v.targetDate);
+            const rem = Math.max(0, v.budget - v.goalSavings);
+            const req = FinancialEngine.requiredMonthlySavings(rem, months, false);
+            const eta = FinancialEngine.estimateMonthsToReach(rem, v.plannedMonthly, false);
+            const disp = pd.availableMonthly - req;
+            const feas = FinancialEngine.assessFeasibility({
+              requiredMonthly: req,
+              availableMonthly: pd.availableMonthly,
+              income: pd.income,
+              dipsIntoEmergency: v.goalSavings > pd.liquidSavings,
+              optionalMonthlyReduction: 0
+            });
+            return `
+              <tr>
+                <td><strong>${escapeHtml(v.name)}</strong></td>
+                <td class="num">${formatINR(v.budget)}</td>
+                <td class="num">${formatINR(v.goalSavings)}</td>
+                <td>${formatMonthLabel(v.targetDate)}</td>
+                <td class="num"><strong>${formatINR(req)}</strong></td>
+                <td>${rem <= 0 ? "Funded" : eta === null ? "Unreachable" : `${eta} mo`}</td>
+                <td class="num" style="color:${disp >= 0 ? "var(--ok-text)" : "var(--bad-text)"};font-weight:600;">${formatINR(disp)}</td>
+                <td><span class="badge ${feas.badgeClass}">${feas.label}</span></td>
+                <td>
+                  <div style="display:flex;gap:4px;">
+                    <button class="btn btn-sm" data-wi-load="${v.id}">Load</button>
+                    <button class="btn btn-ghost btn-sm" data-wi-edit="${v.id}">Edit</button>
+                    <button class="btn btn-danger-ghost btn-sm" data-wi-del="${v.id}" title="Delete">&times;</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join("");
+
+          if (ProfileState.activeTab === "compare") {
+            ChartRenderer.renderWhatIfChart(document.getElementById("chartWhatIf"), versions, pd.availableMonthly);
+          }
+        },
+
+        renderSavedPlans() {
+          const pd = ProfileState.getProfileDerived();
+          const totalAllocated = ProfileState.savedPlans.reduce((s, p) => s + (Number(p.goalSavings) || 0), 0);
+          document.getElementById("savedAllocationSummary").innerHTML = `
+            <div class="hairline-grid-3">
+              <div class="hl-cell"><div class="hl-label">Liquid Savings (excl. Emergency)</div><div class="hl-value">${formatINR(pd.liquidSavings)}</div></div>
+              <div class="hl-cell"><div class="hl-label">Allocated Across Saved Plans</div><div class="hl-value brand">${formatINR(totalAllocated)}</div></div>
+              <div class="hl-cell"><div class="hl-label">Remaining Unallocated</div><div class="hl-value">${formatINR(Math.max(0, pd.liquidSavings - totalAllocated))}</div></div>
+            </div>
+          `;
+
+          const grid = document.getElementById("savedPlansGrid");
+          if (!ProfileState.savedPlans.length) {
+            grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><div class="card-body" style="text-align:center;color:var(--text-muted);padding:40px 24px;">No saved plans yet. Click <strong>Save Scenario</strong> in the bottom bar to store an independent planning record.</div></div>`;
+            return;
+          }
+          grid.innerHTML = ProfileState.savedPlans.map(p => {
+            const months = monthsBetweenNowAnd(p.targetDate);
+            const rem = Math.max(0, p.targetBudget - p.goalSavings);
+            const req = FinancialEngine.requiredMonthlySavings(rem, months, p.useReturnRate);
+            return `
+              <div class="saved-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                  <div>
+                    <h3 style="margin:0;font-size:15px;font-weight:600;letter-spacing:-0.015em;">${escapeHtml(p.name)}</h3>
+                    <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Target: ${formatMonthLabel(p.targetDate)}</p>
+                  </div>
+                  <span class="badge badge-neutral">Independent</span>
+                </div>
+                <div class="saved-stats">
+                  <div class="hairline-grid-2">
+                    <div class="hl-cell"><div class="hl-label">Target Budget</div><div class="hl-value">${formatINR(p.targetBudget)}</div></div>
+                    <div class="hl-cell"><div class="hl-label">Allocated</div><div class="hl-value brand">${formatINR(p.goalSavings)}</div></div>
+                    <div class="hl-cell"><div class="hl-label">Required/mo</div><div class="hl-value">${formatINR(req)}</div></div>
+                    <div class="hl-cell"><div class="hl-label">Planned/mo</div><div class="hl-value">${formatINR(p.plannedMonthly)}</div></div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:auto;">
+                  <button class="btn btn-primary btn-sm" style="flex:1;" data-saved-open="${p.id}">Open in Planner</button>
+                  <button class="btn btn-sm" data-saved-dup="${p.id}">Duplicate</button>
+                  <button class="btn btn-danger-ghost btn-sm" data-saved-del="${p.id}" title="Delete">&times;</button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        },
+
+        saveCurrentScenario() {
+          const active = ProfileState.getActiveScenario();
+          const record = {
+            id: `saved-${Date.now()}`,
+            scenarioId: active.id,
+            name: `${active.name} (${formatMonthLabel(ProfileState.targetDate)})`,
+            description: active.description,
+            targetBudget: ProfileState.getEffectiveBudget(),
+            goalSavings: ProfileState.goalSavings,
+            targetDate: ProfileState.targetDate,
+            plannedMonthly: ProfileState.plannedMonthly,
+            useReturnRate: ProfileState.useReturnRate,
+            expenses: deepClone(ProfileState.expenses),
+            savedAt: new Date().toISOString()
+          };
+          ProfileState.savedPlans.unshift(record);
+          ProfileState.persist();
+          this.renderAll();
+          this.toast(`Saved "${record.name}" as an independent plan.`, "success");
+        },
+
+        bindEvents() {
+          const sidebar = document.getElementById("sidebar");
+          const backdrop = document.getElementById("sidebarBackdrop");
+          const closeDrawer = () => {
+            sidebar.classList.remove("open");
+            backdrop.classList.remove("open");
+          };
+
+          document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+            sidebar.classList.add("open");
+            backdrop.classList.add("open");
+          });
+          backdrop.addEventListener("click", closeDrawer);
+
+          document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+              closeDrawer();
+              document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+            }
+          });
+
+          // Theme Toggle (Light / Dark)
+          document.getElementById("btnThemeToggle").addEventListener("click", () => {
+            const root = document.documentElement;
+            const isDark = root.getAttribute("data-theme") === "dark";
+            root.setAttribute("data-theme", isDark ? "light" : "dark");
+            const icon = document.getElementById("themeIcon");
+            icon.innerHTML = isDark
+              ? `<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`
+              : `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>`;
+            if (ProfileState.activeTab === "analysis") this.renderAnalysis();
+            if (ProfileState.activeTab === "compare") this.renderCompare();
+          });
+
+          // Privacy Mask Toggle
+          document.getElementById("btnPrivacyToggle").addEventListener("click", (e) => {
+            privacyMode = !privacyMode;
+            e.currentTarget.classList.toggle("active", privacyMode);
+            const icon = document.getElementById("eyeIcon");
+            icon.innerHTML = privacyMode
+              ? `<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>`
+              : `<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`;
+            this.renderAll();
+          });
+
+          // Sidebar Nav
+          document.querySelectorAll(".nav-item").forEach(btn => {
+            btn.addEventListener("click", () => {
+              closeDrawer();
+              if (btn.dataset.nav !== "Financial Planner") {
+                this.toast(`This standalone view focuses on the Life Scenario Planner. "${btn.dataset.nav}" is part of the full MoneyTrack app.`, "info");
+              }
+            });
+          });
+
+          // Segmented Tabs
+          document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => this.switchTab(btn.dataset.tab));
+          });
+
+          // Dock Back / Next
+          document.getElementById("dockBackBtn").addEventListener("click", () => {
+            const idx = TAB_ORDER.indexOf(ProfileState.activeTab);
+            if (idx > 0) this.switchTab(TAB_ORDER[idx - 1]);
+          });
+          document.getElementById("dockNextBtn").addEventListener("click", () => {
+            const idx = TAB_ORDER.indexOf(ProfileState.activeTab);
+            if (idx < TAB_ORDER.length - 1) this.switchTab(TAB_ORDER[idx + 1]);
+          });
+          document.getElementById("btnGoAnalysis").addEventListener("click", () => this.switchTab("analysis"));
+
+          // Save / Reset (Docked Bottom Bar & Saved Plans Tab)
+          document.getElementById("btnSaveScenario").addEventListener("click", () => this.saveCurrentScenario());
+          document.getElementById("btnSaveFromTab").addEventListener("click", () => this.saveCurrentScenario());
+          document.getElementById("btnResetScenario").addEventListener("click", () => {
+            ProfileState.selectScenario(ProfileState.activeScenarioId);
+            this.renderAll();
+            this.toast("Active scenario reset to default categories & settings.", "info");
+          });
+          document.getElementById("btnResetCategories").addEventListener("click", () => {
+            const sc = SampleData.scenarios.find(s => s.id === ProfileState.activeScenarioId) || ProfileState.getActiveScenario();
+            ProfileState.expenses = deepClone(sc.expenses);
+            this.renderAll();
+            this.toast("Categories restored to default.", "info");
+          });
+
+          document.querySelectorAll("[data-close]").forEach(btn => {
+            btn.addEventListener("click", () => this.closeModal(btn.dataset.close));
+          });
+
+          // Scenario Grid Selection
+          document.getElementById("scenarioGrid").addEventListener("click", (e) => {
+            const card = e.target.closest("[data-select-scenario]");
+            if (!card) return;
+            if (card.dataset.selectScenario === "custom") {
+              this.openModal("modalCustomScenario");
+              return;
+            }
+            ProfileState.selectScenario(card.dataset.selectScenario);
+            this.renderAll();
+          });
+
+          // Custom Scenario Creator
+          document.getElementById("btnOpenCustomTop").addEventListener("click", () => this.openModal("modalCustomScenario"));
+          document.getElementById("customScenarioForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const name = document.getElementById("customName").value.trim();
+            const desc = document.getElementById("customDesc").value.trim();
+            const n1 = document.getElementById("customItem1Name").value.trim() || "Primary Expense";
+            const a1 = Math.max(0, Number(document.getElementById("customItem1Amt").value) || 0);
+            const n2 = document.getElementById("customItem2Name").value.trim();
+            const a2 = Math.max(0, Number(document.getElementById("customItem2Amt").value) || 0);
+            const items = [{ id: `cu-${Date.now()}-1`, name: n1, amount: a1, tag: "Essential" }];
+            if (n2 && a2 > 0) items.push({ id: `cu-${Date.now()}-2`, name: n2, amount: a2, tag: "Optional" });
+            const customId = `custom-${Date.now()}`;
+            ProfileState.scenarios.splice(ProfileState.scenarios.length - 1, 0, {
+              id: customId, name, icon: "custom", description: desc, expenses: items
+            });
+            ProfileState.selectScenario(customId);
+            this.closeModal("modalCustomScenario");
+            e.target.reset();
+            this.switchTab("customize");
+            this.toast(`Created custom scenario "${name}".`, "success");
+          });
+
+          // Expense Inline Editing
+          document.getElementById("expenseList").addEventListener("input", (e) => {
+            const idx = e.target.dataset.expIdx;
+            const field = e.target.dataset.expField;
+            if (idx === undefined || !field) return;
+            ProfileState.expenses[idx][field] = field === "amount" ? Math.max(0, Number(e.target.value) || 0) : e.target.value;
+            const total = ProfileState.getExpenseTotal();
+            document.querySelectorAll("#expenseList .expense-row").forEach((row, i) => {
+              const pct = total > 0 ? ((Math.max(0, Number(ProfileState.expenses[i].amount) || 0) / total) * 100) : 0;
+              row.querySelector(".exp-share-fill").style.width = `${pct.toFixed(1)}%`;
+              row.querySelector(".exp-share-text").textContent = `${pct.toFixed(1)}%`;
+            });
+            const essential = ProfileState.expenses.filter(x => x.tag === "Essential").reduce((s, x) => s + (Number(x.amount) || 0), 0);
+            const optional = ProfileState.expenses.filter(x => x.tag === "Optional").reduce((s, x) => s + (Number(x.amount) || 0), 0);
+            document.getElementById("essentialSubtotal").textContent = formatINR(essential);
+            document.getElementById("optionalSubtotal").textContent = formatINR(optional);
+            document.getElementById("totalEstimatedCost").textContent = formatINR(total);
+            this.renderScenarios();
+            this.renderGoalControls();
+            this.updateDockBar();
+          });
+
+          document.getElementById("expenseList").addEventListener("change", (e) => {
+            if (e.target.dataset.expField === "tag") this.renderExpenseList();
+          });
+
+          document.getElementById("expenseList").addEventListener("click", (e) => {
+            const del = e.target.closest("[data-del-exp]");
+            if (!del) return;
+            ProfileState.expenses.splice(Number(del.dataset.delExp), 1);
+            this.renderAll();
+          });
+
+          document.getElementById("addExpenseForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const name = document.getElementById("newExpName").value.trim();
+            const amount = Math.max(0, Number(document.getElementById("newExpAmount").value) || 0);
+            const tag = document.getElementById("newExpTag").value;
+            if (!name) return;
+            ProfileState.expenses.push({ id: `exp-${Date.now()}`, name, amount, tag });
+            e.target.reset();
+            this.renderAll();
+          });
+
+          // Goal Controls
+          document.getElementById("syncBudgetToggle").addEventListener("change", (e) => {
+            ProfileState.syncBudget = e.target.checked;
+            if (ProfileState.syncBudget) ProfileState.targetBudget = ProfileState.getExpenseTotal();
+            this.renderGoalControls();
+            this.updateDockBar();
+          });
+          document.getElementById("targetBudgetInput").addEventListener("input", (e) => {
+            ProfileState.targetBudget = Math.max(0, Number(e.target.value) || 0);
+            this.renderGoalControls();
+            this.updateDockBar();
+          });
+          document.getElementById("targetDateInput").addEventListener("change", (e) => {
+            ProfileState.targetDate = e.target.value;
+            this.renderGoalControls();
+          });
+          const syncGoalSavings = (val) => {
+            ProfileState.goalSavings = Math.max(0, Number(val) || 0);
+            this.renderGoalControls();
+          };
+          document.getElementById("goalSavingsInput").addEventListener("input", (e) => syncGoalSavings(e.target.value));
+          document.getElementById("goalSavingsSlider").addEventListener("input", (e) => syncGoalSavings(e.target.value));
+          const syncMonthly = (val) => {
+            ProfileState.plannedMonthly = Math.max(0, Number(val) || 0);
+            this.renderGoalControls();
+          };
+          document.getElementById("monthlyContribInput").addEventListener("input", (e) => syncMonthly(e.target.value));
+          document.getElementById("monthlyContribSlider").addEventListener("input", (e) => syncMonthly(e.target.value));
+          document.getElementById("returnRateToggle").addEventListener("change", (e) => {
+            ProfileState.useReturnRate = e.target.checked;
+            this.renderGoalControls();
+          });
+
+          // Profile Assumptions
+          document.getElementById("btnEditProfile").addEventListener("click", () => {
+            document.getElementById("profIncome").value = ProfileState.profile.monthlyIncome;
+            document.getElementById("profExpenses").value = ProfileState.profile.monthlyExpenses;
+            document.getElementById("profCommitments").value = ProfileState.profile.existingCommitments;
+            document.getElementById("profTotalSavings").value = ProfileState.profile.totalCurrentSavings;
+            document.getElementById("profEmergency").value = ProfileState.profile.emergencyReserve;
+            this.openModal("modalEditProfile");
+          });
+          document.getElementById("editProfileForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            ProfileState.profile = {
+              monthlyIncome: Math.max(0, Number(document.getElementById("profIncome").value) || 0),
+              monthlyExpenses: Math.max(0, Number(document.getElementById("profExpenses").value) || 0),
+              existingCommitments: Math.max(0, Number(document.getElementById("profCommitments").value) || 0),
+              totalCurrentSavings: Math.max(0, Number(document.getElementById("profTotalSavings").value) || 0),
+              emergencyReserve: Math.max(0, Number(document.getElementById("profEmergency").value) || 0)
+            };
+            ProfileState.persist();
+            this.closeModal("modalEditProfile");
+            this.renderAll();
+            this.toast("Profile assumptions updated.", "success");
+          });
+          document.getElementById("btnRestoreProfile").addEventListener("click", () => {
+            ProfileState.profile = deepClone(SampleData.defaultProfile);
+            ProfileState.persist();
+            this.renderAll();
+            this.toast("Default MoneyTrack sample profile restored.", "info");
+          });
+
+          // Recommendations Actions
+          document.getElementById("recommendationsGrid").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-rec-action]");
+            if (!btn) return;
+            const action = btn.dataset.recAction;
+            if (action === "trimOptional") {
+              ProfileState.expenses.forEach(x => {
+                if (x.tag === "Optional") x.amount = Math.round((x.amount * 0.75) / 500) * 500;
+              });
+              this.toast("Trimmed Optional expense items by 25%.", "success");
+            } else if (action === "matchRequired") {
+              const ev = FinancialEngine.evaluateCurrentPlan();
+              ProfileState.plannedMonthly = ev.requiredMonthly;
+              this.toast(`Planned contribution matched to ${formatINR(ev.requiredMonthly)}/mo.`, "success");
+            } else if (action === "extendDate") {
+              ProfileState.targetDate = btn.dataset.recVal;
+              this.toast(`Target date extended to ${formatMonthLabel(ProfileState.targetDate)}.`, "success");
+            }
+            this.renderAll();
+          });
+
+          // What-If Compare Actions
+          document.getElementById("btnAddWhatIf").addEventListener("click", () => {
+            document.getElementById("whatIfModalTitle").textContent = "Add What-If Version";
+            document.getElementById("whatIfEditId").value = "";
+            document.getElementById("wiName").value = "";
+            document.getElementById("wiBudget").value = ProfileState.getEffectiveBudget();
+            document.getElementById("wiSavings").value = ProfileState.goalSavings;
+            document.getElementById("wiDate").value = ProfileState.targetDate;
+            document.getElementById("wiMonthly").value = ProfileState.plannedMonthly;
+            this.openModal("modalWhatIf");
+          });
+          document.getElementById("btnSnapshotActive").addEventListener("click", () => {
+            const list = ProfileState.getComparisons(ProfileState.activeScenarioId);
+            list.push({
+              id: `wi-${Date.now()}`,
+              name: `Active Snapshot (${formatMonthLabel(ProfileState.targetDate)})`,
+              budget: ProfileState.getEffectiveBudget(),
+              goalSavings: ProfileState.goalSavings,
+              targetDate: ProfileState.targetDate,
+              plannedMonthly: ProfileState.plannedMonthly
+            });
+            ProfileState.persist();
+            this.renderCompare();
+            this.toast("Current active plan added to comparison.", "success");
+          });
+          document.getElementById("whatIfForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const list = ProfileState.getComparisons(ProfileState.activeScenarioId);
+            const editId = document.getElementById("whatIfEditId").value;
+            const item = {
+              id: editId || `wi-${Date.now()}`,
+              name: document.getElementById("wiName").value.trim(),
+              budget: Math.max(0, Number(document.getElementById("wiBudget").value) || 0),
+              goalSavings: Math.max(0, Number(document.getElementById("wiSavings").value) || 0),
+              targetDate: document.getElementById("wiDate").value,
+              plannedMonthly: Math.max(0, Number(document.getElementById("wiMonthly").value) || 0)
+            };
+            if (editId) {
+              const i = list.findIndex(x => x.id === editId);
+              if (i >= 0) list[i] = item;
+            } else { list.push(item); }
+            ProfileState.persist();
+            this.closeModal("modalWhatIf");
+            this.renderCompare();
+            this.toast("What-If version saved.", "success");
+          });
+          document.getElementById("compareTableBody").addEventListener("click", (e) => {
+            const list = ProfileState.getComparisons(ProfileState.activeScenarioId);
+            const loadBtn = e.target.closest("[data-wi-load]");
+            const editBtn = e.target.closest("[data-wi-edit]");
+            const delBtn = e.target.closest("[data-wi-del]");
+            if (loadBtn) {
+              const v = list.find(x => x.id === loadBtn.dataset.wiLoad);
+              if (!v) return;
+              ProfileState.syncBudget = false;
+              ProfileState.targetBudget = v.budget;
+              ProfileState.goalSavings = v.goalSavings;
+              ProfileState.targetDate = v.targetDate;
+              ProfileState.plannedMonthly = v.plannedMonthly;
+              this.switchTab("customize");
+              this.toast(`Loaded "${v.name}" into Planner.`, "success");
+            } else if (editBtn) {
+              const v = list.find(x => x.id === editBtn.dataset.wiEdit);
+              if (!v) return;
+              document.getElementById("whatIfModalTitle").textContent = "Edit What-If Version";
+              document.getElementById("whatIfEditId").value = v.id;
+              document.getElementById("wiName").value = v.name;
+              document.getElementById("wiBudget").value = v.budget;
+              document.getElementById("wiSavings").value = v.goalSavings;
+              document.getElementById("wiDate").value = v.targetDate;
+              document.getElementById("wiMonthly").value = v.plannedMonthly;
+              this.openModal("modalWhatIf");
+            } else if (delBtn) {
+              const idx = list.findIndex(x => x.id === delBtn.dataset.wiDel);
+              if (idx >= 0) list.splice(idx, 1);
+              ProfileState.persist();
+              this.renderCompare();
+            }
+          });
+
+          // Saved Plans Actions
+          document.getElementById("savedPlansGrid").addEventListener("click", (e) => {
+            const openBtn = e.target.closest("[data-saved-open]");
+            const dupBtn = e.target.closest("[data-saved-dup]");
+            const delBtn = e.target.closest("[data-saved-del]");
+            if (openBtn) {
+              const p = ProfileState.savedPlans.find(x => x.id === openBtn.dataset.savedOpen);
+              if (!p) return;
+              ProfileState.activeScenarioId = p.scenarioId || "marriage";
+              ProfileState.editingSavedId = p.id;
+              ProfileState.expenses = deepClone(p.expenses || []);
+              ProfileState.syncBudget = false;
+              ProfileState.targetBudget = p.targetBudget;
+              ProfileState.goalSavings = p.goalSavings;
+              ProfileState.targetDate = p.targetDate;
+              ProfileState.plannedMonthly = p.plannedMonthly;
+              ProfileState.useReturnRate = !!p.useReturnRate;
+              this.switchTab("customize");
+              this.toast(`Opened "${p.name}" in Planner.`, "info");
+            } else if (dupBtn) {
+              const p = ProfileState.savedPlans.find(x => x.id === dupBtn.dataset.savedDup);
+              if (!p) return;
+              const copy = deepClone(p);
+              copy.id = `saved-${Date.now()}`;
+              copy.name = `${p.name} (Copy)`;
+              ProfileState.savedPlans.unshift(copy);
+              ProfileState.persist();
+              this.renderAll();
+              this.toast("Duplicated saved plan.", "success");
+            } else if (delBtn) {
+              ProfileState.savedPlans = ProfileState.savedPlans.filter(x => x.id !== delBtn.dataset.savedDel);
+              if (ProfileState.editingSavedId === delBtn.dataset.savedDel) ProfileState.editingSavedId = null;
+              ProfileState.persist();
+              this.renderAll();
+              this.toast("Deleted saved plan.", "info");
+            }
+          });
+
+          // Resize handling
+          let resizeTimer;
+          window.addEventListener("resize", () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+              this.positionSlidingThumb();
+              if (ProfileState.activeTab === "analysis") this.renderAnalysis();
+              if (ProfileState.activeTab === "compare") this.renderCompare();
+            }, 120);
+          });
+        }
+      };
+
+      UIController.bindEvents();
+      UIController.renderAll();
+    })();
+  </script>
+</body>
+</html>

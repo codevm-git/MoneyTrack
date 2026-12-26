@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     icon TEXT NOT NULL DEFAULT 'bank',
     is_default INTEGER NOT NULL DEFAULT 0,
     savings_goal_id INTEGER,
+    is_protected_emergency INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE,
     FOREIGN KEY (savings_goal_id) REFERENCES savings_goals(id) ON DELETE SET NULL
@@ -54,6 +55,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer')),
     type_tag TEXT NOT NULL DEFAULT 'necessary' CHECK(type_tag IN ('necessary', 'optional', 'savings', 'debt')),
     amount_paise INTEGER NOT NULL CHECK(amount_paise > 0),
+    source TEXT NOT NULL DEFAULT 'manual' CHECK(source IN ('manual', 'csv_import', 'external_sync')),
+    external_hash TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL,
@@ -169,3 +172,112 @@ CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);
 CREATE INDEX IF NOT EXISTS idx_budgets_lookup ON budgets(profile_id, month_year);
 CREATE INDEX IF NOT EXISTS idx_goals_profile ON savings_goals(profile_id);
 CREATE INDEX IF NOT EXISTS idx_calendar_date ON calendar_events(profile_id, due_date);
+
+-- ==============================================================================
+-- Life Scenario Planner Tables (Strict Read-Only Isolation from Ledger)
+-- All monetary amounts stored as integer paise (1 INR = 100 paise).
+-- ==============================================================================
+
+-- 12. Recurring Commitments (EMIs, Insurance, Fixed Recurring Outflows)
+CREATE TABLE IF NOT EXISTS recurring_commitments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('emi', 'insurance', 'recurring')),
+    monthly_amount_paise INTEGER NOT NULL CHECK(monthly_amount_paise > 0),
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- 13. Per-User Planner Settings & Temporary Stress-Test Overrides
+CREATE TABLE IF NOT EXISTS user_planner_settings (
+    profile_id INTEGER PRIMARY KEY,
+    emergency_reserve_override_paise INTEGER,
+    income_override_paise INTEGER,
+    expense_override_paise INTEGER,
+    annual_return_bps INTEGER NOT NULL DEFAULT 600 CHECK(annual_return_bps >= 0 AND annual_return_bps <= 5000),
+    privacy_mask INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- 14. Scenario Templates Catalog (9 System INR Presets + Custom + User Templates)
+CREATE TABLE IF NOT EXISTS scenario_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER,
+    slug TEXT NOT NULL,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT 'custom',
+    description TEXT NOT NULL DEFAULT '',
+    default_expenses_json TEXT NOT NULL DEFAULT '[]',
+    is_system INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(slug),
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- 15. Active Planner Drafts (Debounced Server-Side Auto-Save)
+CREATE TABLE IF NOT EXISTS planner_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    scenario_slug TEXT NOT NULL,
+    editing_saved_plan_id INTEGER,
+    expenses_json TEXT NOT NULL DEFAULT '[]',
+    sync_budget INTEGER NOT NULL DEFAULT 1,
+    target_budget_paise INTEGER NOT NULL DEFAULT 0 CHECK(target_budget_paise >= 0),
+    target_date TEXT NOT NULL,
+    goal_savings_paise INTEGER NOT NULL DEFAULT 0 CHECK(goal_savings_paise >= 0),
+    planned_monthly_paise INTEGER NOT NULL DEFAULT 0 CHECK(planned_monthly_paise >= 0),
+    use_return_rate INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(profile_id, scenario_slug),
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- 16. Saved Life Scenario Plans (Independent of Real Accounts & Transactions)
+CREATE TABLE IF NOT EXISTS saved_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    scenario_slug TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    expenses_json TEXT NOT NULL DEFAULT '[]',
+    target_budget_paise INTEGER NOT NULL DEFAULT 0 CHECK(target_budget_paise >= 0),
+    goal_savings_paise INTEGER NOT NULL DEFAULT 0 CHECK(goal_savings_paise >= 0),
+    target_date TEXT NOT NULL,
+    planned_monthly_paise INTEGER NOT NULL DEFAULT 0 CHECK(planned_monthly_paise >= 0),
+    use_return_rate INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'achieved', 'archived')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- 17. What-If Comparison Versions
+CREATE TABLE IF NOT EXISTS what_if_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    scenario_slug TEXT NOT NULL,
+    name TEXT NOT NULL,
+    budget_paise INTEGER NOT NULL DEFAULT 0 CHECK(budget_paise >= 0),
+    goal_savings_paise INTEGER NOT NULL DEFAULT 0 CHECK(goal_savings_paise >= 0),
+    target_date TEXT NOT NULL,
+    planned_monthly_paise INTEGER NOT NULL DEFAULT 0 CHECK(planned_monthly_paise >= 0),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES user_profiles(id) ON DELETE CASCADE
+);
+
+-- Planner Indexes (idx_tx_external_hash created in connection.py after ALTER TABLE migration)
+CREATE INDEX IF NOT EXISTS idx_commitments_profile ON recurring_commitments(profile_id, active);
+CREATE INDEX IF NOT EXISTS idx_templates_profile ON scenario_templates(profile_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_drafts_profile ON planner_drafts(profile_id, scenario_slug);
+CREATE INDEX IF NOT EXISTS idx_saved_plans_profile ON saved_plans(profile_id, status);
+CREATE INDEX IF NOT EXISTS idx_what_if_lookup ON what_if_versions(profile_id, scenario_slug, sort_order);
