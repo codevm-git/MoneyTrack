@@ -743,6 +743,9 @@ const MoneyTrackApp = {
 
   // Navigation
   navigateTo: function(viewId) {
+    if (viewId !== 'simulator' && window.LifeScenarioPlanner) {
+      LifeScenarioPlanner.closeAllModals();
+    }
     this.showInAppLoader();
     this.state.currentTab = viewId;
     this.updatePrivacyToggleVisibility(viewId);
@@ -3276,6 +3279,10 @@ const MoneyTrackApp = {
       b.classList.remove('text-brand-600', 'dark:text-brand-400', 'border-brand-600');
       b.classList.add('text-slate-400', 'border-transparent');
     });
+
+    if (tab !== 'planner' && window.LifeScenarioPlanner) {
+      LifeScenarioPlanner.closeAllModals();
+    }
 
     if (tab === 'planner') {
       if (plannerPanel) plannerPanel.classList.remove('hidden');

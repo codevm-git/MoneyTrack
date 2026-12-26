@@ -3,7 +3,8 @@
    Extends MoneyTrack brand green (#16A34A), rounded-2xl cards, light/dark themes
    ========================================================================== */
 
-.mt-lsp {
+.mt-lsp,
+.lsp-modal-backdrop {
   --lsp-brand-50: #f0fdf4;
   --lsp-brand-100: #dcfce7;
   --lsp-brand-200: #bbf7d0;
@@ -35,12 +36,15 @@
   --lsp-info-text: #1d4ed8;
   --lsp-info-bg: #eff6ff;
   --lsp-info-border: #bfdbfe;
+}
 
+.mt-lsp {
   color: var(--lsp-text);
   padding-bottom: 84px; /* space for docked action bar */
 }
 
-html.dark .mt-lsp {
+html.dark .mt-lsp,
+html.dark .lsp-modal-backdrop {
   --lsp-brand-50: rgba(22, 163, 74, 0.14);
   --lsp-brand-100: rgba(22, 163, 74, 0.24);
   --lsp-brand-200: rgba(34, 197, 94, 0.35);
@@ -557,27 +561,34 @@ html.dark .mt-lsp {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(15, 23, 42, 0.6);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.45);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .lsp-modal-backdrop.hidden { display: none; }
 
 .lsp-modal {
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  width: min(28rem, 100%);
   max-width: 28rem; /* max-w-md */
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  overflow: hidden;
   border-radius: 16px; /* rounded-2xl */
   background: #ffffff;
   border: 1px solid #e5e7eb;
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
-  padding: 24px;
+  padding: 0;
   color: #0f172a;
   animation: modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -589,7 +600,140 @@ html.dark .lsp-modal {
   color: #f8fafc;
 }
 
-.lsp-modal-lg { max-width: 42rem; /* max-w-2xl */ }
+.lsp-modal-lg {
+  width: min(42rem, 100%);
+  max-width: 42rem; /* max-w-2xl */
+}
+
+.lsp-modal-sheet {
+  width: min(640px, 100%);
+  max-width: 640px;
+}
+
+.lsp-modal-header,
+.lsp-sheet-header,
+.lsp-modal-footer,
+.lsp-sheet-footer {
+  flex: 0 0 auto;
+  background: #ffffff;
+}
+
+.lsp-modal-header,
+.lsp-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.lsp-modal-header > div,
+.lsp-sheet-header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lsp-modal-footer,
+.lsp-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 24px 16px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.lsp-modal-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lsp-modal-body,
+.lsp-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.lsp-modal-body {
+  padding: 16px 24px;
+}
+
+.lsp-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 20px;
+}
+
+.lsp-modal-body::-webkit-scrollbar,
+.lsp-sheet-body::-webkit-scrollbar { width: 8px; }
+.lsp-sheet-body::-webkit-scrollbar-track,
+.lsp-modal-body::-webkit-scrollbar-track { background: transparent; }
+.lsp-modal-body::-webkit-scrollbar-thumb,
+.lsp-sheet-body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.lsp-modal .lsp-input,
+.lsp-modal .lsp-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html.dark .lsp-modal-header,
+html.dark .lsp-sheet-header,
+html.dark .lsp-modal-footer,
+html.dark .lsp-sheet-footer {
+  background: #020617;
+  border-color: #1e293b;
+}
+
+html.dark .lsp-modal-body,
+html.dark .lsp-sheet-body {
+  scrollbar-color: #334155 transparent;
+}
+
+html.dark .lsp-modal-body::-webkit-scrollbar-thumb,
+html.dark .lsp-sheet-body::-webkit-scrollbar-thumb { background: #334155; }
+
+body.lsp-modal-scroll-lock {
+  overflow: hidden;
+}
+
+body.lsp-modal-scroll-lock #main-app-shell > .h-screen {
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .lsp-modal-backdrop { padding: 8px; }
+
+  .lsp-modal {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+
+  .lsp-modal-header,
+  .lsp-sheet-header { padding: 16px 16px 12px; }
+
+  .lsp-modal-body { padding: 14px 16px; }
+
+  .lsp-modal-footer,
+  .lsp-sheet-footer { padding: 12px 16px 14px; }
+
+  .lsp-sheet-body { padding: 14px 16px 16px; }
+}
 
 .lsp-modal .lsp-input,
 .lsp-modal .lsp-select {

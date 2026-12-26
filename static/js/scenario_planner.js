@@ -165,13 +165,24 @@
       this.state.keyBound = true;
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          document.querySelectorAll('.lsp-modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+          const openModals = document.querySelectorAll('.lsp-modal-backdrop:not(.hidden)');
+          const topModal = openModals[openModals.length - 1];
+          if (topModal && topModal.id) this.closeModal(topModal.id);
+        }
+      });
+    },
+
+    mountModals() {
+      document.querySelectorAll('.lsp-modal-backdrop').forEach((modal) => {
+        if (modal.parentElement !== document.body) {
+          document.body.appendChild(modal);
         }
       });
     },
 
     async init(forceReload) {
       this.bindGlobalKeys();
+      this.mountModals();
       if (this.state.initialized && !forceReload) {
         await this.refreshProfile();
         this.renderActiveTab();
@@ -854,7 +865,7 @@
               {
                 label: 'Milestone Target',
                 data: ms.map((m) => paiseToRupees(m.target_paise)),
-                backgroundColor: isDark() ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.12)',
+                backgroundColor: '#3b82f6',
                 borderRadius: 6
               },
               {
@@ -1161,7 +1172,7 @@
       document.getElementById('lsp-wi-savings').value = existing ? paiseToRupees(existing.goal_savings_paise) : 0;
       document.getElementById('lsp-wi-date').value = existing ? existing.target_date : addMonthsYM(18);
       document.getElementById('lsp-wi-monthly').value = existing ? paiseToRupees(existing.planned_monthly_paise) : 20000;
-      modal.classList.remove('hidden');
+      this.openModal(modal.id);
     },
 
     async submitWhatIf(e) {
@@ -1285,7 +1296,7 @@
       document.getElementById('lsp-save-desc').value = existing ? existing.description : '';
       document.getElementById('lsp-save-update-row').classList.toggle('hidden', !existing);
       document.getElementById('lsp-save-overwrite').checked = Boolean(existing);
-      document.getElementById('lsp-modal-save').classList.remove('hidden');
+      this.openModal('lsp-modal-save');
     },
 
     async submitSavePlan(e) {
@@ -1408,6 +1419,28 @@
     closeModal(id) {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
+      this.syncModalScrollLock();
+    },
+
+    openModal(id) {
+      this.mountModals();
+      const el = document.getElementById(id);
+      if (!el) return;
+      document.body.appendChild(el);
+      el.classList.remove('hidden');
+      this.syncModalScrollLock();
+    },
+
+    closeAllModals() {
+      document.querySelectorAll('.lsp-modal-backdrop:not(.hidden)').forEach((modal) => {
+        modal.classList.add('hidden');
+      });
+      this.syncModalScrollLock();
+    },
+
+    syncModalScrollLock() {
+      const locked = Boolean(document.querySelector('.lsp-modal-backdrop:not(.hidden)'));
+      document.body.classList.toggle('lsp-modal-scroll-lock', locked);
     },
 
     backdropClose(e, id) {
@@ -1418,7 +1451,7 @@
       document.getElementById('lsp-custom-name').value = '';
       document.getElementById('lsp-custom-desc').value = '';
       document.getElementById('lsp-custom-amount').value = 150000;
-      document.getElementById('lsp-modal-custom').classList.remove('hidden');
+      this.openModal('lsp-modal-custom');
     },
 
     async submitCustomScenario(e) {
@@ -1448,6 +1481,7 @@
     },
 
     async openAssumptionsModal() {
+      this.mountModals();
       await Promise.all([this.refreshProfile(), this.loadCommitments()]);
       const s = this.state.profile.settings || {};
       document.getElementById('lsp-ov-income').value = s.income_override_paise != null ? paiseToRupees(s.income_override_paise) : '';
@@ -1456,7 +1490,7 @@
       document.getElementById('lsp-ov-return-pct').value = ((s.annual_return_bps || 600) / 100).toFixed(2);
       this.renderEmergencyAccounts();
       this.renderCommitments();
-      document.getElementById('lsp-modal-assumptions').classList.remove('hidden');
+      this.openModal('lsp-modal-assumptions');
     },
 
     async submitAssumptions(e) {
@@ -1511,12 +1545,12 @@
         return;
       }
       container.innerHTML = eligible.map((a) => `
-        <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs cursor-pointer" style="background: var(--lsp-subtle); border-color: var(--lsp-border);">
-          <div>
-            <span class="font-semibold">${esc(a.name)}</span>
-            <span class="ml-2 num" style="color: var(--lsp-muted);">${this.fmt(a.balance_paise)}</span>
+        <label class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border text-xs cursor-pointer" style="background: var(--lsp-subtle); border-color: var(--lsp-border);">
+          <div class="min-w-0 flex-1">
+            <span class="font-semibold break-words">${esc(a.name)}</span>
+            <span class="ml-2 num whitespace-nowrap" style="color: var(--lsp-muted);">${this.fmt(a.balance_paise)}</span>
           </div>
-          <input type="checkbox" ${a.is_protected_emergency ? 'checked' : ''} onchange="LifeScenarioPlanner.toggleEmergencyAccount(${a.id}, this.checked)" class="w-4 h-4 accent-green-600">
+          <input type="checkbox" ${a.is_protected_emergency ? 'checked' : ''} onchange="LifeScenarioPlanner.toggleEmergencyAccount(${a.id}, this.checked)" class="w-4 h-4 accent-green-600 shrink-0">
         </label>
       `).join('');
     },
@@ -1551,14 +1585,14 @@
         return;
       }
       el.innerHTML = this.state.commitments.map((c) => `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs" style="background: var(--lsp-subtle); border-color: var(--lsp-border);">
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border text-xs" style="background: var(--lsp-subtle); border-color: var(--lsp-border);">
           <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" ${c.active ? 'checked' : ''} onchange="LifeScenarioPlanner.toggleCommitment(${c.id}, this.checked)" class="w-3.5 h-3.5 accent-green-600">
-            <span class="font-semibold truncate ${c.active ? '' : 'line-through opacity-60'}">${esc(c.name)}</span>
-            <span class="lsp-badge badge-neutral">${esc(c.kind.toUpperCase())}</span>
+            <input type="checkbox" ${c.active ? 'checked' : ''} onchange="LifeScenarioPlanner.toggleCommitment(${c.id}, this.checked)" class="w-3.5 h-3.5 accent-green-600 shrink-0">
+            <span class="font-semibold break-words ${c.active ? '' : 'line-through opacity-60'}">${esc(c.name)}</span>
+            <span class="lsp-badge badge-neutral shrink-0">${esc(c.kind.toUpperCase())}</span>
           </label>
-          <span class="num font-semibold">${this.fmt(c.monthly_amount_paise)}/mo</span>
-          <button type="button" onclick="LifeScenarioPlanner.deleteCommitment(${c.id})" class="lsp-btn-danger px-2 py-0.5 text-[11px]">&times;</button>
+          <span class="num font-semibold whitespace-nowrap">${this.fmt(c.monthly_amount_paise)}/mo</span>
+          <button type="button" onclick="LifeScenarioPlanner.deleteCommitment(${c.id})" class="lsp-btn-danger px-2 py-0.5 text-[11px] shrink-0">&times;</button>
         </div>
       `).join('');
     },
@@ -1624,7 +1658,7 @@
         sel.innerHTML = accs.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
       }
       document.getElementById('lsp-csv-preview').classList.add('hidden');
-      document.getElementById('lsp-modal-csv').classList.remove('hidden');
+      this.openModal('lsp-modal-csv');
     },
 
     onCsvFileSelected(e) {

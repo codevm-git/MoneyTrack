@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.16-beta] - 2026-12-26
+
+### Fixed
+- **Assumptions dialog stays in the viewport (`templates/components/planner/life_scenario_planner.html`, `static/css/planner.css`, `static/js/scenario_planner.js`, `static/js/app.js`):** The Life Scenario Planner “Assumptions, Commitments & Emergency Reserve” dialog no longer grows past the screen. The header and Save/Cancel footer stay visible, and only the form body scrolls. The dialog is mounted on `document.body` so the planner view’s fade transform cannot trap it. Opening it locks background scrolling; Escape, the backdrop, Cancel, save, switching away from the planner tab, and leaving Financial Planner all close it and restore scrolling. Long account and commitment names wrap without horizontal overflow on desktop and phone widths.
+- **All Financial Planner dialogs are viewport responsive:** The Custom Scenario, Assumptions, CSV Import, What-If Add/Edit, and Save Plan dialogs now share bounded sizing, fixed headers/footers, independently scrolling bodies, scroll locking, and safe stacking/navigation behavior. The Quick What-If Simulator and Check Before You Buy remain inline workspaces; no calculation or data workflows changed.
+
+---
+
 ## [0.8.15-beta] - 2026-12-26
 
 ### Added
