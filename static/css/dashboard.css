@@ -5,7 +5,7 @@
    ========================================================================== */
 
 :root {
-  --mt-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mt-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mt-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --mt-radius-sm: 8px;
@@ -46,12 +46,12 @@
 }
 
 html.dark {
-  --mt-bg-card: #0f1729;
+  --mt-bg-card: #020617;
   --mt-bg-subtle: rgba(148, 163, 184, 0.08);
   --mt-bg-hover: rgba(148, 163, 184, 0.14);
   --mt-bg-tooltip: #152036;
 
-  --mt-border: rgba(148, 163, 184, 0.11);
+  --mt-border: #1e293b;
   --mt-border-strong: rgba(148, 163, 184, 0.22);
   --mt-grid-line: rgba(148, 163, 184, 0.09);
 
@@ -101,7 +101,7 @@ html.dark {
 .mt-dash h2, .mt-dash h3, .mt-dash p { margin: 0; }
 .mt-dash .hidden { display: none !important; }
 .mt-dash .mt-tabular { font-variant-numeric: tabular-nums lining-nums; }
-.mt-dash .mt-muted-line { font-size: 12.5px; color: var(--mt-text-muted); }
+.mt-dash .mt-muted-line { font-size: 12px; color: var(--mt-text-muted); line-height: 1.45; }
 
 /* Status Dot */
 .mt-dash .mt-status-dot {
@@ -147,10 +147,10 @@ html.dark {
   flex-wrap: wrap;
 }
 .mt-dash .mt-overview-head h2 {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
   color: var(--mt-text-primary);
 }
 
@@ -376,12 +376,13 @@ html.dark {
   margin-bottom: 22px;
 }
 .mt-dash .mt-card-head h3 {
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   color: var(--mt-text-primary);
 }
-.mt-dash .mt-card-sub { font-size: 12.5px; color: var(--mt-text-muted); margin-top: 3px; line-height: 1.4; }
+.mt-dash .mt-card-sub { font-size: 12px; color: var(--mt-text-muted); margin-top: 2px; line-height: 1.45; }
 
 /* 3. KPI Cards */
 .mt-dash .mt-kpi-grid {
@@ -406,12 +407,12 @@ html.dark {
   justify-content: space-between;
   gap: 8px;
 }
-.mt-dash .mt-kpi-label { font-size: 12px; font-weight: 500; color: var(--mt-text-muted); }
+.mt-dash .mt-kpi-label { font-size: 12px; font-weight: 600; color: var(--mt-text-muted); }
 .mt-dash .mt-kpi-value {
   font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--mt-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -456,8 +457,8 @@ html.dark {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--mt-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -478,10 +479,10 @@ html.dark {
   margin-bottom: 2px;
 }
 .mt-dash .mt-chart-headline {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--mt-text-primary);
 }
 .mt-dash .mt-chart-controls {
@@ -586,7 +587,7 @@ html.dark {
 }
 .mt-dash .mt-tooltip-row__dot { width: 6px; height: 6px; border-radius: 50%; }
 .mt-dash .mt-tooltip-row__val {
-  font-weight: 650;
+  font-weight: 700;
   color: var(--mt-text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -613,8 +614,8 @@ html.dark {
 .mt-dash .mt-chart-stat-item { display: flex; flex-direction: column; gap: 2px; }
 .mt-dash .mt-chart-stat-item span { font-size: 11px; color: var(--mt-text-muted); }
 .mt-dash .mt-chart-stat-item strong {
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--mt-text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -637,9 +638,9 @@ html.dark {
 }
 .mt-dash .mt-health-score-row { display: flex; align-items: baseline; gap: 6px; }
 .mt-dash .mt-health-score {
-  font-size: 44px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
   line-height: 1;
   color: var(--mt-text-primary);
 }
@@ -689,7 +690,7 @@ html.dark {
   gap: 12px;
   flex-wrap: wrap;
 }
-.mt-dash .mt-breakdown-head h3 { font-size: 14px; font-weight: 650; color: var(--mt-text-primary); }
+.mt-dash .mt-breakdown-head h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; color: var(--mt-text-primary); }
 .mt-dash .mt-breakdown-hero {
   display: flex;
   align-items: flex-start;
@@ -697,10 +698,10 @@ html.dark {
   gap: 10px;
 }
 .mt-dash .mt-breakdown-total {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--mt-text-primary);
 }
 .mt-dash .mt-breakdown-caption { font-size: 12px; color: var(--mt-text-muted); margin-top: 3px; }
@@ -767,8 +768,8 @@ html.dark {
 .mt-dash .mt-cat-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mt-dash .mt-cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .mt-dash .mt-cat-name {
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--mt-text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -795,7 +796,7 @@ html.dark {
   font-size: 12.5px;
   white-space: nowrap;
 }
-.mt-dash .mt-cat-amount { font-weight: 650; color: var(--mt-text-primary); }
+.mt-dash .mt-cat-amount { font-weight: 700; color: var(--mt-text-primary); }
 .mt-dash .mt-cat-pct { font-size: 11px; color: var(--mt-text-muted); width: 32px; text-align: right; }
 
 .mt-dash .mt-insight-line {
@@ -848,7 +849,7 @@ html.dark {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.mt-dash .mt-list-item__nums strong { color: var(--mt-text-primary); font-weight: 650; }
+.mt-dash .mt-list-item__nums strong { color: var(--mt-text-primary); font-weight: 700; }
 .mt-dash .mt-list-item__meta {
   display: flex;
   justify-content: space-between;
@@ -948,7 +949,7 @@ html.dark {
   flex-wrap: wrap;
 }
 .mt-dash .mt-tx-row__right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.mt-dash .mt-tx-amount { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mt-dash .mt-tx-amount { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mt-dash .mt-tx-amount--income { color: var(--mt-brand); }
 .mt-dash .mt-tx-amount--expense { color: var(--mt-text-primary); }
 .mt-dash .mt-tx-amount--transfer { color: var(--mt-sky); }

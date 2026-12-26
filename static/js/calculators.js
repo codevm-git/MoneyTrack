@@ -270,8 +270,13 @@
         app.state.calcCharts.emi = null;
       }
 
-      const isDark = document.documentElement.classList.contains('dark');
-      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const chartTheme = typeof app.getChartTheme === 'function' ? app.getChartTheme() : {
+        isDark: document.documentElement.classList.contains('dark'),
+        textColor: document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b',
+        surfaceBg: document.documentElement.classList.contains('dark') ? '#020617' : '#ffffff',
+        tooltip: {}
+      };
+      const textColor = chartTheme.textColor;
       const curr = getCurrency();
       const p = res.principal || 0;
       const i = res.total_interest || 0;
@@ -283,7 +288,7 @@
           datasets: [{
             data: [p, i],
             backgroundColor: ['#16a34a', '#f59e0b'],
-            borderColor: isDark ? '#0f172a' : '#ffffff',
+            borderColor: chartTheme.surfaceBg,
             borderWidth: 2
           }]
         },
@@ -303,6 +308,7 @@
               }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: function(item) {
                   const total = p + i;
@@ -382,9 +388,15 @@
         app.state.calcCharts.ci = null;
       }
 
-      const isDark = document.documentElement.classList.contains('dark');
-      const textColor = isDark ? '#94a3b8' : '#64748b';
-      const gridColor = isDark ? 'rgba(51, 65, 85, 0.3)' : 'rgba(226, 232, 240, 0.7)';
+      const chartTheme = typeof app.getChartTheme === 'function' ? app.getChartTheme() : {
+        isDark: document.documentElement.classList.contains('dark'),
+        textColor: document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b',
+        gridColor: document.documentElement.classList.contains('dark') ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+        tooltip: {}
+      };
+      const isDark = chartTheme.isDark;
+      const textColor = chartTheme.textColor;
+      const gridColor = chartTheme.gridColor;
       const curr = getCurrency();
 
       const schedule = res.yearly_schedule || [];
@@ -429,6 +441,7 @@
               labels: { boxWidth: 10, padding: 10, color: textColor, font: { size: 11 } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: item => ` ${item.dataset.label}: ${curr}${item.parsed.y.toLocaleString()}`
               }
@@ -511,9 +524,15 @@
         app.state.calcCharts.sip = null;
       }
 
-      const isDark = document.documentElement.classList.contains('dark');
-      const textColor = isDark ? '#94a3b8' : '#64748b';
-      const gridColor = isDark ? 'rgba(51, 65, 85, 0.3)' : 'rgba(226, 232, 240, 0.7)';
+      const chartTheme = typeof app.getChartTheme === 'function' ? app.getChartTheme() : {
+        isDark: document.documentElement.classList.contains('dark'),
+        textColor: document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b',
+        gridColor: document.documentElement.classList.contains('dark') ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+        tooltip: {}
+      };
+      const isDark = chartTheme.isDark;
+      const textColor = chartTheme.textColor;
+      const gridColor = chartTheme.gridColor;
       const curr = getCurrency();
 
       const schedule = res.yearly_schedule || [];
@@ -558,6 +577,7 @@
               labels: { boxWidth: 10, padding: 10, color: textColor, font: { size: 11 } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: item => ` ${item.dataset.label}: ${curr}${item.parsed.y.toLocaleString()}`
               }

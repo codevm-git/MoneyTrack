@@ -1,7 +1,7 @@
 # MoneyTrack — Smart Financial Literacy and Budget Planner for the Public (100% Offline)
 
 [![Offline Ready](https://img.shields.io/badge/Offline-100%25%20Verified-success)](#3-offline--privacy-guarantees)
-[![Release Version](https://img.shields.io/badge/Version-1.3.7%20(Stable)-blue)](#10-version--release-readiness)
+[![Release Version](https://img.shields.io/badge/Version-v1.4.3%20(Stable)-blue)](#10-version--release-readiness)
 
 A self-contained, privacy-first personal finance planner and financial literacy education suite designed for public use. Built using **Python, Flask, SQLite, Jinja2, Tailwind CSS, vanilla JavaScript, and Chart.js**.
 
@@ -230,5 +230,5 @@ Fixed several issues in MoneyTrack, including real-time greeting updates, loadin
 
 ## 10. Version & Release Status
 
-- **Current Version:** `v1.3.7`
+- **Current Version:** `v1.4.3`
 - **Release Status:** **Stable**
