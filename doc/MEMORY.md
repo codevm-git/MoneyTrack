@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Constraint:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/MEMORY.md`  
-**Current Release Version:** `v0.8.14-beta` (Stable Target: `v1.0.0`)  
-**Test Suite Status:** 110/110 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.15-beta` (Stable Target: `v1.0.0`)  
+**Test Suite Status:** 126/126 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
 
 ---
 
@@ -200,6 +200,7 @@ flowchart LR
 - **Phase 14 Milestone Completed:** Analytics & Financial Trends Rebuild — updated `FinancialService.get_analytics_summary()` to return `necessary_optional_trend`, `category_trends`, `what_changed`, `month_options`, and explicit `unclassified` expense handling; rebuilt `#view-analytics` (`templates/components/analytics/analytics_view.html`, `static/js/analytics.js`) with Necessary vs Optional and Expense Distribution 6-month line charts, plain-English What Changed? insights, and dedicated loading/empty/error states (104/104 tests passing).
 - **Phase 15 Milestone Completed:** Full Dashboard UI/UX Replacement, Interaction Fix & Performance Optimization — replaced `#view-dashboard` with the clean, minimal example design system (`static/css/dashboard.css`, `.mt-dash`, zero `backdrop-filter`/blocking entrance animations), **Monotone Cubic Hermite Spline SVG Line Graph** (`Cashflow | Net Worth | Expenses`, `3M | 6M | 12M`, toggleable legends, crosshair scrubbing, cached theme tokens, guarded `ResizeObserver`), inline KPI sparklines, redesigned **Spending Breakdown** (`All | Needs | Wants` proportional bar + ranked rows + hover/click highlighting), dynamic local-time greeting & formatted date, and persistent eye/eye-off privacy masking. Fixed the root cause of unresponsive dashboard controls (`window.MoneyTrackApp = MoneyTrackApp;` export in `static/js/app.js` + direct `_app`/`_data` binding in `static/js/dashboard.js` + `AbortController` on account switches). Removed `Add Income`/`Add Expense`/`Transfer`/`Report`/`Export` buttons from `#view-dashboard` only. Collapsed N+1 SQL queries across `get_accounts()`, `get_ledger_totals()`, `get_spending_breakdown()`, and `get_analytics_summary()` and cached WAL PRAGMA initialization per DB path (empty/default `/api/dashboard` reduced from `87` queries / `84.45ms` down to `48` queries / `57.35ms`; 500-tx DB reduced from `186` → `117` queries, `113.65ms` → `98.19ms`). 105/105 tests passing.
 - **Offline Packaging:** Vendored offline dependencies verified.
+- **Phase 19 Milestone Completed:** Life Scenario Planner full-stack module integrated into `#view-simulator` (with Quick What-If & Check Before You Buy preserved): 6 new SQLite tables + 10 seeded INR templates, pure integer-paise `scenario_engine.py` fixing all 3 prototype flaws, `FinancialDataSource` adapter + CSV bank statement import with SHA-256 deduplication, `/api/planner/*` REST Blueprint, 5-tab UI with 5 bundled Chart.js 4.x charts, debounced draft auto-save, strict read-only isolation from `accounts`/`transactions`, and 126/126 tests passing.
 
 ---
 
