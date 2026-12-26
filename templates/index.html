@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/calendar.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/planner.css') }}">
 </head>
 <body class="bg-gray-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col md:flex-row transition-colors duration-200">
 
@@ -568,13 +569,19 @@
         </div>
 
         <!-- Navigation Tabs for Financial Planner -->
-        <div class="flex border-b border-gray-200 dark:border-slate-800 space-x-6 text-sm font-semibold">
-          <button onclick="MoneyTrackApp.switchSimulatorTab('scenario')" id="sim-tab-btn-scenario" class="pb-3 text-brand-600 dark:text-brand-400 border-b-2 border-brand-600">Try a Financial Scenario</button>
-          <button onclick="MoneyTrackApp.switchSimulatorTab('afford')" id="sim-tab-btn-afford" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300">Check Before You Buy</button>
+        <div class="flex border-b border-gray-200 dark:border-slate-800 space-x-6 text-sm font-semibold overflow-x-auto">
+          <button onclick="MoneyTrackApp.switchSimulatorTab('planner')" id="sim-tab-btn-planner" class="pb-3 text-brand-600 dark:text-brand-400 border-b-2 border-brand-600 whitespace-nowrap">Life Scenario Planner</button>
+          <button onclick="MoneyTrackApp.switchSimulatorTab('scenario')" id="sim-tab-btn-scenario" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Quick What-If Simulator</button>
+          <button onclick="MoneyTrackApp.switchSimulatorTab('afford')" id="sim-tab-btn-afford" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Check Before You Buy</button>
+        </div>
+
+        <!-- TAB 0: LIFE SCENARIO PLANNER (PRIMARY 5-TAB MODULE) -->
+        <div id="sim-panel-planner">
+          {% include 'components/planner/life_scenario_planner.html' %}
         </div>
 
         <!-- TAB A: TRY A FINANCIAL SCENARIO -->
-        <div id="sim-panel-scenario" class="space-y-6">
+        <div id="sim-panel-scenario" class="space-y-6 hidden">
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Controls Form -->
             <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 space-y-4">
@@ -2011,6 +2018,7 @@
   <script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/calculators.js') }}"></script>
   <script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/scenario_planner.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   <script>
     // Fail-safe to guarantee startup loader dismissal under all circumstances

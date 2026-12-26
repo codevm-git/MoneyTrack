@@ -258,9 +258,15 @@
       if (emptyEl) emptyEl.classList.add('hidden');
 
       const cur = data.currency || '₹';
-      const isDark = app.state.theme === 'dark';
-      const gridColor = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(226, 232, 240, 0.8)';
-      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const chartTheme = typeof app.getChartTheme === 'function' ? app.getChartTheme() : {
+        isDark: document.documentElement.classList.contains('dark'),
+        gridColor: document.documentElement.classList.contains('dark') ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+        textColor: document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b',
+        tooltip: {}
+      };
+      const isDark = chartTheme.isDark;
+      const gridColor = chartTheme.gridColor;
+      const textColor = chartTheme.textColor;
       const hasUnclassified = trend.some(m => (m.unclassified || 0) > 0);
 
       const datasets = [
@@ -320,6 +326,7 @@
               labels: { color: textColor, boxWidth: 10, padding: 14, font: { size: 11, weight: '600' } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: function(item) {
                   return ` ${item.dataset.label}: ${formatMoney(cur, item.raw)}`;
@@ -409,9 +416,14 @@
       if (emptyEl) emptyEl.classList.add('hidden');
 
       const cur = data.currency || '₹';
-      const isDark = app.state.theme === 'dark';
-      const gridColor = isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(226, 232, 240, 0.8)';
-      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const chartTheme = typeof app.getChartTheme === 'function' ? app.getChartTheme() : {
+        isDark: document.documentElement.classList.contains('dark'),
+        gridColor: document.documentElement.classList.contains('dark') ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+        textColor: document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b',
+        tooltip: {}
+      };
+      const gridColor = chartTheme.gridColor;
+      const textColor = chartTheme.textColor;
 
       const chartDatasets = activeCats.slice(0, 8).map(cat => ({
         label: cat.name,
@@ -443,6 +455,7 @@
               labels: { color: textColor, boxWidth: 10, padding: 12, font: { size: 11, weight: '600' } }
             },
             tooltip: {
+              ...chartTheme.tooltip,
               callbacks: {
                 label: function(item) {
                   return ` ${item.dataset.label}: ${formatMoney(cur, item.raw)}`;

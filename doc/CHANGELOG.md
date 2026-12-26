@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.16-beta] - 2026-12-26
+
+### Fixed
+- **Assumptions dialog stays in the viewport (`templates/components/planner/life_scenario_planner.html`, `static/css/planner.css`, `static/js/scenario_planner.js`, `static/js/app.js`):** The Life Scenario Planner “Assumptions, Commitments & Emergency Reserve” dialog no longer grows past the screen. The header and Save/Cancel footer stay visible, and only the form body scrolls. The dialog is mounted on `document.body` so the planner view’s fade transform cannot trap it. Opening it locks background scrolling; Escape, the backdrop, Cancel, save, switching away from the planner tab, and leaving Financial Planner all close it and restore scrolling. Long account and commitment names wrap without horizontal overflow on desktop and phone widths.
+- **All Financial Planner dialogs are viewport responsive:** The Custom Scenario, Assumptions, CSV Import, What-If Add/Edit, and Save Plan dialogs now share bounded sizing, fixed headers/footers, independently scrolling bodies, scroll locking, and safe stacking/navigation behavior. The Quick What-If Simulator and Check Before You Buy remain inline workspaces; no calculation or data workflows changed.
+
+---
+
+## [0.8.15-beta] - 2026-12-26
+
+### Added
+- **Life Scenario Planner Module (`app/services/scenario_engine.py`, `financial_data_source.py`, `csv_import_service.py`, `scenario_planner_service.py`, `app/routes/planner_api.py`):**
+  - Converted the standalone HTML prototype (`sample-ui/uiux fix/life_scenario_planner_moneytrack.html`) into a real, offline-first, database-backed 5-tab module mounted inside Financial Planner (`#view-simulator`) while keeping **Quick What-If Simulator** and **Check Before You Buy** intact.
+  - Added 6 normalized SQLite tables (`recurring_commitments`, `user_planner_settings`, `scenario_templates`, `planner_drafts`, `saved_plans`, `what_if_versions`) with `created_at`/`updated_at` timestamps and indexes, plus non-destructive column migrations (`accounts.is_protected_emergency`, `transactions.source`, `transactions.external_hash` with partial unique index for CSV deduplication).
+  - Seeded all 9 INR scenario presets + Custom Scenario into `scenario_templates` in integer paise (zero hardcoded `SampleData` profile or `localStorage` financial records).
+  - Added `FinancialDataSource` adapter interface (`LiveSQLiteDataSource` implemented; `CasPdfDataSource` and `AccountAggregatorDataSource` for Setu/Finvu/OneMoney/Anumati stubbed strictly offline).
+  - Implemented strict **read-only isolation**: drafts, saved plans, what-if versions, and overrides never mutate `accounts` balances or insert into `transactions`.
+  - Fixed all 3 prototype flaws: (1) consistent compounding of starting `goal_savings_paise` in both `required_monthly_savings_paise` and `future_value_series_paise` (and `estimate_months_to_reach`), (2) `use_return_rate` honored across both Analysis and What-If Compare, (3) debounced server-side auto-save of active drafts to `planner_drafts`.
+  - Added safe CSV bank statement import (`POST /api/planner/import/csv`) with `Decimal`-to-paise parsing, dry-run preview, and SHA-256 deduplication.
+  - Built 5-tab UI (`templates/components/planner/life_scenario_planner.html`, `static/css/planner.css`, `static/js/scenario_planner.js`) with 5 locally bundled Chart.js 4.x charts, per-user Privacy Mask, dark/light theme support, collapsible rules drawer, recurring commitments CRUD + Calendar import, docked bottom action bar, and `Escape` modal handling.
+- **Verification:** Added `tests/test_scenario_engine.py` (10 tests) and `tests/test_scenario_planner_api.py` (6 tests); full suite passes **126/126** tests.
+
+---
+
 ## [0.8.14-beta] - 2026-12-25
 
 ### Added

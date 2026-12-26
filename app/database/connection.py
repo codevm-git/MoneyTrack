@@ -44,12 +44,20 @@ def init_db(db_path=None):
         with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
             conn.executescript(f.read())
         
-        # Check if transactions table needs account_id column migration
+        # Check if transactions table needs account_id / source / external_hash column migration
         tx_cols = [c[1] for c in conn.execute("PRAGMA table_info(transactions);").fetchall()]
         if 'account_id' not in tx_cols:
             conn.execute("ALTER TABLE transactions ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;")
         if 'destination_account_id' not in tx_cols:
             conn.execute("ALTER TABLE transactions ADD COLUMN destination_account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;")
+        if 'source' not in tx_cols:
+            conn.execute("ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';")
+        if 'external_hash' not in tx_cols:
+            conn.execute("ALTER TABLE transactions ADD COLUMN external_hash TEXT;")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_external_hash "
+            "ON transactions(profile_id, external_hash) WHERE external_hash IS NOT NULL;"
+        )
 
         # Check if savings_goals needs columns migration
         goal_cols = [c[1] for c in conn.execute("PRAGMA table_info(savings_goals);").fetchall()]
@@ -60,10 +68,12 @@ def init_db(db_path=None):
         if 'description' not in goal_cols:
             conn.execute("ALTER TABLE savings_goals ADD COLUMN description TEXT;")
 
-        # Check if accounts table needs savings_goal_id column migration
+        # Check if accounts table needs savings_goal_id / is_protected_emergency column migration
         acc_cols = [c[1] for c in conn.execute("PRAGMA table_info(accounts);").fetchall()]
         if 'savings_goal_id' not in acc_cols:
             conn.execute("ALTER TABLE accounts ADD COLUMN savings_goal_id INTEGER REFERENCES savings_goals(id) ON DELETE SET NULL;")
+        if 'is_protected_emergency' not in acc_cols:
+            conn.execute("ALTER TABLE accounts ADD COLUMN is_protected_emergency INTEGER NOT NULL DEFAULT 0;")
 
         # Check if calendar_events table needs account_id column migration
         cal_cols = [c[1] for c in conn.execute("PRAGMA table_info(calendar_events);").fetchall()]
@@ -108,6 +118,149 @@ def seed_catalog_data(cursor):
         (7, 'Transfer', 'both', '#6366f1', 'repeat')
     ]
     cursor.executemany("INSERT OR IGNORE INTO categories (id, name, type, color, icon) VALUES (?, ?, ?, ?, ?);", categories)
+    seed_scenario_templates(cursor)
+
+
+def seed_scenario_templates(cursor):
+    """Idempotently seeds the 9 INR life scenario presets + Custom Scenario (in integer paise)."""
+    templates = [
+        (
+            'marriage', 'Marriage Planning', 'marriage',
+            'Plan venue, catering, jewellery, clothing, and guest hospitality without dipping into emergency reserves.',
+            [
+                {'id': 'm1', 'name': 'Venue', 'amount_paise': 22000000, 'tag': 'Essential'},
+                {'id': 'm2', 'name': 'Catering', 'amount_paise': 20000000, 'tag': 'Essential'},
+                {'id': 'm3', 'name': 'Jewellery', 'amount_paise': 15000000, 'tag': 'Optional'},
+                {'id': 'm4', 'name': 'Clothing', 'amount_paise': 8000000, 'tag': 'Essential'},
+                {'id': 'm5', 'name': 'Photography', 'amount_paise': 6500000, 'tag': 'Optional'},
+                {'id': 'm6', 'name': 'Decoration', 'amount_paise': 5500000, 'tag': 'Optional'},
+                {'id': 'm7', 'name': 'Transportation', 'amount_paise': 3000000, 'tag': 'Essential'},
+                {'id': 'm8', 'name': 'Accommodation', 'amount_paise': 3000000, 'tag': 'Essential'},
+                {'id': 'm9', 'name': 'Other expenses', 'amount_paise': 2000000, 'tag': 'Optional'},
+            ],
+            1,
+        ),
+        (
+            'house', 'Buying a House', 'house',
+            'Estimate down payment, stamp duty, registration, legal fees, and interior setup costs.',
+            [
+                {'id': 'h1', 'name': 'Down Payment', 'amount_paise': 120000000, 'tag': 'Essential'},
+                {'id': 'h2', 'name': 'Stamp Duty & Registration', 'amount_paise': 28000000, 'tag': 'Essential'},
+                {'id': 'h3', 'name': 'Legal & Brokerage Fees', 'amount_paise': 8000000, 'tag': 'Essential'},
+                {'id': 'h4', 'name': 'Interiors & Furniture', 'amount_paise': 16000000, 'tag': 'Optional'},
+                {'id': 'h5', 'name': 'Moving & Setup', 'amount_paise': 3000000, 'tag': 'Essential'},
+                {'id': 'h6', 'name': 'Contingency Buffer', 'amount_paise': 5000000, 'tag': 'Optional'},
+            ],
+            2,
+        ),
+        (
+            'car', 'Buying a Car', 'car',
+            'Budget your down payment, road tax, comprehensive insurance, accessories, and initial upkeep.',
+            [
+                {'id': 'c1', 'name': 'Down Payment', 'amount_paise': 28000000, 'tag': 'Essential'},
+                {'id': 'c2', 'name': 'Road Tax & Registration', 'amount_paise': 9500000, 'tag': 'Essential'},
+                {'id': 'c3', 'name': 'Comprehensive Insurance', 'amount_paise': 3500000, 'tag': 'Essential'},
+                {'id': 'c4', 'name': 'Accessories & Extended Warranty', 'amount_paise': 2500000, 'tag': 'Optional'},
+                {'id': 'c5', 'name': 'Initial Maintenance Reserve', 'amount_paise': 1500000, 'tag': 'Optional'},
+            ],
+            3,
+        ),
+        (
+            'education', 'Higher Education', 'education',
+            'Prepare for tuition fees, hostel stay, study materials, relocation, and living allowance.',
+            [
+                {'id': 'e1', 'name': 'Tuition & Admission Fees', 'amount_paise': 38000000, 'tag': 'Essential'},
+                {'id': 'e2', 'name': 'Hostel & Accommodation', 'amount_paise': 12000000, 'tag': 'Essential'},
+                {'id': 'e3', 'name': 'Books & Study Material', 'amount_paise': 2500000, 'tag': 'Essential'},
+                {'id': 'e4', 'name': 'Exam & Visa Fees', 'amount_paise': 3000000, 'tag': 'Essential'},
+                {'id': 'e5', 'name': 'Relocation & Laptop', 'amount_paise': 5500000, 'tag': 'Optional'},
+                {'id': 'e6', 'name': 'Living Allowance Reserve', 'amount_paise': 4000000, 'tag': 'Optional'},
+            ],
+            4,
+        ),
+        (
+            'trip', 'Foreign Trip', 'trip',
+            'Plan flights, stay, visa, local transport, food, sightseeing, and a travel buffer.',
+            [
+                {'id': 't1', 'name': 'Round-Trip Flights', 'amount_paise': 7500000, 'tag': 'Essential'},
+                {'id': 't2', 'name': 'Hotel & Stay', 'amount_paise': 6500000, 'tag': 'Essential'},
+                {'id': 't3', 'name': 'Visa & Travel Insurance', 'amount_paise': 1800000, 'tag': 'Essential'},
+                {'id': 't4', 'name': 'Local Transport', 'amount_paise': 2200000, 'tag': 'Essential'},
+                {'id': 't5', 'name': 'Food & Dining', 'amount_paise': 2800000, 'tag': 'Essential'},
+                {'id': 't6', 'name': 'Activities & Sightseeing', 'amount_paise': 1800000, 'tag': 'Optional'},
+                {'id': 't7', 'name': 'Shopping & Buffer', 'amount_paise': 1400000, 'tag': 'Optional'},
+            ],
+            5,
+        ),
+        (
+            'business', 'Starting a Business', 'business',
+            'Calculate licensing, office deposit, equipment, initial inventory, marketing, and working capital.',
+            [
+                {'id': 'b1', 'name': 'Registration & Licensing', 'amount_paise': 3500000, 'tag': 'Essential'},
+                {'id': 'b2', 'name': 'Office / Lease Deposit', 'amount_paise': 12000000, 'tag': 'Essential'},
+                {'id': 'b3', 'name': 'Equipment & Tech', 'amount_paise': 9500000, 'tag': 'Essential'},
+                {'id': 'b4', 'name': 'Initial Inventory', 'amount_paise': 8000000, 'tag': 'Essential'},
+                {'id': 'b5', 'name': 'Branding & Marketing', 'amount_paise': 4500000, 'tag': 'Optional'},
+                {'id': 'b6', 'name': '3-Month Working Capital', 'amount_paise': 12500000, 'tag': 'Essential'},
+            ],
+            6,
+        ),
+        (
+            'renovation', 'Home Renovation', 'renovation',
+            'Organize civil & electrical work, modular kitchen, flooring, painting, fixtures, and labour buffer.',
+            [
+                {'id': 'r1', 'name': 'Civil & Electrical Work', 'amount_paise': 9000000, 'tag': 'Essential'},
+                {'id': 'r2', 'name': 'Modular Kitchen & Wardrobes', 'amount_paise': 14000000, 'tag': 'Optional'},
+                {'id': 'r3', 'name': 'Flooring & Tiling', 'amount_paise': 7000000, 'tag': 'Essential'},
+                {'id': 'r4', 'name': 'Painting & False Ceiling', 'amount_paise': 5500000, 'tag': 'Optional'},
+                {'id': 'r5', 'name': 'Lighting & Fixtures', 'amount_paise': 3000000, 'tag': 'Optional'},
+                {'id': 'r6', 'name': 'Labour Contingency', 'amount_paise': 3500000, 'tag': 'Essential'},
+            ],
+            7,
+        ),
+        (
+            'medical', 'Medical Emergency', 'medical',
+            'Prepare a dedicated buffer for hospitalization deposit, diagnostics, medicines, and post-care.',
+            [
+                {'id': 'me1', 'name': 'Hospitalization Deposit', 'amount_paise': 10000000, 'tag': 'Essential'},
+                {'id': 'me2', 'name': 'Diagnostic Tests & Scans', 'amount_paise': 3500000, 'tag': 'Essential'},
+                {'id': 'me3', 'name': 'Procedure & Surgery Buffer', 'amount_paise': 11000000, 'tag': 'Essential'},
+                {'id': 'me4', 'name': 'Medicines & Post-Care', 'amount_paise': 3500000, 'tag': 'Essential'},
+                {'id': 'me5', 'name': 'Transport & Attendant Care', 'amount_paise': 2000000, 'tag': 'Optional'},
+            ],
+            8,
+        ),
+        (
+            'electronics', 'Buying Electronics', 'electronics',
+            'Budget for a laptop workstation, monitor, smartphone/tablet, extended warranty, and setup.',
+            [
+                {'id': 'el1', 'name': 'Laptop / Workstation', 'amount_paise': 6500000, 'tag': 'Essential'},
+                {'id': 'el2', 'name': 'Monitor & Accessories', 'amount_paise': 2200000, 'tag': 'Optional'},
+                {'id': 'el3', 'name': 'Smartphone / Tablet', 'amount_paise': 3200000, 'tag': 'Optional'},
+                {'id': 'el4', 'name': 'Extended Warranty', 'amount_paise': 800000, 'tag': 'Optional'},
+                {'id': 'el5', 'name': 'Software & Setup', 'amount_paise': 800000, 'tag': 'Essential'},
+            ],
+            9,
+        ),
+        (
+            'custom', 'Custom Scenario', 'custom',
+            'Build your own financial goal with custom name, description, and expense categories.',
+            [
+                {'id': 'cu1', 'name': 'Primary Expense', 'amount_paise': 10000000, 'tag': 'Essential'},
+                {'id': 'cu2', 'name': 'Buffer / Miscellaneous', 'amount_paise': 2500000, 'tag': 'Optional'},
+            ],
+            10,
+        ),
+    ]
+    for slug, name, icon, description, expenses, sort_order in templates:
+        cursor.execute(
+            """
+            INSERT OR IGNORE INTO scenario_templates
+                (profile_id, slug, name, icon, description, default_expenses_json, is_system, sort_order)
+            VALUES (NULL, ?, ?, ?, ?, ?, 1, ?);
+            """,
+            (slug, name, icon, description, json.dumps(expenses), sort_order),
+        )
 
 def seed_default_accounts(cursor):
     """Ensures profile 1 has the default multi-account set if missing."""
