@@ -25,6 +25,10 @@ const MoneyTrackCalendar = {
     return this._app || window.MoneyTrackApp;
   },
 
+  _t: function(key, fallback, vars) {
+    return window.MoneyTrackI18n ? window.MoneyTrackI18n.t(key, fallback, vars) : fallback;
+  },
+
   _escape: function(str) {
     const app = this._getApp();
     if (app && typeof app.escapeHtml === 'function') return app.escapeHtml(str);
@@ -46,6 +50,9 @@ const MoneyTrackCalendar = {
   _formatAmount: function(num, curr) {
     const c = curr || this._currency();
     const val = Math.round(Math.abs(Number(num) || 0));
+    if (window.MoneyTrackI18n && typeof window.MoneyTrackI18n.formatNumber === 'function') {
+      return c + window.MoneyTrackI18n.formatNumber(val, { maximumFractionDigits: 0 });
+    }
     return c + val.toLocaleString('en-IN', { maximumFractionDigits: 0 });
   },
 
@@ -87,6 +94,17 @@ const MoneyTrackCalendar = {
 
     this._syncFilterControls(self);
     this._bindKeyboardShortcuts();
+  },
+
+  renderCurrent: function(app) {
+    const self = this._getApp(app);
+    const data = self && self.state.calendarState.data;
+    if (!data) return;
+    this.renderMonthHeader(data);
+    this.renderGrid(self, data);
+    if (self.state.calendarState.selectedDate) {
+      this.renderSelectedDate(self, self.state.calendarState.selectedDate);
+    }
   },
 
   _bindKeyboardShortcuts: function() {
@@ -208,7 +226,12 @@ const MoneyTrackCalendar = {
     const cntEl = document.getElementById('cal-month-tx-count');
     const wordEl = document.getElementById('cal-month-tx-word');
 
-    if (curMonthEl) curMonthEl.textContent = `${data.month_name} ${data.year}`;
+    if (curMonthEl) {
+      const mDate = new Date(Number(data.year), Number(data.month) - 1, 1);
+      curMonthEl.textContent = window.MoneyTrackI18n
+        ? window.MoneyTrackI18n.formatDate(mDate, { month: 'long', year: 'numeric' })
+        : `${data.month_name} ${data.year}`;
+    }
 
     const summary = data.month_summary || {};
     const inc = Number(summary.income || 0);
@@ -223,8 +246,12 @@ const MoneyTrackCalendar = {
       netEl.classList.toggle('is-income', net > 0);
       netEl.classList.toggle('is-expense', net < 0);
     }
-    if (cntEl) cntEl.textContent = String(count);
-    if (wordEl) wordEl.textContent = count === 1 ? 'item' : 'items';
+    if (cntEl) cntEl.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(count) : String(count);
+    if (wordEl) {
+      wordEl.textContent = window.MoneyTrackI18n
+        ? window.MoneyTrackI18n.t(count === 1 ? 'cal.item_singular' : 'cal.item_plural', count === 1 ? 'item' : 'items')
+        : (count === 1 ? 'item' : 'items');
+    }
   },
 
   renderGrid: function(app, data) {
@@ -306,12 +333,15 @@ const MoneyTrackCalendar = {
       const visibleChips = chips.slice(0, 2);
       const extraCount = chips.length - visibleChips.length;
       if (extraCount > 0) {
-        visibleChips.push(`<span class="cal-chip cal-chip-more">+${extraCount} more</span>`);
+        const moreTxt = window.MoneyTrackI18n
+          ? window.MoneyTrackI18n.t('cal.more_count', '+{count} more', { count: window.MoneyTrackI18n.formatNumber(extraCount) })
+          : `+${extraCount} more`;
+        visibleChips.push(`<span class="cal-chip cal-chip-more">${this._escape(moreTxt)}</span>`);
       }
 
-      const readableDate = this._parseISO(iso).toLocaleDateString('en-US', {
-        month: 'long', day: 'numeric', year: 'numeric'
-      });
+      const readableDate = window.MoneyTrackI18n
+        ? window.MoneyTrackI18n.formatDate(this._parseISO(iso), { month: 'long', day: 'numeric', year: 'numeric' })
+        : this._parseISO(iso).toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' });
 
       htmlParts.push(`
         <div class="${classes.join(' ')}" role="gridcell" tabindex="0"
@@ -406,13 +436,19 @@ const MoneyTrackCalendar = {
     const inXferEl = document.getElementById('cal-selected-in-transfers');
     const outXferEl = document.getElementById('cal-selected-out-transfers');
 
-    if (weekdayEl) weekdayEl.textContent = dt.toLocaleDateString('en-US', { weekday: 'long' });
-    if (titleEl) titleEl.textContent = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    if (weekdayEl) weekdayEl.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatDate(dt, { weekday: 'long' }) : dt.toLocaleDateString('en-IN', { weekday: 'long' });
+    if (titleEl) titleEl.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatDate(dt, { month: 'short', day: 'numeric', year: 'numeric' }) : dt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' });
 
     const txs = Array.isArray(dayObj.transactions) ? dayObj.transactions : [];
     const events = Array.isArray(dayObj.events) ? dayObj.events : [];
     const totalItems = txs.length + events.length;
-    if (badgeEl) badgeEl.textContent = `${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
+    if (badgeEl) {
+      const cntFmt = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(totalItems) : String(totalItems);
+      const itemWord = window.MoneyTrackI18n
+        ? window.MoneyTrackI18n.t(totalItems === 1 ? 'cal.item_singular' : 'cal.item_plural', totalItems === 1 ? 'item' : 'items')
+        : (totalItems === 1 ? 'item' : 'items');
+      badgeEl.textContent = `${cntFmt} ${itemWord}`;
+    }
 
     const inc = Number(dayObj.income || 0);
     const exp = Number(dayObj.expenses || 0);
@@ -634,7 +670,7 @@ const MoneyTrackCalendar = {
       const undoBtn = document.createElement('button');
       undoBtn.type = 'button';
       undoBtn.className = 'mt-cal-toast-undo';
-      undoBtn.textContent = 'Undo';
+      undoBtn.textContent = this._t('cal.undo', 'Undo');
       undoBtn.addEventListener('click', () => {
         removeToast();
         undoCallback();
@@ -665,7 +701,9 @@ const MoneyTrackCalendar = {
 
     if (!title || isNaN(amount) || amount <= 0 || !date) {
       if (errEl) {
-        errEl.textContent = 'Please enter a valid title, amount, and date.';
+        errEl.textContent = window.MoneyTrackI18n
+          ? window.MoneyTrackI18n.t('cal.validation_err', 'Please enter a valid title, amount, and date.')
+          : 'Please enter a valid title, amount, and date.';
         errEl.classList.remove('hidden');
       }
       return;
@@ -689,11 +727,16 @@ const MoneyTrackCalendar = {
           self.state.calendarState.selectedDate = date;
           self.closeModal('add-calendar-event-modal');
           self.refreshAllData();
-          const shortDate = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-          this.showToast(`Added "${title}" to ${shortDate}`);
+          const shortDate = window.MoneyTrackI18n
+            ? window.MoneyTrackI18n.formatDate(dt, { month: 'short', day: 'numeric' })
+            : dt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+          const msg = window.MoneyTrackI18n
+            ? window.MoneyTrackI18n.t('cal.saved_toast', 'Added "{title}" to {date}', { title, date: shortDate })
+            : `Added "${title}" to ${shortDate}`;
+          this.showToast(msg);
         } else {
           if (errEl) {
-            errEl.textContent = (body && body.error) || 'Could not save planned item.';
+            errEl.textContent = (body && body.error) || this._t('cal.save_failed', 'Could not save planned item.');
             errEl.classList.remove('hidden');
           }
         }
@@ -701,7 +744,7 @@ const MoneyTrackCalendar = {
       .catch(() => {
         if (submitBtn) submitBtn.disabled = false;
         if (errEl) {
-          errEl.textContent = 'Unable to save planned item right now.';
+          errEl.textContent = this._t('cal.save_network_failed', 'Unable to save planned item right now.');
           errEl.classList.remove('hidden');
         }
       });
@@ -728,7 +771,7 @@ const MoneyTrackCalendar = {
           const label = body.title || (ev ? ev.title : 'item');
           const txId = body.transaction_id;
           app.refreshAllData();
-          this.showToast(`Marked "${label}" as done`, () => {
+          this.showToast(this._t('cal.mark_done_toast', 'Marked "{title}" as done', { title: label }), () => {
             fetch(`/api/calendar/${encodeURIComponent(eventId)}/restore`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -739,16 +782,16 @@ const MoneyTrackCalendar = {
                 if (res && res.success) {
                   app.refreshAllData();
                 } else {
-                  this.showToast('Could not undo right now.');
+                  this.showToast(this._t('cal.undo_failed', 'Could not undo right now.'));
                 }
               })
-              .catch(() => this.showToast('Could not undo right now.'));
+              .catch(() => this.showToast(this._t('cal.undo_failed', 'Could not undo right now.')));
           });
         } else {
-          this.showToast((body && body.error) || 'Could not mark item as done.');
+          this.showToast((body && body.error) || this._t('cal.mark_failed', 'Could not mark item as done.'));
         }
       })
-      .catch(() => this.showToast('Could not mark item as done.'));
+      .catch(() => this.showToast(this._t('cal.mark_failed', 'Could not mark item as done.')));
   },
 
   deleteEvent: function(eventId) {
@@ -762,7 +805,7 @@ const MoneyTrackCalendar = {
         if (res && res.success !== false) {
           app.refreshAllData();
           const title = snapshot ? snapshot.title : 'item';
-          this.showToast(`Removed "${title}"`, snapshot ? () => {
+          this.showToast(this._t('cal.removed_toast', 'Removed "{title}"', { title }), snapshot ? () => {
             fetch('/api/calendar', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -781,11 +824,11 @@ const MoneyTrackCalendar = {
                   app.refreshAllData();
                 }
               })
-              .catch(() => this.showToast('Could not undo right now.'));
+              .catch(() => this.showToast(this._t('cal.undo_failed', 'Could not undo right now.')));
           } : null);
         }
       })
-      .catch(() => this.showToast('Could not remove item right now.'));
+      .catch(() => this.showToast(this._t('cal.remove_failed', 'Could not remove item right now.')));
   }
 };
 

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     name TEXT NOT NULL UNIQUE,
     password_hash TEXT,
     currency TEXT NOT NULL DEFAULT '₹',
+    language TEXT NOT NULL DEFAULT 'en',
     status TEXT NOT NULL DEFAULT 'Pro Planner',
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

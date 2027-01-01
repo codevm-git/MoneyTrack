@@ -47,6 +47,93 @@
       this.renderSavedPlans();
     },
 
+    onLanguageChanged: function(app) {
+      if (!app || !window.MoneyTrackI18n) return;
+      const i18n = window.MoneyTrackI18n;
+      const number = (value) => i18n.formatNumber(Number(value) || 0);
+      const currency = getCurrency();
+      const emi = app.state.lastEmiData;
+      const ci = app.state.lastCiData;
+      const sip = app.state.lastSipData;
+      const inflation = this.state.lastInfData;
+
+      if (emi) {
+        const principal = Number(emi.principal) || 0;
+        const payment = Number(emi.monthly_emi) || 0;
+        const interest = Number(emi.total_interest) || 0;
+        const months = Number(document.getElementById('calc-emi-months')?.value) || 1;
+        const set = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+        set('res-emi-monthly', number(payment));
+        set('res-emi-interest', number(interest));
+        set('res-emi-total', number(emi.total_payable));
+        set('res-emi-principal-display', number(principal));
+        set('res-emi-desc', i18n.t('calc.emi_summary', 'Monthly EMI is {emi} for {months} months (total interest: {interest}).', {
+          emi: currency + number(payment),
+          months: number(months),
+          interest: currency + number(interest)
+        }));
+        set('overview-emi-preview', `${currency}${number(payment)}/mo on ${currency}${number(principal)}`);
+        this.renderEmiChart(emi);
+      }
+
+      if (ci) {
+        const years = Number(document.getElementById('calc-ci-years')?.value) || 0;
+        const set = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+        set('res-ci-total', number(ci.future_value));
+        set('res-ci-interest', number(ci.interest_earned));
+        set('res-ci-principal-display', number(ci.initial_principal));
+        set('res-ci-desc', i18n.t('calc.ci_summary', '{principal} grows to {total} in {years} years (interest: {interest}).', {
+          principal: currency + number(ci.initial_principal),
+          total: currency + number(ci.future_value),
+          years: number(years),
+          interest: currency + number(ci.interest_earned)
+        }));
+        this.renderCiChart(ci);
+      }
+
+      if (sip) {
+        const years = Number(document.getElementById('calc-sip-years')?.value) || 0;
+        const rate = Number(document.getElementById('calc-sip-rate')?.value) || 0;
+        const set = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+        set('res-sip-total', number(sip.future_value));
+        set('res-sip-deposited', number(sip.total_deposited));
+        set('res-sip-gain', number(sip.interest_earned));
+        set('res-sip-desc', i18n.t('calc.sip_summary', 'Depositing {deposit}/mo for {years} years builds {total} at {rate}% p.a.', {
+          deposit: currency + number(sip.monthly_deposit),
+          years: number(years),
+          total: currency + number(sip.future_value),
+          rate: number(rate)
+        }));
+        this.renderSavingsGrowthChart(sip);
+      }
+
+      if (inflation) {
+        const years = Number(document.getElementById('calc-inf-years')?.value) || 0;
+        const rate = Number(document.getElementById('calc-inf-rate')?.value) || 0;
+        const current = Number(inflation.current_cost) || 0;
+        const future = Number(inflation.future_cost) || 0;
+        const desc = document.getElementById('res-inf-desc');
+        if (desc) {
+          desc.textContent = i18n.t('calc.inf_summary', '{today} today requires {future} in {years} years at {rate}% inflation.', {
+            today: currency + number(current),
+            future: currency + number(future),
+            years: number(years),
+            rate: number(rate)
+          });
+        }
+      }
+      this.renderSavedPlans();
+    },
+
     switchSection: function(section) {
       this.state.activeSection = section;
       const sections = ['overview', 'calculators', 'wealth', 'plans'];
@@ -351,12 +438,20 @@
         const desc = document.getElementById('res-ci-desc');
         const ovPreview = document.getElementById('overview-ci-preview');
 
-        if (tRes) tRes.textContent = (res.future_value || 0).toLocaleString();
-        if (iRes) iRes.textContent = (res.interest_earned || 0).toLocaleString();
-        if (pDisp) pDisp.textContent = (res.initial_principal || 0).toLocaleString();
+        if (tRes) tRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.future_value || 0) : (res.future_value || 0).toLocaleString();
+        if (iRes) iRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.interest_earned || 0) : (res.interest_earned || 0).toLocaleString();
+        if (pDisp) pDisp.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.initial_principal || 0) : (res.initial_principal || 0).toLocaleString();
         if (mult) mult.textContent = `${res.growth_multiplier || 1}x`;
         if (desc) {
-          desc.textContent = `Your ${curr}${(res.initial_principal || 0).toLocaleString()} lump sum grows to ${curr}${(res.future_value || 0).toLocaleString()} in ${years} years, gaining ${curr}${(res.interest_earned || 0).toLocaleString()} in interest.`;
+          const fmtN = (v) => window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(v) : Number(v || 0).toLocaleString();
+          desc.textContent = window.MoneyTrackI18n
+            ? window.MoneyTrackI18n.t('calc.ci_summary', 'Your {principal} grows to {total} in {years} years (interest: {interest}).', {
+                principal: curr + fmtN(res.initial_principal || 0),
+                total: curr + fmtN(res.future_value || 0),
+                years: fmtN(years),
+                interest: curr + fmtN(res.interest_earned || 0)
+              })
+            : `Your ${curr}${(res.initial_principal || 0).toLocaleString()} lump sum grows to ${curr}${(res.future_value || 0).toLocaleString()} in ${years} years, gaining ${curr}${(res.interest_earned || 0).toLocaleString()} in interest.`;
         }
         if (ovPreview) {
           ovPreview.textContent = `${curr}${(res.future_value || 0).toLocaleString()} (${res.growth_multiplier || 1}x in ${years}y)`;
@@ -410,7 +505,7 @@
           labels: labels.length ? labels : ['Yr 0'],
           datasets: [
             {
-              label: 'Initial Principal',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('tools.principal_repaid', 'Initial Principal') : 'Initial Principal',
               data: principals.length ? principals : [res.initial_principal || 0],
               borderColor: '#94a3b8',
               borderDash: [4, 4],
@@ -419,7 +514,7 @@
               fill: false
             },
             {
-              label: 'Future Value',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('tools.future_equiv_cost', 'Future Value') : 'Future Value',
               data: values.length ? values : [res.future_value || 0],
               borderColor: '#3b82f6',
               backgroundColor: isDark ? 'rgba(59, 130, 246, 0.14)' : 'rgba(59, 130, 246, 0.08)',
@@ -489,12 +584,20 @@
         const desc = document.getElementById('res-sip-desc');
         const ovPreview = document.getElementById('overview-sip-preview');
 
-        if (tRes) tRes.textContent = (res.future_value || 0).toLocaleString();
-        if (dRes) dRes.textContent = (res.total_deposited || 0).toLocaleString();
-        if (gRes) gRes.textContent = (res.interest_earned || 0).toLocaleString();
+        if (tRes) tRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.future_value || 0) : (res.future_value || 0).toLocaleString();
+        if (dRes) dRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.total_deposited || 0) : (res.total_deposited || 0).toLocaleString();
+        if (gRes) gRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(res.interest_earned || 0) : (res.interest_earned || 0).toLocaleString();
         if (pRes) pRes.textContent = `+${res.growth_pct || 0}%`;
         if (desc) {
-          desc.textContent = `Depositing ${curr}${(res.monthly_deposit || 0).toLocaleString()} monthly for ${years} years (total ${curr}${(res.total_deposited || 0).toLocaleString()}) builds ${curr}${(res.future_value || 0).toLocaleString()} at ${rate}% p.a.`;
+          const fmtN = (v) => window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(v) : Number(v || 0).toLocaleString();
+          desc.textContent = window.MoneyTrackI18n
+            ? window.MoneyTrackI18n.t('calc.sip_summary', 'Depositing {deposit}/mo for {years} years builds {total} at {rate}% p.a.', {
+                deposit: curr + fmtN(res.monthly_deposit || 0),
+                years: fmtN(years),
+                total: curr + fmtN(res.future_value || 0),
+                rate: fmtN(rate)
+              })
+            : `Depositing ${curr}${(res.monthly_deposit || 0).toLocaleString()} monthly for ${years} years (total ${curr}${(res.total_deposited || 0).toLocaleString()}) builds ${curr}${(res.future_value || 0).toLocaleString()} at ${rate}% p.a.`;
         }
         if (ovPreview) {
           ovPreview.textContent = `${curr}${(res.future_value || 0).toLocaleString()} from ${curr}${deposit.toLocaleString()}/mo`;
@@ -546,7 +649,7 @@
           labels: labels.length ? labels : ['Yr 1'],
           datasets: [
             {
-              label: 'Total Deposited',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('tools.total_deposited', 'Total Deposited') : 'Total Deposited',
               data: deposits.length ? deposits : [res.total_deposited || 0],
               borderColor: '#64748b',
               borderDash: [4, 4],
@@ -555,7 +658,7 @@
               fill: false
             },
             {
-              label: 'Projected Wealth',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('tools.projected_wealth', 'Projected Wealth') : 'Projected Wealth',
               data: values.length ? values : [res.future_value || 0],
               borderColor: '#16a34a',
               backgroundColor: isDark ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)',
@@ -637,9 +740,9 @@
         const retainedPct = Math.max(0, (100 - lossPct)).toFixed(1);
         const incPct = currentCost > 0 ? ((priceInc / currentCost) * 100).toFixed(1) : '0.0';
 
-        if (fRes) fRes.textContent = futureCost.toLocaleString();
-        if (cDisp) cDisp.textContent = currentCost.toLocaleString();
-        if (iRes) iRes.textContent = priceInc.toLocaleString();
+        if (fRes) fRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(futureCost) : futureCost.toLocaleString();
+        if (cDisp) cDisp.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(currentCost) : currentCost.toLocaleString();
+        if (iRes) iRes.textContent = window.MoneyTrackI18n ? window.MoneyTrackI18n.formatNumber(priceInc) : priceInc.toLocaleString();
         if (iPct) iPct.textContent = `(+${incPct}%)`;
         if (lBadge) lBadge.textContent = `-${lossPct}%`;
         if (retText) retText.textContent = `${retainedPct}% retained`;

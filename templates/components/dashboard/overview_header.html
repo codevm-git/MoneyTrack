@@ -6,21 +6,21 @@
 
 <section class="mt-overview-head">
   <div class="mt-title-row">
-    <h2>Financial Overview</h2>
-    <span id="dash-active-account-badge" class="mt-pill mt-pill--brand">All Accounts</span>
+    <h2 data-i18n="dashboard.overview">Financial Overview</h2>
+    <span id="dash-active-account-badge" class="mt-pill mt-pill--brand" data-i18n="dashboard.all_accounts">All Accounts</span>
   </div>
-  <p id="dash-account-subtitle" class="mt-muted-line">Consolidated balances &amp; live financial trajectory</p>
+  <p id="dash-account-subtitle" class="mt-muted-line" data-i18n="dashboard.consolidated_sub">Consolidated balances &amp; live financial trajectory</p>
 </section>
 
 <section class="mt-scope-section">
   <div class="mt-scope-bar">
     <div id="mt-account-segmented" class="mt-segmented" role="tablist" aria-label="Filter by account">
       <span class="mt-segmented__thumb" aria-hidden="true"></span>
-      <button type="button" class="mt-segmented__btn is-active" data-account="ALL" role="tab" aria-selected="true" onclick="MoneyTrackApp.selectDashboardAccount('ALL')">All Accounts</button>
+      <button type="button" class="mt-segmented__btn is-active" data-account="ALL" role="tab" aria-selected="true" onclick="MoneyTrackApp.selectDashboardAccount('ALL')" data-i18n="dashboard.all_accounts">All Accounts</button>
     </div>
 
     <div class="mt-networth-inline">
-      <span class="mt-networth-inline__label">Net Worth</span>
+      <span class="mt-networth-inline__label" data-i18n="dashboard.net_worth">Net Worth</span>
       <strong id="dash-portfolio-networth" class="mt-tabular">₹0</strong>
     </div>
   </div>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ user_locale | default('en-IN') }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,14 +72,14 @@
     <div class="flex items-center space-x-3">
       <a href="/" class="py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition flex items-center space-x-1.5">
         <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        <span>Back to Application</span>
+        <span>{{ t('report.back_to_app', 'Back to Application') }}</span>
       </a>
-      <span class="text-xs text-slate-500">Statement Period: <strong class="text-slate-800">{{ report_month }}</strong></span>
+      <span class="text-xs text-slate-500">{{ t('report.statement_period', 'Statement Period:') }} <strong class="text-slate-800">{{ report_month }}</strong></span>
     </div>
     <div class="flex items-center space-x-2">
       <button onclick="window.print()" class="py-2.5 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2">
         <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        <span>Print Document / Save as PDF</span>
+        <span>{{ t('report.print_pdf', 'Print Document / Save as PDF') }}</span>
       </button>
     </div>
   </div>
@@ -99,33 +99,33 @@
             </div>
             <div>
               <span class="text-xs font-extrabold uppercase tracking-widest text-brand-700">MoneyTrack Systems</span>
-              <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">Monthly Financial Statement</h1>
+              <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">{{ t('report.title', 'Monthly Financial Statement') }}</h1>
             </div>
           </div>
-          <p class="text-[11px] text-slate-500 font-medium">Smart Financial Literacy &amp; Budget Planner — Certified Offline Personal Ledger</p>
+          <p class="text-[11px] text-slate-500 font-medium">{{ t('report.subtitle', 'Smart Financial Literacy & Budget Planner — Certified Offline Personal Ledger') }}</p>
         </div>
 
         <!-- Document Control Metadata Box -->
         <div class="border border-slate-300 rounded-lg p-2.5 bg-slate-50/50 text-[11px] space-y-1 min-w-[240px]">
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Document Ref:</span>
+            <span class="text-slate-500 font-medium">{{ t('report.doc_ref', 'Document Ref:') }}</span>
             <span class="font-mono font-bold text-slate-900">MT-{{ report_month | replace('-', '') }}-{{ '%05d' % user.id }}</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Account Holder:</span>
+            <span class="text-slate-500 font-medium">{{ t('report.account_holder', 'Account Holder:') }}</span>
             <span class="font-bold text-slate-900">{{ user.name }}</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Statement Period:</span>
+            <span class="text-slate-500 font-medium">{{ t('report.statement_period', 'Statement Period:') }}</span>
             <span class="font-semibold text-slate-800">{{ report_month }}</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Generated On:</span>
+            <span class="text-slate-500 font-medium">{{ t('report.generated_on', 'Generated On:') }}</span>
             <span class="text-slate-700">{{ generated_date }} ({{ generated_time }})</span>
           </div>
           <div class="flex justify-between border-t border-slate-200 pt-1 text-[10px]">
-            <span class="text-slate-500">Security Mode:</span>
-            <span class="font-bold text-brand-700">100% Offline Local Ledger</span>
+            <span class="text-slate-500">{{ t('report.security_mode', 'Security Mode:') }}</span>
+            <span class="font-bold text-brand-700">{{ t('report.offline_ledger', '100% Offline Local Ledger') }}</span>
           </div>
         </div>
 
@@ -137,36 +137,36 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
         <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
           <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-          <span>1. Executive Cashflow &amp; Net Asset Position</span>
+          <span>{{ t('report.sec1', '1. Executive Cashflow & Net Asset Position') }}</span>
         </h2>
-        <span class="text-[10px] text-slate-500">Currencies in <strong>{{ user.currency }} (INR)</strong></span>
+        <span class="text-[10px] text-slate-500">{{ t('report.currencies_in', 'Currencies in') }} <strong>{{ user.currency }} (INR)</strong></span>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gross Inflow (Income)</div>
-          <div class="text-base font-black text-brand-600 mt-1">+{{ user.currency }}{{ totals.income | default('0') }}</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Recurring &amp; Earned</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{{ t('report.gross_inflow', 'Gross Inflow (Income)') }}</div>
+          <div class="text-base font-black text-brand-600 mt-1">+{{ user.currency }}{{ fmt_num(totals.income | default(0)) }}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">{{ t('report.recurring_earned', 'Recurring & Earned') }}</div>
         </div>
 
         <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gross Outflow (Spend)</div>
-          <div class="text-base font-black text-slate-900 mt-1">-{{ user.currency }}{{ totals.expenses | default('0') }}</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Disbursed Expenses</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{{ t('report.gross_outflow', 'Gross Outflow (Spend)') }}</div>
+          <div class="text-base font-black text-slate-900 mt-1">-{{ user.currency }}{{ fmt_num(totals.expenses | default(0)) }}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">{{ t('report.disbursed_exp', 'Disbursed Expenses') }}</div>
         </div>
 
         <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Net Operating Surplus</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{{ t('report.net_surplus', 'Net Operating Surplus') }}</div>
           <div class="text-base font-black {% if totals.savings >= 0 %}text-brand-700{% else %}text-accent-rose{% endif %} mt-1">
-            {{ user.currency }}{{ totals.savings | default('0') }}
+            {{ user.currency }}{{ fmt_num(totals.savings | default(0)) }}
           </div>
-          <div class="text-[10px] text-slate-500 mt-0.5">Rate: <strong>{{ totals.savings_rate }}%</strong> (Benchmark: 20%+)</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">{{ t('dashboard.savings_rate', 'Rate:') }} <strong>{{ fmt_digits(totals.savings_rate) }}%</strong></div>
         </div>
 
         <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Liquid Worth</div>
-          <div class="text-base font-black text-slate-900 mt-1">{{ user.currency }}{{ net_worth | default(totals.balance) }}</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">Health: <strong>{{ health.score }}/100 ({{ health.status }})</strong></div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{{ t('report.total_liquid_worth', 'Total Liquid Worth') }}</div>
+          <div class="text-base font-black text-slate-900 mt-1">{{ user.currency }}{{ fmt_num(net_worth | default(totals.balance)) }}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">{{ t('dashboard.health_score', 'Health:') }} <strong>{{ fmt_digits(health.score) }}/{{ fmt_digits(100) }}</strong></div>
         </div>
       </div>
     </section>
@@ -176,7 +176,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
         <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
           <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-          <span>2. Reconciled Asset &amp; Wallet Balances</span>
+          <span>{{ t('report.sec2', '2. Reconciled Asset & Wallet Balances') }}</span>
         </h2>
         <span class="text-[10px] text-slate-500">{{ accounts | length }} Registered Accounts</span>
       </div>
@@ -185,23 +185,23 @@
         <table class="w-full text-left text-xs border border-slate-200 border-collapse">
           <thead>
             <tr class="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200">
-              <th class="py-2 px-3 border-r border-slate-200">Account / Wallet</th>
-              <th class="py-2 px-3 border-r border-slate-200">Classification</th>
-              <th class="py-2 px-3 text-right border-r border-slate-200">Inflows (+)</th>
-              <th class="py-2 px-3 text-right border-r border-slate-200">Outflows (-)</th>
-              <th class="py-2 px-3 text-right">Reconciled Balance</th>
+              <th class="py-2 px-3 border-r border-slate-200">{{ t('report.account_wallet', 'Account / Wallet') }}</th>
+              <th class="py-2 px-3 border-r border-slate-200">{{ t('report.classification', 'Classification') }}</th>
+              <th class="py-2 px-3 text-right border-r border-slate-200">{{ t('report.inflows', 'Inflows (+)') }}</th>
+              <th class="py-2 px-3 text-right border-r border-slate-200">{{ t('report.outflows', 'Outflows (-)') }}</th>
+              <th class="py-2 px-3 text-right">{{ t('report.reconciled_balance', 'Reconciled Balance') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             {% if accounts %}
               {% for acc in accounts %}
               <tr class="hover:bg-slate-50/50">
-                <td class="py-2 px-3 font-semibold text-slate-900 border-r border-slate-200">{{ acc.name }}</td>
-                <td class="py-2 px-3 text-slate-600 border-r border-slate-200 capitalize">{{ acc.type_label }}</td>
-                <td class="py-2 px-3 text-right font-medium text-brand-700 border-r border-slate-200">+{{ user.currency }}{{ acc.total_inflow | default(0) }}</td>
-                <td class="py-2 px-3 text-right font-medium text-slate-700 border-r border-slate-200">-{{ user.currency }}{{ acc.total_outflow | default(0) }}</td>
+                <td class="py-2 px-3 font-semibold text-slate-900 border-r border-slate-200">{{ t_acc_name(acc.name) }}</td>
+                <td class="py-2 px-3 text-slate-600 border-r border-slate-200 capitalize">{{ t_acc_type(acc.account_type, acc.type_label) }}</td>
+                <td class="py-2 px-3 text-right font-medium text-brand-700 border-r border-slate-200">+{{ user.currency }}{{ fmt_num(acc.total_inflow | default(0)) }}</td>
+                <td class="py-2 px-3 text-right font-medium text-slate-700 border-r border-slate-200">-{{ user.currency }}{{ fmt_num(acc.total_outflow | default(0)) }}</td>
                 <td class="py-2 px-3 text-right font-bold {% if acc.account_type == 'credit_card' %}text-accent-rose{% else %}text-slate-900{% endif %}">
-                  {{ user.currency }}{{ acc.current_balance }}
+                  {{ user.currency }}{{ fmt_num(acc.current_balance) }}
                 </td>
               </tr>
               {% endfor %}
@@ -213,8 +213,8 @@
           </tbody>
           <tfoot>
             <tr class="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-300">
-              <td colspan="2" class="py-2 px-3 border-r border-slate-200 uppercase text-[10px]">Total Liquid Assets (Excluding Credit Debt):</td>
-              <td colspan="3" class="py-2 px-3 text-right text-brand-700">{{ user.currency }}{{ total_assets }}</td>
+              <td colspan="2" class="py-2 px-3 border-r border-slate-200 uppercase text-[10px]">{{ t('report.total_liquid_assets', 'Total Liquid Assets (Excluding Credit Debt):') }}</td>
+              <td colspan="3" class="py-2 px-3 text-right text-brand-700">{{ user.currency }}{{ fmt_num(total_assets) }}</td>
             </tr>
           </tfoot>
         </table>
@@ -229,24 +229,24 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
           <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
             <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-            <span>3. Expenditure by Category</span>
+            <span>{{ t('report.sec3', '3. Expenditure by Category') }}</span>
           </h2>
         </div>
         <table class="w-full text-left text-xs border border-slate-200 border-collapse">
           <thead>
             <tr class="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200">
-              <th class="py-2 px-2.5 border-r border-slate-200">Category</th>
-              <th class="py-2 px-2.5 text-right border-r border-slate-200">Disbursed</th>
-              <th class="py-2 px-2.5 text-right">Share (%)</th>
+              <th class="py-2 px-2.5 border-r border-slate-200">{{ t('tx.category', 'Category') }}</th>
+              <th class="py-2 px-2.5 text-right border-r border-slate-200">{{ t('report.disbursed', 'Disbursed') }}</th>
+              <th class="py-2 px-2.5 text-right">{{ t('report.share_pct', 'Share (%)') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             {% if category_spending %}
               {% for cat in category_spending %}
               <tr>
-                <td class="py-1.5 px-2.5 font-medium text-slate-800 border-r border-slate-200">{{ cat.name }}</td>
-                <td class="py-1.5 px-2.5 text-right font-semibold text-slate-900 border-r border-slate-200">{{ user.currency }}{{ cat.spent }}</td>
-                <td class="py-1.5 px-2.5 text-right text-slate-600">{{ cat.percentage }}%</td>
+                <td class="py-1.5 px-2.5 font-medium text-slate-800 border-r border-slate-200">{{ t_cat(cat.name) }}</td>
+                <td class="py-1.5 px-2.5 text-right font-semibold text-slate-900 border-r border-slate-200">{{ user.currency }}{{ fmt_num(cat.spent) }}</td>
+                <td class="py-1.5 px-2.5 text-right text-slate-600">{{ fmt_digits(cat.percentage) }}%</td>
               </tr>
               {% endfor %}
             {% else %}
@@ -263,25 +263,25 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
           <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
             <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-            <span>4. Monthly Budget Governance</span>
+            <span>{{ t('report.sec4', '4. Monthly Budget Governance') }}</span>
           </h2>
         </div>
         <table class="w-full text-left text-xs border border-slate-200 border-collapse">
           <thead>
             <tr class="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200">
-              <th class="py-2 px-2.5 border-r border-slate-200">Category</th>
-              <th class="py-2 px-2.5 text-right border-r border-slate-200">Spent / Limit</th>
-              <th class="py-2 px-2.5 text-right">Adherence</th>
+              <th class="py-2 px-2.5 border-r border-slate-200">{{ t('tx.category', 'Category') }}</th>
+              <th class="py-2 px-2.5 text-right border-r border-slate-200">{{ t('report.spent_limit', 'Spent / Limit') }}</th>
+              <th class="py-2 px-2.5 text-right">{{ t('report.adherence', 'Adherence') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             {% if budgets %}
               {% for b in budgets %}
               <tr>
-                <td class="py-1.5 px-2.5 font-medium text-slate-800 border-r border-slate-200">{{ b.name }}</td>
-                <td class="py-1.5 px-2.5 text-right text-slate-700 border-r border-slate-200">{{ user.currency }}{{ b.spent }} / {{ user.currency }}{{ b.limit }}</td>
+                <td class="py-1.5 px-2.5 font-medium text-slate-800 border-r border-slate-200">{{ t_cat(b.name) }}</td>
+                <td class="py-1.5 px-2.5 text-right text-slate-700 border-r border-slate-200">{{ user.currency }}{{ fmt_num(b.spent) }} / {{ user.currency }}{{ fmt_num(b.limit) }}</td>
                 <td class="py-1.5 px-2.5 text-right font-bold text-[10px] {% if b.status == 'Exceeded' %}text-accent-rose{% elif b.status == 'Warning' %}text-accent-amber{% else %}text-brand-700{% endif %}">
-                  {{ b.status }} ({{ b.pct }}%)
+                  {{ b.status }} ({{ fmt_digits(b.pct) }}%)
                 </td>
               </tr>
               {% endfor %}
@@ -301,7 +301,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
         <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
           <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-          <span>5. Capital Allocations &amp; Savings Goals</span>
+          <span>{{ t('report.sec5', '5. Capital Allocations & Savings Goals') }}</span>
         </h2>
         <span class="text-[10px] text-slate-500">{{ goals | length }} Active Goals</span>
       </div>
@@ -309,12 +309,12 @@
       <table class="w-full text-left text-xs border border-slate-200 border-collapse">
         <thead>
           <tr class="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200">
-            <th class="py-2 px-3 border-r border-slate-200">Goal Description</th>
-            <th class="py-2 px-3 text-right border-r border-slate-200">Target Capital</th>
-            <th class="py-2 px-3 text-right border-r border-slate-200">Funded Capital</th>
-            <th class="py-2 px-3 text-right border-r border-slate-200">Remaining</th>
-            <th class="py-2 px-3 text-center border-r border-slate-200">Target Date</th>
-            <th class="py-2 px-3 text-right">Funded %</th>
+            <th class="py-2 px-3 border-r border-slate-200">{{ t('report.goal_desc', 'Goal Description') }}</th>
+            <th class="py-2 px-3 text-right border-r border-slate-200">{{ t('report.target_capital', 'Target Capital') }}</th>
+            <th class="py-2 px-3 text-right border-r border-slate-200">{{ t('report.funded_capital', 'Funded Capital') }}</th>
+            <th class="py-2 px-3 text-right border-r border-slate-200">{{ t('report.remaining', 'Remaining') }}</th>
+            <th class="py-2 px-3 text-center border-r border-slate-200">{{ t('goals.target_date', 'Target Date') }}</th>
+            <th class="py-2 px-3 text-right">{{ t('report.funded_pct', 'Funded %') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
@@ -322,11 +322,11 @@
             {% for g in goals %}
             <tr>
               <td class="py-2 px-3 font-semibold text-slate-900 border-r border-slate-200">{{ g.name }}</td>
-              <td class="py-2 px-3 text-right text-slate-700 border-r border-slate-200">{{ user.currency }}{{ g.targetAmount }}</td>
-              <td class="py-2 px-3 text-right font-bold text-brand-700 border-r border-slate-200">{{ user.currency }}{{ g.currentAmount }}</td>
-              <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200">{{ user.currency }}{{ g.remaining }}</td>
-              <td class="py-2 px-3 text-center text-slate-600 border-r border-slate-200">{{ g.date }}</td>
-              <td class="py-2 px-3 text-right font-black text-brand-700">{{ g.pct }}%</td>
+              <td class="py-2 px-3 text-right text-slate-700 border-r border-slate-200">{{ user.currency }}{{ fmt_num(g.targetAmount) }}</td>
+              <td class="py-2 px-3 text-right font-bold text-brand-700 border-r border-slate-200">{{ user.currency }}{{ fmt_num(g.currentAmount) }}</td>
+              <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200">{{ user.currency }}{{ fmt_num(g.remaining) }}</td>
+              <td class="py-2 px-3 text-center text-slate-600 border-r border-slate-200">{{ fmt_date(g.date) }}</td>
+              <td class="py-2 px-3 text-right font-black text-brand-700">{{ fmt_digits(g.pct) }}%</td>
             </tr>
             {% endfor %}
           {% else %}
@@ -343,7 +343,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
         <h2 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
           <span class="w-2 h-2 rounded-full bg-brand-600 inline-block"></span>
-          <span>6. Detailed Transaction Statement &amp; Ledger Register</span>
+          <span>{{ t('report.sec6', '6. Detailed Transaction Statement & Ledger Register') }}</span>
         </h2>
         <span class="text-[10px] text-slate-500">{{ transactions | length }} Entries Recorded</span>
       </div>
@@ -351,27 +351,27 @@
       <table class="w-full text-left text-xs border border-slate-200 border-collapse">
         <thead>
           <tr class="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200">
-            <th class="py-2 px-2.5 border-r border-slate-200">Date</th>
-            <th class="py-2 px-2.5 border-r border-slate-200">Description</th>
-            <th class="py-2 px-2.5 border-r border-slate-200">Category</th>
-            <th class="py-2 px-2.5 border-r border-slate-200">Account / Channel</th>
-            <th class="py-2 px-2.5 text-center border-r border-slate-200">Classification</th>
-            <th class="py-2 px-2.5 text-right">Amount</th>
+            <th class="py-2 px-2.5 border-r border-slate-200">{{ t('tx.date', 'Date') }}</th>
+            <th class="py-2 px-2.5 border-r border-slate-200">{{ t('tx.description', 'Description') }}</th>
+            <th class="py-2 px-2.5 border-r border-slate-200">{{ t('tx.category', 'Category') }}</th>
+            <th class="py-2 px-2.5 border-r border-slate-200">{{ t('report.account_channel', 'Account / Channel') }}</th>
+            <th class="py-2 px-2.5 text-center border-r border-slate-200">{{ t('report.classification', 'Classification') }}</th>
+            <th class="py-2 px-2.5 text-right">{{ t('tx.amount', 'Amount') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
           {% if transactions %}
             {% for tx in transactions %}
             <tr class="hover:bg-slate-50/50">
-              <td class="py-1.5 px-2.5 text-slate-600 font-mono text-[11px] border-r border-slate-200 whitespace-nowrap">{{ tx.date }}</td>
+              <td class="py-1.5 px-2.5 text-slate-600 font-mono text-[11px] border-r border-slate-200 whitespace-nowrap">{{ fmt_date(tx.date) }}</td>
               <td class="py-1.5 px-2.5 font-medium text-slate-900 border-r border-slate-200">{{ tx.description }}</td>
-              <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">{{ tx.category }}</td>
-              <td class="py-1.5 px-2.5 text-slate-700 border-r border-slate-200">{{ tx.account_name | default('Default') }}</td>
+              <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">{{ t_cat(tx.category) }}</td>
+              <td class="py-1.5 px-2.5 text-slate-700 border-r border-slate-200">{{ t_acc_name(tx.account_name | default('Default')) }}</td>
               <td class="py-1.5 px-2.5 text-center text-[10px] uppercase font-semibold text-slate-500 border-r border-slate-200">
-                {% if tx.type == 'transfer' %}Transfer{% else %}{{ tx.typeTag | default(tx.type) }}{% endif %}
+                {% if tx.type == 'transfer' %}{{ t('category.transfer', 'Transfer') }}{% else %}{{ t('tx.' + (tx.typeTag | default(tx.type)), tx.typeTag | default(tx.type)) }}{% endif %}
               </td>
               <td class="py-1.5 px-2.5 text-right font-bold {% if tx.type == 'income' %}text-brand-700{% elif tx.type == 'transfer' %}text-accent-blue{% else %}text-slate-900{% endif %} whitespace-nowrap">
-                {% if tx.type == 'income' %}+{% elif tx.type == 'transfer' %}&harr; {% else %}-{% endif %}{{ user.currency }}{{ tx.amount }}
+                {% if tx.type == 'income' %}+{% elif tx.type == 'transfer' %}&harr; {% else %}-{% endif %}{{ user.currency }}{{ fmt_num(tx.amount) }}
               </td>
             </tr>
             {% endfor %}
@@ -388,7 +388,7 @@
     <footer class="avoid-break border-t-2 border-slate-900 pt-5 mt-6 text-xs text-slate-600 space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-end">
         <div class="space-y-1.5 text-[11px]">
-          <div class="font-bold text-slate-900 uppercase tracking-wide">Offline Privacy &amp; Integrity Guarantee</div>
+          <div class="font-bold text-slate-900 uppercase tracking-wide">{{ t('report.privacy_guarantee', 'Offline Privacy & Integrity Guarantee') }}</div>
           <p class="text-slate-500 leading-relaxed">
             This document was generated strictly on-device using local SQLite double-entry ledger algorithms.
             No personal identity, transaction histories, or account balances have been transmitted over the internet.
@@ -399,7 +399,7 @@
         </div>
 
         <div class="flex flex-col items-start sm:items-end space-y-2 text-[11px]">
-          <div class="text-slate-500">Authorized Client Signature:</div>
+          <div class="text-slate-500">{{ t('report.client_sig', 'Authorized Client Signature:') }}</div>
           <div class="w-48 border-b border-slate-400 h-6"></div>
           <div class="text-[10px] text-slate-400">{{ user.name }} &bull; {{ generated_date }}</div>
         </div>

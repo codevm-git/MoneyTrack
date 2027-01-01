@@ -30,7 +30,26 @@
     } catch (_) { /* ignore */ }
   }
 
+  function _i18n() {
+    return global.MoneyTrackI18n || null;
+  }
+
+  function tr(key, fallback, vars) {
+    const i = _i18n();
+    return i ? i.t(key, fallback, vars) : (fallback !== undefined ? fallback : key);
+  }
+
+  function fmtNum(val, opts) {
+    const i = _i18n();
+    if (i && typeof i.formatNumber === 'function') return i.formatNumber(val, opts);
+    return Number(val || 0).toLocaleString('en-IN', opts);
+  }
+
   function formatMoney(currency, val, decimals = 0) {
+    const i = _i18n();
+    if (i && typeof i.formatCurrency === 'function') {
+      return i.formatCurrency(val, currency, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
     const num = Number(val || 0);
     const abs = Math.abs(num);
     const formatted = decimals > 0 ? inrExact.format(abs) : inrFull.format(Math.round(abs));
@@ -41,14 +60,18 @@
     const num = Number(val || 0);
     const sign = num < 0 ? '-' : '';
     const abs = Math.abs(num);
-    if (abs >= 10000000) return `${sign}${currency}${(abs / 10000000).toFixed(1).replace(/\.0$/, '')}Cr`;
-    if (abs >= 100000) return `${sign}${currency}${(abs / 100000).toFixed(1).replace(/\.0$/, '')}L`;
-    if (abs >= 1000) return `${sign}${currency}${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
-    return `${sign}${currency}${Math.round(abs)}`;
+    if (abs >= 10000000) return `${sign}${currency}${fmtNum(abs / 10000000, { maximumFractionDigits: 1 })}Cr`;
+    if (abs >= 100000) return `${sign}${currency}${fmtNum(abs / 100000, { maximumFractionDigits: 1 })}L`;
+    if (abs >= 1000) return `${sign}${currency}${fmtNum(abs / 1000, { maximumFractionDigits: abs >= 10000 ? 0 : 1 })}k`;
+    return `${sign}${currency}${fmtNum(Math.round(abs))}`;
   }
 
   function formatDateShort(iso) {
     if (!iso || typeof iso !== 'string') return '';
+    const i = _i18n();
+    if (i && typeof i.formatDate === 'function') {
+      return i.formatDate(iso, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
     const parts = iso.split('-').map(Number);
     if (parts.length !== 3 || parts.some(isNaN)) return iso;
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -303,20 +326,31 @@
     },
 
     getMonthlySeries: function(data) {
-      if (Array.isArray(data.monthly_series_12m) && data.monthly_series_12m.length > 0) {
-        return data.monthly_series_12m;
-      }
-      return (data.cashflow_trend || []).map(m => ({
-        month_year: m.month_year || m.label,
-        short: (m.label || '').split(' ')[0],
-        full: m.label || '',
-        income: Number(m.income || 0),
-        expenses: Number(m.expenses || 0),
-        net: Number(m.savings || (Number(m.income || 0) - Number(m.expenses || 0))),
-        necessary: 0,
-        optional: 0,
-        net_worth: 0
-      }));
+      const source = Array.isArray(data.monthly_series_12m) && data.monthly_series_12m.length > 0
+        ? data.monthly_series_12m
+        : (data.cashflow_trend || []).map(m => ({
+            month: m.month_year || m.label,
+            month_year: m.month_year || m.label,
+            short: (m.label || '').split(' ')[0],
+            full: m.label || '',
+            income: Number(m.income || 0),
+            expenses: Number(m.expenses || 0),
+            net: Number(m.savings || (Number(m.income || 0) - Number(m.expenses || 0))),
+            necessary: 0,
+            optional: 0,
+            net_worth: 0
+          }));
+      const i18n = _i18n();
+      return source.map(item => {
+        const month = item.month || item.month_year;
+        if (!i18n || !/^\d{4}-\d{2}$/.test(String(month || ''))) return item;
+        const firstDay = month + '-01';
+        return {
+          ...item,
+          short: i18n.formatDate(firstDay, { month: 'short' }),
+          full: i18n.formatDate(firstDay, { month: 'long', year: 'numeric' })
+        };
+      });
     },
 
     ensureResizeObserver: function() {
@@ -460,10 +494,10 @@
                   <span class="mt-account-dot" style="background: ${app.escapeHtml(acc.color || '#10b981')};"></span>
                   <div style="min-width:0;">
                     <div class="mt-account-card__name">
-                      <span>${app.escapeHtml(acc.name)}</span>
+                      <span>${app.escapeHtml(_i18n() ? _i18n().translateAccountName(acc.name) : acc.name)}</span>
                       ${tag}
                     </div>
-                    <div class="mt-account-card__type">${app.escapeHtml(acc.type_label || acc.account_type)}</div>
+                    <div class="mt-account-card__type">${app.escapeHtml(_i18n() ? _i18n().translateAccountType(acc.account_type, acc.type_label) : (acc.type_label || acc.account_type))}</div>
                   </div>
                 </div>
                 <strong class="mt-account-card__bal mt-tabular ${!this.privacyMasked && isNeg ? 'is-neg' : ''}">${this.maskMoney(currency, bal, 2)}</strong>
@@ -521,7 +555,7 @@
 
       const setText = (id, val) => {
         const el = document.getElementById(id);
-        if (el) el.textContent = this.privacyMasked ? MASK_TEXT : inrFull.format(Math.round(val));
+        if (el) el.textContent = this.privacyMasked ? MASK_TEXT : fmtNum(Math.round(val));
       };
       setText('dash-balance-val', netBalance);
       setText('dash-income-val', income);
@@ -532,21 +566,21 @@
       const balLabel = document.getElementById('dash-balance-label');
       const balSub = document.getElementById('dash-balance-subtext');
       const balPill = document.getElementById('dash-balance-pill');
-      if (balLabel) balLabel.textContent = isCredit ? 'Outstanding Due' : (activeAcc ? `${activeAcc.name} Balance` : 'Net Balance');
+      if (balLabel) balLabel.textContent = isCredit ? tr('kpi.outstanding_due', 'Outstanding Due') : (activeAcc ? activeAcc.name : tr('kpi.net_balance', 'Net Balance'));
       if (balSub) {
         balSub.textContent = isCredit
-          ? (netBalance > 0 ? 'Card balance due' : 'Paid in full')
-          : (activeAcc ? (activeAcc.type_label || 'Account balance') : 'Liquid across accounts');
+          ? (netBalance > 0 ? tr('kpi.card_balance_due', 'Card balance due') : tr('kpi.paid_in_full', 'Paid in full'))
+          : (activeAcc ? (_i18n() ? _i18n().translateAccountType(activeAcc.account_type, activeAcc.type_label) : (activeAcc.type_label || 'Account balance')) : tr('kpi.liquid_across_accounts', 'Liquid across accounts'));
       }
       if (balPill) {
-        balPill.textContent = isCredit ? 'Liability' : (selectedAid === 'ALL' ? 'Portfolio' : 'Available');
+        balPill.textContent = isCredit ? tr('kpi.liability', 'Liability') : tr('kpi.available', 'Available');
         balPill.className = `mt-delta-pill ${isCredit ? 'mt-delta-pill--neg' : 'mt-delta-pill--neutral'}`;
       }
 
       const incSub = document.getElementById('dash-income-subtext');
       const expSub = document.getElementById('dash-expense-subtext');
-      if (incSub) incSub.textContent = selectedAid === 'ALL' ? 'All account inflows' : 'Account inflows';
-      if (expSub) expSub.textContent = selectedAid === 'ALL' ? 'All account outflows' : 'Account outflows';
+      if (incSub) incSub.textContent = tr('kpi.account_inflows', 'Account inflows');
+      if (expSub) expSub.textContent = tr('kpi.account_outflows', 'Account outflows');
 
       const mom = data.mom_delta || {};
       const momPrev = data.mom_previous || {};
@@ -554,10 +588,10 @@
       if (incPill) {
         if (Number(momPrev.income || 0) > 0 && mom.income_pct !== undefined && mom.income_pct !== 0) {
           const pos = Number(mom.income_pct) > 0;
-          incPill.textContent = `${pos ? '+' : ''}${Number(mom.income_pct).toFixed(0)}% MoM`;
+          incPill.textContent = `${pos ? '+' : ''}${fmtNum(Math.round(Number(mom.income_pct)))}%`;
           incPill.className = `mt-delta-pill ${pos ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
         } else {
-          incPill.textContent = 'Steady';
+          incPill.textContent = tr('kpi.steady', 'Steady');
           incPill.className = 'mt-delta-pill mt-delta-pill--neutral';
         }
       }
@@ -566,17 +600,17 @@
       if (expPill) {
         if (Number(momPrev.expenses || 0) > 0 && mom.expenses_pct !== undefined && mom.expenses_pct !== 0) {
           const up = Number(mom.expenses_pct) > 0;
-          expPill.textContent = `${up ? '+' : ''}${Number(mom.expenses_pct).toFixed(0)}% MoM`;
+          expPill.textContent = `${up ? '+' : ''}${fmtNum(Math.round(Number(mom.expenses_pct)))}%`;
           expPill.className = `mt-delta-pill ${up ? 'mt-delta-pill--neg' : 'mt-delta-pill--pos'}`;
         } else {
-          expPill.textContent = expenses === 0 ? (this.privacyMasked ? MASK_TEXT : '0 spent') : 'Steady';
+          expPill.textContent = tr('kpi.steady', 'Steady');
           expPill.className = 'mt-delta-pill mt-delta-pill--neutral';
         }
       }
 
       const savRateEl = document.getElementById('dash-savings-rate');
       const savPill = document.getElementById('dash-savings-rate-pill');
-      if (savRateEl) savRateEl.textContent = savRate;
+      if (savRateEl) savRateEl.textContent = fmtNum(savRate);
       if (savPill) {
         savPill.className = `mt-delta-pill ${savRate >= 20 ? 'mt-delta-pill--pos' : (savRate >= 0 ? 'mt-delta-pill--neutral' : 'mt-delta-pill--neg')}`;
       }
@@ -593,29 +627,29 @@
       const t = this.getThemeTokens();
       if (this.chartMode === 'networth') {
         return {
-          title: 'Net Worth Trajectory',
+          title: tr('dashboard.chart_networth', 'Net Worth Trajectory'),
           primaryKey: 'net_worth',
-          series: [{ key: 'net_worth', label: 'Net Worth', color: t.brand, area: true }]
+          series: [{ key: 'net_worth', label: tr('dashboard.net_worth', 'Net Worth'), color: t.brand, area: true }]
         };
       }
       if (this.chartMode === 'expenses') {
         return {
-          title: 'Expense Pace',
+          title: tr('dashboard.chart_expenses', 'Expense Pace'),
           primaryKey: 'expenses',
           series: [
-            { key: 'expenses', label: 'Total Spend', color: t.expense, area: true },
-            { key: 'necessary', label: 'Necessary', color: t.sky, area: false },
-            { key: 'optional', label: 'Optional', color: t.amber, area: false }
+            { key: 'expenses', label: tr('dashboard.total_spend', 'Total Spend'), color: t.expense, area: true },
+            { key: 'necessary', label: tr('tx.necessary', 'Necessary'), color: t.sky, area: false },
+            { key: 'optional', label: tr('tx.optional', 'Optional'), color: t.amber, area: false }
           ]
         };
       }
       return {
-        title: 'Cashflow Overview',
+        title: tr('dashboard.chart_cashflow_overview', 'Cashflow Overview'),
         primaryKey: 'income',
         series: [
-          { key: 'income', label: 'Income', color: t.brand, area: true },
-          { key: 'expenses', label: 'Expenses', color: t.expense, area: false },
-          { key: 'net', label: 'Net Savings', color: t.sky, area: false }
+          { key: 'income', label: tr('dashboard.income_lbl', 'Income'), color: t.brand, area: true },
+          { key: 'expenses', label: tr('dashboard.expenses_lbl', 'Expenses'), color: t.expense, area: false },
+          { key: 'net', label: tr('dashboard.net_savings_lbl', 'Net Savings'), color: t.sky, area: false }
         ]
       };
     },
@@ -697,8 +731,8 @@
         if (deltaEl) {
           deltaEl.className = `mt-delta-pill ${diff >= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
           deltaEl.textContent = pct !== null
-            ? `${diff >= 0 ? '+' : ''}${pct}% over ${this.chartRange}M`
-            : (this.privacyMasked ? `${this.chartRange}M trend` : `${diff >= 0 ? '+' : ''}${formatCompact(currency, diff)}`);
+            ? tr('dashboard.over_range', '{pct}% over {range}M', { pct: `${diff >= 0 ? '+' : ''}${fmtNum(Number(pct), { maximumFractionDigits: 1 })}`, range: fmtNum(this.chartRange) })
+            : (this.privacyMasked ? `${fmtNum(this.chartRange)}M` : `${diff >= 0 ? '+' : ''}${formatCompact(currency, diff)}`);
         }
       } else if (this.chartMode === 'expenses') {
         const sum = slice.reduce((a, b) => a + Number(b.expenses || 0), 0);
@@ -707,7 +741,9 @@
         const lastDiff = pctDelta(Number(latest.expenses || 0), avg);
         if (deltaEl) {
           deltaEl.className = `mt-delta-pill ${(lastDiff || 0) <= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
-          deltaEl.textContent = lastDiff !== null ? `${lastDiff >= 0 ? '+' : ''}${lastDiff.toFixed(0)}% vs avg` : 'Tracking';
+          deltaEl.textContent = lastDiff !== null
+            ? tr('dashboard.vs_avg_pct', '{pct}% vs avg', { pct: `${lastDiff >= 0 ? '+' : ''}${fmtNum(Math.round(lastDiff))}` })
+            : tr('kpi.steady', 'Steady');
         }
       } else {
         const totalNet = slice.reduce((a, b) => a + Number(b.net || 0), 0);
@@ -716,7 +752,7 @@
         headlineFormatted = this.maskMoney(currency, totalNet);
         if (deltaEl) {
           deltaEl.className = `mt-delta-pill ${totalNet >= 0 ? 'mt-delta-pill--pos' : 'mt-delta-pill--neg'}`;
-          deltaEl.textContent = `${rate}% net margin`;
+          deltaEl.textContent = tr('dashboard.net_margin_pct', '{pct}% net margin', { pct: fmtNum(rate) });
         }
       }
       if (headlineEl) headlineEl.textContent = headlineFormatted;
@@ -727,9 +763,9 @@
         const avg = primaryVals.length ? primaryVals.reduce((a, b) => a + b, 0) / primaryVals.length : 0;
         const latestVal = primaryVals.length ? primaryVals[primaryVals.length - 1] : 0;
         statsEl.innerHTML = `
-          <div class="mt-chart-stat-item"><span>Peak (${this.chartRange}M)</span><strong>${this.maskMoney(currency, high)}</strong></div>
-          <div class="mt-chart-stat-item"><span>Average / mo</span><strong>${this.maskMoney(currency, avg)}</strong></div>
-          <div class="mt-chart-stat-item"><span>Current Month</span><strong>${this.maskMoney(currency, latestVal)}</strong></div>
+          <div class="mt-chart-stat-item"><span>${app.escapeHtml(tr('dashboard.peak_range', 'Peak ({range}M)', { range: fmtNum(this.chartRange) }))}</span><strong>${this.maskMoney(currency, high)}</strong></div>
+          <div class="mt-chart-stat-item"><span>${app.escapeHtml(tr('dashboard.avg_per_mo', 'Average / mo'))}</span><strong>${this.maskMoney(currency, avg)}</strong></div>
+          <div class="mt-chart-stat-item"><span>${app.escapeHtml(tr('dashboard.current_month', 'Current Month'))}</span><strong>${this.maskMoney(currency, latestVal)}</strong></div>
         `;
       }
 
@@ -779,7 +815,10 @@
         return `<line class="mt-chart-grid-line" x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" /><text class="mt-chart-axis-text" x="${pad.left - 10}" y="${Number(y) + 4}" text-anchor="end">${label}</text>`;
       }).join('');
 
-      const xLabelHTML = slice.map((d, i) => `<text class="mt-chart-axis-text" data-x-idx="${i}" x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : (i === slice.length - 1 ? 'end' : 'middle')}">${app.escapeHtml(d.short)}</text>`).join('');
+      const xLabelHTML = slice.map((d, i) => {
+        const mLabel = (_i18n() && d.month) ? _i18n().formatDate(d.month + '-01', { month: 'short' }) : d.short;
+        return `<text class="mt-chart-axis-text" data-x-idx="${i}" x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : (i === slice.length - 1 ? 'end' : 'middle')}">${app.escapeHtml(mLabel)}</text>`;
+      }).join('');
 
       const gradDefs = displaySeries.filter(s => s.area).map((s, idx) => `<linearGradient id="mtAreaGrad-${idx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.color}" stop-opacity="0.20"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join('');
 
@@ -888,7 +927,10 @@
           return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="7" fill="${s.color}" opacity="0.18" /><circle class="mt-chart-node-ring" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" stroke="${s.color}" />`;
         }).join('');
 
-        if (monthTagEl) monthTagEl.textContent = `· ${item.full}`;
+        const fullMonth = (_i18n() && item.month)
+          ? _i18n().formatDate(item.month + '-01', { month: 'long', year: 'numeric' })
+          : item.full;
+        if (monthTagEl) monthTagEl.textContent = `· ${fullMonth}`;
         if (headlineEl && !self.privacyMasked) {
           headlineEl.textContent = formatMoney(g.currency, item[g.config.primaryKey]);
         }
@@ -898,10 +940,10 @@
         let extra = '';
         if (self.chartMode === 'cashflow' && Number(item.income || 0) > 0) {
           const sr = Math.round((Number(item.net || 0) / Number(item.income)) * 100);
-          extra = `<div class="mt-tooltip-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--mt-border);"><span class="mt-tooltip-row__label">Savings rate</span><span class="mt-tooltip-row__val" style="color:var(--mt-brand);">${sr}%</span></div>`;
+          extra = `<div class="mt-tooltip-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--mt-border);"><span class="mt-tooltip-row__label">${app.escapeHtml(tr('dashboard.savings_rate', 'Savings Rate'))}</span><span class="mt-tooltip-row__val" style="color:var(--mt-brand);">${fmtNum(sr)}%</span></div>`;
         }
 
-        tooltip.innerHTML = `<div class="mt-tooltip-month">${esc(item.full)}</div>${rows}${extra}`;
+        tooltip.innerHTML = `<div class="mt-tooltip-month">${esc(fullMonth)}</div>${rows}${extra}`;
         tooltip.classList.remove('hidden');
 
         const tipW = tooltip.offsetWidth || 176;
@@ -940,7 +982,7 @@
       const health = data.health || {};
       const score = Math.max(0, Math.min(100, Number(health.score || 0)));
       const scoreNum = document.getElementById('health-score-num');
-      if (scoreNum) scoreNum.textContent = score;
+      if (scoreNum) scoreNum.textContent = fmtNum(score);
 
       const tone = score >= 80 ? 'brand' : (score >= 55 ? 'amber' : 'danger');
       const scoreBar = document.getElementById('health-score-bar');
@@ -951,7 +993,8 @@
 
       const badge = document.getElementById('health-status-badge');
       if (badge) {
-        badge.textContent = health.status || 'Getting Started';
+        const statusKey = score >= 80 ? 'health.status_healthy' : (score >= 55 ? 'health.status_moderate' : 'health.status_needs_attention');
+        badge.textContent = tr(statusKey, health.status || 'Healthy');
         badge.className = `mt-pill mt-pill--${score === 0 ? 'neutral' : tone}`;
       }
 
@@ -962,11 +1005,14 @@
       const emgRes = document.getElementById('health-emg-res');
       const emgBar = document.getElementById('health-emg-bar');
 
-      if (savRate) savRate.textContent = health.savings_rate || '0%';
+      const savNum = parseFloat(String(health.savings_rate || '0').replace(/[^\d.-]/g, '')) || 0;
+      const budNum = parseFloat(String(health.budget_control || '0').replace(/[^\d.-]/g, '')) || 0;
+      const emgNum = parseFloat(String(health.emergency_reserve || '0').replace(/[^\d.-]/g, '')) || 0;
+      if (savRate) savRate.textContent = fmtNum(savNum) + '%';
       if (savBar) savBar.style.width = `${health.savings_bar_pct || 0}%`;
-      if (budCtrl) budCtrl.textContent = health.budget_control || '0%';
+      if (budCtrl) budCtrl.textContent = fmtNum(budNum) + '%';
       if (budBar) budBar.style.width = `${health.budget_bar_pct || 0}%`;
-      if (emgRes) emgRes.textContent = health.emergency_reserve || '0.0 Months';
+      if (emgRes) emgRes.textContent = tr('dashboard.months_unit', '{months} Months', { months: fmtNum(emgNum, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
       if (emgBar) emgBar.style.width = `${health.emergency_bar_pct || 0}%`;
     },
 
@@ -989,9 +1035,13 @@
 
       const totalSpent = rows.reduce((sum, c) => sum + Number(c.spent || 0), 0);
       const top = rows[0] || null;
+      const catLabel = (name) => _i18n() ? _i18n().translateCategory(name) : name;
       const defaultCaption = top
-        ? `Top: ${top.name} (${Number(top.percentage || 0).toFixed(1)}%)`
-        : (bf === 'all' ? 'No expenses recorded yet' : `No ${bf === 'necessary' ? 'needs' : 'wants'} expenses recorded`);
+        ? tr('dashboard.top_category', 'Top: {category} ({pct}%)', {
+            category: catLabel(top.name),
+            pct: fmtNum(Number(top.percentage || 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+          })
+        : tr('dashboard.no_expenses_yet', 'No expenses recorded yet');
 
       if (totalEl) totalEl.textContent = this.maskMoney(currency, totalSpent);
       if (captionEl) captionEl.textContent = defaultCaption;
@@ -1036,11 +1086,12 @@
             const pct = Math.max(0, Math.round(Number(r.percentage || 0)));
             const barW = Math.min(100, (spent / maxAmt) * 100);
             const safeName = app.escapeHtml(r.name);
+            const dispName = app.escapeHtml(catLabel(r.name));
             const safeColor = app.escapeHtml(r.color || '#10b981');
             const txCount = r.tx_count !== undefined ? Number(r.tx_count) : null;
             const isH = this.highlightedCategory === r.name;
             const isD = this.highlightedCategory && !isH;
-            return `<div class="mt-cat-row ${isH ? 'is-highlighted' : ''} ${isD ? 'is-dimmed' : ''}" data-cat="${safeName}"><div class="mt-cat-info"><span class="mt-cat-dot" style="background: ${safeColor};"></span><span class="mt-cat-name">${safeName}</span>${txCount !== null ? `<span class="mt-cat-count mt-tabular">${txCount}</span>` : ''}</div><div class="mt-cat-micro-track"><div class="mt-cat-micro-fill" style="width: ${barW.toFixed(1)}%; background: ${safeColor};"></div></div><div class="mt-cat-values mt-tabular"><span class="mt-cat-amount">${this.maskMoney(currency, spent)}</span><span class="mt-cat-pct">${pct}%</span></div></div>`;
+            return `<div class="mt-cat-row ${isH ? 'is-highlighted' : ''} ${isD ? 'is-dimmed' : ''}" data-cat="${safeName}"><div class="mt-cat-info"><span class="mt-cat-dot" style="background: ${safeColor};"></span><span class="mt-cat-name">${dispName}</span>${txCount !== null ? `<span class="mt-cat-count mt-tabular">${fmtNum(txCount)}</span>` : ''}</div><div class="mt-cat-micro-track"><div class="mt-cat-micro-fill" style="width: ${barW.toFixed(1)}%; background: ${safeColor};"></div></div><div class="mt-cat-values mt-tabular"><span class="mt-cat-amount">${this.maskMoney(currency, spent)}</span><span class="mt-cat-pct">${fmtNum(pct)}%</span></div></div>`;
           }).join('');
         }
       }
@@ -1076,14 +1127,13 @@
 
       if (insightEl) {
         if (top) {
-          const topPct = Math.round(Number(top.percentage || 0));
-          const scopeLabel = bf === 'necessary' ? 'needs' : (bf === 'optional' ? 'wants' : 'total spend');
-          const needsShare = breakdown && breakdown.needs_share_pct !== undefined ? breakdown.needs_share_pct : null;
-          insightEl.textContent = needsShare !== null
-            ? `${top.name} drives ${topPct}% of ${scopeLabel} · Needs make up ${needsShare}% of total outflow.`
-            : `${top.name} drives ${topPct}% of ${scopeLabel}.`;
+          const topPct = fmtNum(Math.round(Number(top.percentage || 0)));
+          insightEl.textContent = tr('dashboard.category_drives_spend', '{category} drives {pct}% of total spend.', {
+            category: catLabel(top.name),
+            pct: topPct
+          });
         } else {
-          insightEl.textContent = 'Record an expense to unlock automated category insights.';
+          insightEl.textContent = tr('dashboard.no_expenses_yet', 'No expenses recorded yet');
         }
       }
     },
@@ -1094,15 +1144,16 @@
       if (!el) return;
       const budgets = data.budgets || [];
       if (budgets.length === 0) {
-        el.innerHTML = `<div class="mt-empty-inline"><span>No category budgets configured yet.</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openBudgetManagerModal()">+ Set monthly cap</button></div>`;
+        el.innerHTML = `<div class="mt-empty-inline"><span>${app.escapeHtml(tr('dashboard.no_budgets_set', 'No category budgets set'))}</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openBudgetManagerModal()">+ ${app.escapeHtml(tr('dashboard.manage', 'Manage'))}</button></div>`;
         return;
       }
       el.innerHTML = budgets.map(b => {
         const pct = Math.max(0, Number(b.pct || 0));
         const rem = Number(b.remaining !== undefined ? b.remaining : (Number(b.limit || 0) - Number(b.spent || 0)));
         const tone = pct > 100 ? 'danger' : (pct >= 85 ? 'amber' : 'brand');
-        const statusLabel = rem < 0 ? `${this.maskMoney(currency, Math.abs(rem))} over` : `${this.maskMoney(currency, rem)} left`;
-        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(b.name)}</span><span class="mt-list-item__nums"><strong>${this.maskMoney(currency, b.spent)}</strong> / ${this.maskMoney(currency, b.limit)}</span></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--${tone}" style="width: ${Math.min(100, pct)}%;"></div></div><div class="mt-list-item__meta"><span>${pct}% used</span><span>${statusLabel}</span></div></div>`;
+        const bName = _i18n() ? _i18n().translateCategory(b.name) : b.name;
+        const statusLabel = rem < 0 ? `${this.maskMoney(currency, Math.abs(rem))}` : tr('goals.remaining_amount', '{amount} remaining', { amount: this.maskMoney(currency, rem) });
+        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(bName)}</span><span class="mt-list-item__nums"><strong>${this.maskMoney(currency, b.spent)}</strong> / ${this.maskMoney(currency, b.limit)}</span></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--${tone}" style="width: ${Math.min(100, pct)}%;"></div></div><div class="mt-list-item__meta"><span>${fmtNum(pct)}%</span><span>${statusLabel}</span></div></div>`;
       }).join('');
     },
 
@@ -1112,7 +1163,7 @@
       if (!el) return;
       const goals = (data.goals || app.state.goals || []).filter(g => g.status !== 'archived').slice(0, 3);
       if (goals.length === 0) {
-        el.innerHTML = `<div class="mt-empty-inline"><span>No savings goals yet.</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.navigateTo('goals')">+ Create goal</button></div>`;
+        el.innerHTML = `<div class="mt-empty-inline"><span>${app.escapeHtml(tr('dashboard.no_goals_set', 'No savings goals yet'))}</span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.navigateTo('goals')">+ ${app.escapeHtml(tr('goals.create_btn', 'Create Goal'))}</button></div>`;
         return;
       }
       el.innerHTML = goals.map(g => {
@@ -1121,7 +1172,7 @@
         const pct = Math.min(100, Math.round((current / target) * 100));
         const rem = Math.max(0, target - current);
         const gId = app.escapeHtml(String(g.id));
-        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(g.name)}</span><div class="mt-list-item__right"><span class="mt-list-item__nums"><strong>${pct}%</strong></span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openAddGoalMoneyModal('${gId}')">+ Add</button></div></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--brand" style="width: ${pct}%;"></div></div><div class="mt-list-item__meta"><span>${this.maskMoney(currency, current)} of ${this.maskMoney(currency, target)}</span><span>${rem === 0 ? 'Goal reached' : `${this.maskMoney(currency, rem)} left`}</span></div></div>`;
+        return `<div class="mt-list-item"><div class="mt-list-item__top"><span class="mt-list-item__title">${app.escapeHtml(g.name)}</span><div class="mt-list-item__right"><span class="mt-list-item__nums"><strong>${fmtNum(pct)}%</strong></span><button type="button" class="mt-chip-btn" onclick="MoneyTrackApp.openAddGoalMoneyModal('${gId}')">+ ${app.escapeHtml(tr('cal.add_btn', 'Add'))}</button></div></div><div class="mt-track"><div class="mt-track__fill mt-track__fill--brand" style="width: ${pct}%;"></div></div><div class="mt-list-item__meta"><span>${this.maskMoney(currency, current)} / ${this.maskMoney(currency, target)}</span><span>${tr('goals.remaining_amount', '{amount} remaining', { amount: this.maskMoney(currency, rem) })}</span></div></div>`;
       }).join('');
     },
 
@@ -1155,11 +1206,29 @@
         const sign = type === 'income' ? '+' : (type === 'expense' ? '-' : '');
         const amtClass = type === 'income' ? 'mt-tx-amount--income' : (type === 'transfer' ? 'mt-tx-amount--transfer' : 'mt-tx-amount--expense');
         const iconClass = type === 'income' ? 'mt-tx-icon--income' : (type === 'transfer' ? 'mt-tx-icon--transfer' : '');
-        const category = type === 'transfer' ? 'Transfer' : (tx.category || 'Other');
+        const category = type === 'transfer'
+          ? tr('category.transfer', 'Transfer')
+          : (_i18n() ? _i18n().translateCategory(tx.category || 'Other') : (tx.category || 'Other'));
         const amtDisplay = this.privacyMasked ? MASK_TEXT : `${sign}${formatMoney(currency, tx.amount)}`;
         const txId = app.escapeHtml(String(tx.id));
-        return `<div class="mt-tx-row"><div class="mt-tx-row__left"><div class="mt-tx-icon ${iconClass}" aria-hidden="true">${txIconSVG(type)}</div><div style="min-width:0;"><div class="mt-tx-title">${app.escapeHtml(tx.description)}</div><div class="mt-tx-meta"><span>${app.escapeHtml(category)}</span><span>·</span><span>${app.escapeHtml(formatDateShort(tx.date))}</span>${tx.account_name ? `<span>·</span><span>${app.escapeHtml(tx.account_name)}</span>` : ''}</div></div></div><div class="mt-tx-row__right"><span class="mt-tx-amount ${this.privacyMasked ? '' : amtClass}">${amtDisplay}</span><div class="mt-tx-actions"><button class="mt-mini-icon-btn" type="button" title="Edit" onclick="MoneyTrackApp.openEditTransactionModal('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="mt-mini-icon-btn mt-mini-icon-btn--del" type="button" title="Delete" onclick="MoneyTrackApp.deleteTransaction('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></div></div></div>`;
+        return `<div class="mt-tx-row"><div class="mt-tx-row__left"><div class="mt-tx-icon ${iconClass}" aria-hidden="true">${txIconSVG(type)}</div><div style="min-width:0;"><div class="mt-tx-title">${app.escapeHtml(tx.description)}</div><div class="mt-tx-meta"><span>${app.escapeHtml(category)}</span><span>·</span><span>${app.escapeHtml(formatDateShort(tx.date))}</span>${tx.account_name ? `<span>·</span><span>${app.escapeHtml(_i18n() ? _i18n().translateAccountName(tx.account_name) : tx.account_name)}</span>` : ''}</div></div></div><div class="mt-tx-row__right"><span class="mt-tx-amount ${this.privacyMasked ? '' : amtClass}">${amtDisplay}</span><div class="mt-tx-actions"><button class="mt-mini-icon-btn" type="button" title="Edit" onclick="MoneyTrackApp.openEditTransactionModal('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="mt-mini-icon-btn mt-mini-icon-btn--del" type="button" title="Delete" onclick="MoneyTrackApp.deleteTransaction('${txId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></div></div></div>`;
       }).join('');
+    },
+
+    resolveAlertText: function(alert) {
+      const i18n = _i18n();
+      if (!i18n || !alert || !alert.i18n) {
+        return { title: alert && alert.title, message: alert && alert.message };
+      }
+      const vars = Object.assign({}, alert.i18n.vars || {});
+      if (vars.category_raw) vars.category = i18n.translateCategory(vars.category_raw);
+      if (vars.account_raw) vars.account = i18n.translateAccountName(vars.account_raw);
+      if (vars.due_iso) vars.due = i18n.formatDate(vars.due_iso);
+      if (vars.date_iso) vars.date = i18n.formatDate(vars.date_iso);
+      return {
+        title: i18n.t(alert.i18n.title_key, alert.title, vars),
+        message: i18n.t(alert.i18n.message_key, alert.message, vars)
+      };
     },
 
     renderAlertsAndNotifications: function(app, data) {
@@ -1179,13 +1248,14 @@
       if (alertsEl) {
         if (visibleAlerts.length === 0) {
           alertsEl.innerHTML = hasDismissed
-            ? '<div class="mt-empty-inline">All watchlist items dismissed.</div>'
-            : '<div class="mt-alert-item mt-alert-item--ok"><div><div class="mt-alert-item__title">All clear</div><div class="mt-alert-item__desc">Accounts, budgets, and cashflow pace are in steady shape.</div></div></div>';
+            ? `<div class="mt-empty-inline">${app.escapeHtml(tr('dashboard.all_watchlist_dismissed', 'All watchlist items dismissed.'))}</div>`
+            : `<div class="mt-alert-item mt-alert-item--ok"><div><div class="mt-alert-item__title">${app.escapeHtml(tr('dashboard.all_clear_title', 'All clear'))}</div><div class="mt-alert-item__desc">${app.escapeHtml(tr('dashboard.all_clear_desc', 'Accounts, budgets, and cashflow pace are in steady shape.'))}</div></div></div>`;
         } else {
           alertsEl.innerHTML = visibleAlerts.map(a => {
             const cls = a.type === 'danger' ? 'danger' : (a.type === 'warning' ? 'warn' : 'ok');
-            const msg = this.privacyMasked ? maskCurrencyInText(a.message) : a.message;
-            return `<div class="mt-alert-item mt-alert-item--${cls}"><div style="min-width:0;"><div class="mt-alert-item__title">${app.escapeHtml(a.title)}</div><div class="mt-alert-item__desc">${app.escapeHtml(msg)}</div></div><button type="button" class="mt-dismiss-btn" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" aria-label="Dismiss alert">×</button></div>`;
+            const loc = this.resolveAlertText(a);
+            const msg = this.privacyMasked ? maskCurrencyInText(loc.message) : loc.message;
+            return `<div class="mt-alert-item mt-alert-item--${cls}"><div style="min-width:0;"><div class="mt-alert-item__title">${app.escapeHtml(loc.title)}</div><div class="mt-alert-item__desc">${app.escapeHtml(msg)}</div></div><button type="button" class="mt-dismiss-btn" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" aria-label="${app.escapeHtml(tr('alert.dismiss', 'Dismiss alert'))}">×</button></div>`;
           }).join('');
         }
       }
@@ -1193,15 +1263,16 @@
       const notifContainer = document.getElementById('notifications-modal-list');
       const notifCountBadge = document.getElementById('notif-tab-alerts-count');
       if (notifContainer) {
-        if (notifCountBadge) notifCountBadge.textContent = visibleAlerts.filter(a => a.type !== 'success').length;
+        if (notifCountBadge) notifCountBadge.textContent = fmtNum(visibleAlerts.filter(a => a.type !== 'success').length);
         notifContainer.innerHTML = visibleAlerts.length === 0
-          ? '<div class="p-5 rounded-xl border border-gray-100 dark:border-slate-800 text-center space-y-1.5"><p class="font-bold text-xs text-slate-800 dark:text-white">Zero Active Risk Alerts</p><p class="text-[11px] text-slate-400">Your accounts, budgets, and bills are all on schedule.</p></div>'
+          ? `<div class="p-5 rounded-xl border border-gray-100 dark:border-slate-800 text-center space-y-1.5"><p class="font-bold text-xs text-slate-800 dark:text-white">${app.escapeHtml(tr('dashboard.zero_risk_alerts', 'Zero Active Risk Alerts'))}</p><p class="text-[11px] text-slate-400">${app.escapeHtml(tr('dashboard.zero_risk_desc', 'Your accounts, budgets, and bills are all on schedule.'))}</p></div>`
           : visibleAlerts.map(a => {
               const isDanger = a.type === 'danger';
               const isWarning = a.type === 'warning';
               const cardBorder = isDanger ? 'border-accent-rose/30 bg-accent-rose/5' : (isWarning ? 'border-accent-amber/30 bg-accent-amber/5' : 'border-brand-500/20 bg-brand-50/5');
               const badgeClass = isDanger ? 'bg-accent-rose text-white' : (isWarning ? 'bg-accent-amber text-white' : 'bg-brand-600 text-white');
-              return `<div class="p-3.5 rounded-xl border ${cardBorder} space-y-1.5 flex items-start justify-between"><div class="space-y-1 flex-1 pr-2"><div class="flex items-center justify-between"><span class="font-bold text-xs text-slate-900 dark:text-white">${app.escapeHtml(a.title)}</span><span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${badgeClass}">${app.escapeHtml(a.type)}</span></div><p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${app.escapeHtml(a.message)}</p></div><button type="button" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1" title="Dismiss Alert">&times;</button></div>`;
+              const loc = this.resolveAlertText(a);
+              return `<div class="p-3.5 rounded-xl border ${cardBorder} space-y-1.5 flex items-start justify-between"><div class="space-y-1 flex-1 pr-2"><div class="flex items-center justify-between"><span class="font-bold text-xs text-slate-900 dark:text-white">${app.escapeHtml(loc.title)}</span><span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${badgeClass}">${app.escapeHtml(tr(`alert.type_${a.type}`, a.type))}</span></div><p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${app.escapeHtml(loc.message)}</p></div><button type="button" onclick="MoneyTrackApp.dismissAlert('${app.escapeHtml(String(a.id))}')" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1" title="${app.escapeHtml(tr('alert.dismiss', 'Dismiss Alert'))}">&times;</button></div>`;
             }).join('');
       }
 

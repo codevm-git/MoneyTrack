@@ -80,10 +80,12 @@ def init_db(db_path=None):
         if 'account_id' not in cal_cols:
             conn.execute("ALTER TABLE calendar_events ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;")
 
-        # Check if user_profiles table needs password_hash column migration
+        # Check if user_profiles table needs password_hash / language column migration
         user_cols = [c[1] for c in conn.execute("PRAGMA table_info(user_profiles);").fetchall()]
         if 'password_hash' not in user_cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN password_hash TEXT;")
+        if 'language' not in user_cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN language TEXT NOT NULL DEFAULT 'en';")
 
         # Ensure any profile without password_hash has default hash
         conn.execute("UPDATE user_profiles SET password_hash = ? WHERE password_hash IS NULL;", (generate_password_hash('password123'),))

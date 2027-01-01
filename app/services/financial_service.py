@@ -11,6 +11,14 @@ if os.path.isdir(vendor_dir) and vendor_dir not in sys.path:
 
 from werkzeug.security import generate_password_hash, check_password_hash
 from app.database.connection import get_db_connection
+from app.services.i18n_service import (
+    format_date,
+    format_number,
+    normalize_language,
+    translate,
+    translate_account_name,
+    translate_category,
+)
 from app.services.validators import validate_date, validate_amount, sanitize_text
 
 def paise_to_rupees(paise):
@@ -37,7 +45,7 @@ class FinancialService:
     def list_user_profiles(self):
         conn = self._get_conn()
         try:
-            rows = conn.execute("SELECT id, name, currency, status, created_at FROM user_profiles ORDER BY id ASC;").fetchall()
+            rows = conn.execute("SELECT id, name, currency, language, status, created_at FROM user_profiles ORDER BY id ASC;").fetchall()
             return [dict(r) for r in rows]
         finally:
             conn.close()
@@ -45,16 +53,19 @@ class FinancialService:
     def get_user_profile(self, profile_id=1):
         conn = self._get_conn()
         try:
-            row = conn.execute("SELECT id, name, currency, status, is_active, created_at FROM user_profiles WHERE id = ?;", (profile_id,)).fetchone()
+            row = conn.execute("SELECT id, name, currency, language, status, is_active, created_at FROM user_profiles WHERE id = ?;", (profile_id,)).fetchone()
             if row:
-                return dict(row)
-            return {'id': profile_id, 'name': 'User', 'currency': '₹', 'status': 'Pro Planner'}
+                data = dict(row)
+                data['language'] = normalize_language(data.get('language'))
+                return data
+            return {'id': profile_id, 'name': 'User', 'currency': '₹', 'language': 'en', 'status': 'Pro Planner'}
         finally:
             conn.close()
 
-    def create_user_profile(self, name, currency='₹', password=None):
+    def create_user_profile(self, name, currency='₹', password=None, language='en'):
         name = sanitize_text(name, "Profile Name", min_len=1, max_len=50)
         currency = sanitize_text(currency, "Currency Symbol", min_len=1, max_len=5)
+        language = normalize_language(language)
         conn = self._get_conn()
         try:
             with conn:
@@ -64,9 +75,9 @@ class FinancialService:
 
                 pw_hash = generate_password_hash(password) if password else generate_password_hash('password123')
                 cur = conn.execute("""
-                    INSERT INTO user_profiles (name, password_hash, currency, status)
-                    VALUES (?, ?, ?, 'Pro Planner');
-                """, (name.strip(), pw_hash, currency))
+                    INSERT INTO user_profiles (name, password_hash, currency, language, status)
+                    VALUES (?, ?, ?, ?, 'Pro Planner');
+                """, (name.strip(), pw_hash, currency, language))
                 new_id = cur.lastrowid
 
                 # Seed initial starter accounts for the new user profile
@@ -91,37 +102,44 @@ class FinancialService:
         conn = self._get_conn()
         try:
             if isinstance(identifier, int) or (isinstance(identifier, str) and identifier.isdigit()):
-                row = conn.execute("SELECT id, name, currency, status, password_hash FROM user_profiles WHERE id = ?;", (int(identifier),)).fetchone()
+                row = conn.execute("SELECT id, name, currency, language, status, password_hash FROM user_profiles WHERE id = ?;", (int(identifier),)).fetchone()
             else:
-                row = conn.execute("SELECT id, name, currency, status, password_hash FROM user_profiles WHERE LOWER(name) = LOWER(?);", (str(identifier).strip(),)).fetchone()
+                row = conn.execute("SELECT id, name, currency, language, status, password_hash FROM user_profiles WHERE LOWER(name) = LOWER(?);", (str(identifier).strip(),)).fetchone()
 
             if not row:
                 return None
             user = dict(row)
+            user_lang = normalize_language(user.get('language'))
             stored_hash = user.get('password_hash')
             if not stored_hash:
-                return {'id': user['id'], 'name': user['name'], 'currency': user['currency'], 'status': user['status']}
+                return {'id': user['id'], 'name': user['name'], 'currency': user['currency'], 'language': user_lang, 'status': user['status']}
             if check_password_hash(stored_hash, password):
-                return {'id': user['id'], 'name': user['name'], 'currency': user['currency'], 'status': user['status']}
+                return {'id': user['id'], 'name': user['name'], 'currency': user['currency'], 'language': user_lang, 'status': user['status']}
             return None
         finally:
             conn.close()
 
-    def update_user_profile(self, profile_id=1, name=None, currency=None):
+    def update_user_profile(self, profile_id=1, name=None, currency=None, language=None):
         conn = self._get_conn()
         try:
             with conn:
+                updates = []
+                params = []
                 if name:
                     name = sanitize_text(name, "User Full Name", min_len=1, max_len=60)
+                    updates.append("name = ?")
+                    params.append(name)
                 if currency:
                     currency = sanitize_text(currency, "Currency Symbol", min_len=1, max_len=5)
+                    updates.append("currency = ?")
+                    params.append(currency)
+                if language is not None:
+                    updates.append("language = ?")
+                    params.append(normalize_language(language))
 
-                if name and currency:
-                    conn.execute("UPDATE user_profiles SET name = ?, currency = ? WHERE id = ?;", (name, currency, profile_id))
-                elif name:
-                    conn.execute("UPDATE user_profiles SET name = ? WHERE id = ?;", (name, profile_id))
-                elif currency:
-                    conn.execute("UPDATE user_profiles SET currency = ? WHERE id = ?;", (currency, profile_id))
+                if updates:
+                    params.append(profile_id)
+                    conn.execute(f"UPDATE user_profiles SET {', '.join(updates)} WHERE id = ?;", tuple(params))
             return self.get_user_profile(profile_id)
         finally:
             conn.close()
@@ -2366,15 +2384,34 @@ class FinancialService:
             if not has_curr_data and not has_prev_data:
                 has_comparison_data = False
                 comparison_message = "No transactions found for the selected period. Start logging expenses to see real-time financial insights."
+                comparison_message_i18n = {'key': 'analytics.compare_empty', 'vars': {}}
             elif not has_prev_data:
                 has_comparison_data = False
                 comparison_message = f"No transactions recorded for {prev_dt.strftime('%B %Y')} to compare against. Next month, personalized spending change insights will appear here."
+                comparison_message_i18n = {
+                    'key': 'analytics.compare_no_previous',
+                    'vars': {'month': prev_dt.strftime('%Y-%m')}
+                }
             elif not has_curr_data:
                 has_comparison_data = False
                 comparison_message = f"No transactions recorded yet for {curr_dt.strftime('%B %Y')}. Log your expenses to see how your spending changed compared to {prev_dt.strftime('%B %Y')}."
+                comparison_message_i18n = {
+                    'key': 'analytics.compare_no_current',
+                    'vars': {
+                        'current_month': curr_dt.strftime('%Y-%m'),
+                        'previous_month': prev_dt.strftime('%Y-%m')
+                    }
+                }
             else:
                 has_comparison_data = True
                 comparison_message = f"Comparing your actual spending in {curr_dt.strftime('%B %Y')} with {prev_dt.strftime('%B %Y')}."
+                comparison_message_i18n = {
+                    'key': 'analytics.compare_months',
+                    'vars': {
+                        'current_month': curr_dt.strftime('%Y-%m'),
+                        'previous_month': prev_dt.strftime('%Y-%m')
+                    }
+                }
 
                 # Total expense change
                 c_exp_rupees = paise_to_rupees(c_exp_paise)
@@ -2384,6 +2421,7 @@ class FinancialService:
                     insights.append({
                         'type': 'expense_neutral',
                         'severity': 'neutral',
+                        'i18n': {'key': 'analytics.insight_no_expenses', 'vars': {}},
                         'text': "No expenses were recorded in either month."
                     })
                 elif exp_diff > 0:
@@ -2391,6 +2429,10 @@ class FinancialService:
                     insights.append({
                         'type': 'expense_increase',
                         'severity': 'negative',
+                        'i18n': {
+                            'key': 'analytics.insight_spent_more',
+                            'vars': {'amount': exp_diff}
+                        },
                         'text': f"You spent {curr}{exp_diff:,.0f} more than last month{pct_str}."
                     })
                 elif exp_diff < 0:
@@ -2398,12 +2440,17 @@ class FinancialService:
                     insights.append({
                         'type': 'expense_decrease',
                         'severity': 'positive',
+                        'i18n': {
+                            'key': 'analytics.insight_spent_less',
+                            'vars': {'amount': abs(exp_diff)}
+                        },
                         'text': f"You spent {curr}{abs(exp_diff):,.0f} less than last month{pct_str}."
                     })
                 else:
                     insights.append({
                         'type': 'expense_neutral',
                         'severity': 'neutral',
+                        'i18n': {'key': 'analytics.insight_spending_matched', 'vars': {}},
                         'text': "Your total spending matched last month."
                     })
 
@@ -2415,12 +2462,20 @@ class FinancialService:
                     insights.append({
                         'type': 'optional_decrease',
                         'severity': 'positive',
+                        'i18n': {
+                            'key': 'analytics.insight_optional_decreased',
+                            'vars': {'amount': abs(opt_diff)}
+                        },
                         'text': f"Your optional spending decreased by {curr}{abs(opt_diff):,.0f} compared to last month."
                     })
                 elif opt_diff > 0:
                     insights.append({
                         'type': 'optional_increase',
                         'severity': 'warning',
+                        'i18n': {
+                            'key': 'analytics.insight_optional_increased',
+                            'vars': {'amount': opt_diff}
+                        },
                         'text': f"Your optional spending increased by {curr}{opt_diff:,.0f} compared to last month."
                     })
 
@@ -2432,12 +2487,20 @@ class FinancialService:
                     insights.append({
                         'type': 'necessary_increase',
                         'severity': 'neutral',
+                        'i18n': {
+                            'key': 'analytics.insight_necessary_increased',
+                            'vars': {'amount': nec_diff}
+                        },
                         'text': f"Your necessary spending increased by {curr}{nec_diff:,.0f} compared to last month."
                     })
                 elif nec_diff < 0 and (p_nec_rupees > 0 or c_nec_rupees > 0):
                     insights.append({
                         'type': 'necessary_decrease',
                         'severity': 'positive',
+                        'i18n': {
+                            'key': 'analytics.insight_necessary_decreased',
+                            'vars': {'amount': abs(nec_diff)}
+                        },
                         'text': f"Your necessary spending decreased by {curr}{abs(nec_diff):,.0f} compared to last month."
                     })
 
@@ -2448,6 +2511,14 @@ class FinancialService:
                         insights.append({
                             'type': 'category_increase',
                             'severity': 'warning',
+                            'i18n': {
+                                'key': 'analytics.insight_category_increased',
+                                'vars': {
+                                    'category': cd['name'],
+                                    'amount': cd['delta'],
+                                    'pct': abs(cd['delta_pct'])
+                                }
+                            },
                             'text': f"Your {cd['name']} spending increased by {cd['delta_pct']:.0f}% (+{curr}{cd['delta']:,.0f})."
                         })
                         inc_count += 1
@@ -2459,6 +2530,14 @@ class FinancialService:
                         insights.append({
                             'type': 'category_decrease',
                             'severity': 'positive',
+                            'i18n': {
+                                'key': 'analytics.insight_category_decreased',
+                                'vars': {
+                                    'category': cd['name'],
+                                    'amount': abs(cd['delta']),
+                                    'pct': abs(cd['delta_pct'])
+                                }
+                            },
                             'text': f"You spent {curr}{abs(cd['delta']):,.0f} less on {cd['name']} this month ({abs(cd['delta_pct']):.0f}% lower)."
                         })
                         dec_count += 1
@@ -2469,6 +2548,13 @@ class FinancialService:
                         insights.append({
                             'type': 'category_new',
                             'severity': 'neutral',
+                            'i18n': {
+                                'key': 'analytics.insight_category_new',
+                                'vars': {
+                                    'category': cd['name'],
+                                    'amount': cd['this_month']
+                                }
+                            },
                             'text': f"New spending in {cd['name']} totaled {curr}{cd['this_month']:,.0f} this month."
                         })
                         break
@@ -2476,6 +2562,7 @@ class FinancialService:
             what_changed = {
                 'has_comparison_data': has_comparison_data,
                 'comparison_message': comparison_message,
+                'comparison_message_i18n': comparison_message_i18n,
                 'current_month_label': curr_dt.strftime('%B %Y'),
                 'previous_month_label': prev_dt.strftime('%B %Y'),
                 'insights': insights,
@@ -2807,6 +2894,7 @@ class FinancialService:
         """
         user = self.get_user_profile(profile_id)
         curr = user.get('currency', '₹') if user else '₹'
+        lang = normalize_language(user.get('language') if user else 'en')
         alerts = []
         seen_keys = set()
 
@@ -2816,30 +2904,66 @@ class FinancialService:
                 alert_dict['id'] = alert_key
                 alerts.append(alert_dict)
 
+        def make_i18n_alert(alert_type, title_key, title_fb, msg_key, msg_fb, raw_vars):
+            disp_vars = dict(raw_vars)
+            if 'category_raw' in disp_vars:
+                disp_vars['category'] = translate_category(disp_vars['category_raw'], lang)
+            if 'account_raw' in disp_vars:
+                disp_vars['account'] = translate_account_name(disp_vars['account_raw'], lang)
+            return {
+                'type': alert_type,
+                'title': translate(title_key, lang, title_fb, disp_vars),
+                'message': translate(msg_key, lang, msg_fb, disp_vars),
+                'i18n': {
+                    'title_key': title_key,
+                    'message_key': msg_key,
+                    'vars': raw_vars,
+                },
+            }
+
         # 1. Budget Alerts
         budgets = self.get_budget_overview(profile_id, account_id=account_id)
         for b in budgets:
             b_name = b['name']
             if b['pct'] > 100:
                 over_amount = b['spent'] - b['limit']
-                add_alert(f"budget_exceeded_{b['category_id']}", {
-                    'type': 'danger',
-                    'title': f"Budget Exceeded: {b_name}",
-                    'message': f"{b_name} spending ({curr}{b['spent']:,}) exceeded the monthly limit of {curr}{b['limit']:,} by {curr}{over_amount:,} ({b['pct']}% spent)."
-                })
+                add_alert(f"budget_exceeded_{b['category_id']}", make_i18n_alert(
+                    'danger',
+                    'alert.budget_exceeded_title', f"Budget Exceeded: {b_name}",
+                    'alert.budget_exceeded_msg', f"{b_name} spending ({curr}{b['spent']:,}) exceeded the monthly limit of {curr}{b['limit']:,} by {curr}{over_amount:,} ({b['pct']}% spent).",
+                    {
+                        'category_raw': b_name,
+                        'category': b_name,
+                        'spent': f"{curr}{format_number(b['spent'], lang)}",
+                        'limit': f"{curr}{format_number(b['limit'], lang)}",
+                        'over': f"{curr}{format_number(over_amount, lang)}",
+                        'pct': format_number(b['pct'], lang),
+                    },
+                ))
             elif b['pct'] == 100:
-                add_alert(f"budget_reached_{b['category_id']}", {
-                    'type': 'warning',
-                    'title': f"Budget Limit Reached: {b_name}",
-                    'message': f"{b_name} spending has reached exactly 100% of the monthly limit ({curr}{b['limit']:,}). No remaining budget left."
-                })
+                add_alert(f"budget_reached_{b['category_id']}", make_i18n_alert(
+                    'warning',
+                    'alert.budget_reached_title', f"Budget Limit Reached: {b_name}",
+                    'alert.budget_reached_msg', f"{b_name} spending has reached 100% of the monthly limit ({curr}{b['limit']:,}).",
+                    {
+                        'category_raw': b_name,
+                        'category': b_name,
+                        'limit': f"{curr}{format_number(b['limit'], lang)}",
+                    },
+                ))
             elif b['pct'] >= 85:
                 rem = b.get('remaining', max(0, b['limit'] - b['spent']))
-                add_alert(f"budget_warning_{b['category_id']}", {
-                    'type': 'warning',
-                    'title': f"Budget Warning: {b_name}",
-                    'message': f"{b_name} has consumed {b['pct']}% of its limit. Only {curr}{rem:,} remaining this month."
-                })
+                add_alert(f"budget_warning_{b['category_id']}", make_i18n_alert(
+                    'warning',
+                    'alert.budget_warning_title', f"Budget Warning: {b_name}",
+                    'alert.budget_warning_msg', f"{b_name} has consumed {b['pct']}% of its limit. Only {curr}{rem:,} remaining this month.",
+                    {
+                        'category_raw': b_name,
+                        'category': b_name,
+                        'pct': format_number(b['pct'], lang),
+                        'rem': f"{curr}{format_number(rem, lang)}",
+                    },
+                ))
 
         # 2. Account Balance Alerts
         accounts = self.get_accounts(profile_id)
@@ -2852,24 +2976,27 @@ class FinancialService:
             bal = acc['current_balance']
             if a_type == 'credit_card':
                 if bal > 0:
-                    add_alert(f"card_balance_{acc['id']}", {
-                        'type': 'warning',
-                        'title': f"Outstanding Due: {a_name}",
-                        'message': f"{a_name} has an outstanding credit card balance of {curr}{bal:,}."
-                    })
+                    add_alert(f"card_balance_{acc['id']}", make_i18n_alert(
+                        'warning',
+                        'alert.card_due_title', f"Outstanding Due: {a_name}",
+                        'alert.card_due_msg', f"{a_name} has an outstanding credit card balance of {curr}{bal:,}.",
+                        {'account_raw': a_name, 'account': a_name, 'bal': f"{curr}{format_number(bal, lang)}"},
+                    ))
             else:
                 if bal < 0:
-                    add_alert(f"account_overdrawn_{acc['id']}", {
-                        'type': 'danger',
-                        'title': f"Overdrawn Account: {a_name}",
-                        'message': f"{a_name} is overdrawn with a negative balance of {curr}{bal:,}. Deposit funds to restore liquidity."
-                    })
+                    add_alert(f"account_overdrawn_{acc['id']}", make_i18n_alert(
+                        'danger',
+                        'alert.overdrawn_title', f"Overdrawn Account: {a_name}",
+                        'alert.overdrawn_msg', f"{a_name} is overdrawn with a negative balance of {curr}{bal:,}. Deposit funds to restore liquidity.",
+                        {'account_raw': a_name, 'account': a_name, 'bal': f"{curr}{format_number(bal, lang)}"},
+                    ))
                 elif bal < 1000 and acc.get('initial_balance', 0) > 0:
-                    add_alert(f"account_low_{acc['id']}", {
-                        'type': 'warning',
-                        'title': f"Low Balance: {a_name}",
-                        'message': f"{a_name} balance is low at {curr}{bal:,}. Consider maintaining an adequate cash buffer."
-                    })
+                    add_alert(f"account_low_{acc['id']}", make_i18n_alert(
+                        'warning',
+                        'alert.low_balance_title', f"Low Balance: {a_name}",
+                        'alert.low_balance_msg', f"{a_name} balance is low at {curr}{bal:,}. Consider maintaining an adequate cash buffer.",
+                        {'account_raw': a_name, 'account': a_name, 'bal': f"{curr}{format_number(bal, lang)}"},
+                    ))
 
         # 3. Upcoming Scheduled Bills (Next 7 Days)
         cal_events = self.get_calendar_events(profile_id)
@@ -2879,11 +3006,17 @@ class FinancialService:
             if evt.get('status') == 'scheduled' and evt.get('type') == 'expense':
                 due = evt.get('dueDate') or evt.get('due_date')
                 if due and today_str <= due <= seven_days_later:
-                    add_alert(f"upcoming_bill_{evt.get('id')}", {
-                        'type': 'warning',
-                        'title': f"Upcoming Payment: {evt.get('title')}",
-                        'message': f"{evt.get('title')} ({curr}{evt.get('amount'):,}) is scheduled for payment on {due}."
-                    })
+                    add_alert(f"upcoming_bill_{evt.get('id')}", make_i18n_alert(
+                        'warning',
+                        'alert.upcoming_bill_title', f"Upcoming Payment: {evt.get('title')}",
+                        'alert.upcoming_bill_msg', f"{evt.get('title')} ({curr}{evt.get('amount'):,}) is scheduled for payment on {due}.",
+                        {
+                            'title': evt.get('title'),
+                            'amount': f"{curr}{format_number(evt.get('amount'), lang)}",
+                            'due': format_date(due, lang),
+                            'due_iso': due,
+                        },
+                    ))
 
         # 4. Unusual Spending Spike
         conn = self._get_conn()
@@ -2901,11 +3034,17 @@ class FinancialService:
             large_tx = conn.execute(large_tx_sql, tx_params).fetchone()
             if large_tx and large_tx['amount_paise'] >= 1000000: # >= ₹10,000
                 large_amt = paise_to_rupees(large_tx['amount_paise'])
-                add_alert(f"unusual_spending_{large_tx['id']}", {
-                    'type': 'warning',
-                    'title': "Unusual Spending Detected",
-                    'message': f"High expenditure of {curr}{large_amt:,} logged for '{large_tx['description']}' on {large_tx['date']}."
-                })
+                add_alert(f"unusual_spending_{large_tx['id']}", make_i18n_alert(
+                    'warning',
+                    'alert.unusual_spending_title', "Unusual Spending Detected",
+                    'alert.unusual_spending_msg', f"High expenditure of {curr}{large_amt:,} logged for '{large_tx['description']}' on {large_tx['date']}.",
+                    {
+                        'amount': f"{curr}{format_number(large_amt, lang)}",
+                        'desc': large_tx['description'],
+                        'date': format_date(large_tx['date'], lang),
+                        'date_iso': large_tx['date'],
+                    },
+                ))
         finally:
             conn.close()
 

@@ -6,7 +6,7 @@
 **Core Requirement:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/TASKS.md`  
 **Current Release Version:** `v0.8.15-beta` 
-**Test Suite Status:** 126/126 Tests Passing (`python3 -m unittest discover -s tests`)  
+**Test Suite Status:** 142/142 Tests Passing (`python3 -m unittest discover -s tests`)
 
 ---
 
@@ -75,6 +75,7 @@ gantt
 | **Phase 17** | Money Calendar UI/UX Redesign & Planned Actions | **Completed (100%)** | Scoped `calendar.css`/`calendar.js`, quiet monthly summary strip, pill type filters (`All · In · Out · Transfers`), outside-month navigation, desktop chips & mobile dots, cell quick-add `+`, clean day panel with conditional Transfers row, mark-as-done/delete with Undo toast, optional `account_id` on `calendar_events`, keyboard shortcuts, zero demo/sample toggles, 109/109 tests passing. |
 | **Phase 18** | Brand Logo, Offline Favicons & Transfer Progress Screen | **Completed (100%)** | Transparent circular logo/favicon assets generated from `static/logo/1798192791353~2.jpg`, `/favicon.ico` route, all placeholder brand SVGs replaced across SPA & report, `#data-transfer-overlay` with live `%` progress for JSON/CSV export & JSON import + `Content-Length` headers + `beforeunload` guard, 110/110 tests passing. |
 | **Phase 19** | Life Scenario Planner (Full-Stack Offline Module) | **Completed (100%)** | 6 normalized SQLite planner tables + 10 seeded INR templates, `scenario_engine.py` (consistent compounding + feasibility + recommendations), `FinancialDataSource` adapter + CSV import with dedup, `/api/planner/*` Blueprint, 5-tab UI + 5 Chart.js charts + debounced draft auto-save + read-only isolation + Privacy Mask, all five dialogs use viewport-bounded fixed-header/footer and independently scrolling bodies, 126/126 tests passing. |
+| **Localization Follow-up** | Complete six-language translation and interactive verification | **In Progress** | Catalog key sets are synchronized (873 each), but a catalog audit still finds 125 Kannada, 126 Hindi, and 199 each Telugu, Tamil, and Malayalam values identical to English; hardcoded dynamic copy and interactive locale verification remain. |
 | **Backlog** | Standalone Desktop Packaging | **Planned** | Standalone PyInstaller / AppImage distribution. |
 
 ---

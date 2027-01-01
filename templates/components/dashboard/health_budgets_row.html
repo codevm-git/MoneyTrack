@@ -4,21 +4,21 @@
   <article class="mt-card mt-breakdown-card">
     <div class="mt-breakdown-head">
       <div>
-        <h3>Spending Breakdown</h3>
-        <p class="mt-card-sub">Proportional allocation by category</p>
+        <h3 data-i18n="dashboard.spending_breakdown">Spending Breakdown</h3>
+        <p class="mt-card-sub" data-i18n="dashboard.breakdown_sub">Proportional allocation by category</p>
       </div>
       <div id="breakdown-filter-tabs" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Spending breakdown filter">
         <span class="mt-segmented__thumb" aria-hidden="true"></span>
-        <button type="button" role="tab" aria-selected="true" data-bf="all" onclick="MoneyTrackDashboard.setBreakdownFilter('all')" class="mt-segmented__btn is-active">All</button>
-        <button type="button" role="tab" aria-selected="false" data-bf="necessary" onclick="MoneyTrackDashboard.setBreakdownFilter('necessary')" class="mt-segmented__btn">Needs</button>
-        <button type="button" role="tab" aria-selected="false" data-bf="optional" onclick="MoneyTrackDashboard.setBreakdownFilter('optional')" class="mt-segmented__btn">Wants</button>
+        <button type="button" role="tab" aria-selected="true" data-bf="all" onclick="MoneyTrackDashboard.setBreakdownFilter('all')" class="mt-segmented__btn is-active" data-i18n="dashboard.all">All</button>
+        <button type="button" role="tab" aria-selected="false" data-bf="necessary" onclick="MoneyTrackDashboard.setBreakdownFilter('necessary')" class="mt-segmented__btn" data-i18n="dashboard.needs">Needs</button>
+        <button type="button" role="tab" aria-selected="false" data-bf="optional" onclick="MoneyTrackDashboard.setBreakdownFilter('optional')" class="mt-segmented__btn" data-i18n="dashboard.wants">Wants</button>
       </div>
     </div>
 
     <div class="mt-breakdown-hero">
       <div style="min-width:0;">
         <div id="breakdown-total-val" class="mt-breakdown-total mt-tabular">₹0</div>
-        <p id="breakdown-caption" class="mt-breakdown-caption">No expenses recorded yet</p>
+        <p id="breakdown-caption" class="mt-breakdown-caption" data-i18n="dashboard.no_expenses_yet">No expenses recorded yet</p>
       </div>
       <span id="breakdown-delta-badge" class="mt-breakdown-delta mt-tabular hidden"></span>
     </div>
@@ -28,7 +28,7 @@
     <div id="breakdown-category-list" class="mt-cat-list"></div>
 
     <div class="mt-insight-line">
-      <p id="dashboard-spending-insight-text">Analyzing actual monthly spending...</p>
+      <p id="dashboard-spending-insight-text" data-i18n="dashboard.analyzing_spending">Analyzing actual monthly spending...</p>
     </div>
   </article>
 
@@ -36,10 +36,10 @@
   <article class="mt-card" style="display:flex; flex-direction:column;">
     <div class="mt-card-head">
       <div>
-        <h3>Category Budgets</h3>
-        <p class="mt-card-sub">Monthly caps vs. actual spend</p>
+        <h3 data-i18n="dashboard.category_budgets">Category Budgets</h3>
+        <p class="mt-card-sub" data-i18n="dashboard.budgets_sub">Monthly caps vs. actual spend</p>
       </div>
-      <button type="button" onclick="MoneyTrackApp.openBudgetManagerModal()" class="mt-text-link">Manage</button>
+      <button type="button" onclick="MoneyTrackApp.openBudgetManagerModal()" class="mt-text-link" data-i18n="dashboard.manage">Manage</button>
     </div>
     <div id="budget-items-list" class="mt-clean-list"></div>
   </article>

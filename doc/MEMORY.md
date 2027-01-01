@@ -5,8 +5,8 @@
 **Project:** MoneyTrack — Smart Financial Literacy and Budget Planner for Public  
 **Core Constraint:** 100% Offline and Privacy-First  
 **Target Repository Path:** `doc/MEMORY.md`  
-**Current Release Version:** `v0.8.16-beta` (Stable Target: `v1.0.0`)
-**Test Suite Status:** 126/126 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)  
+**Current Release Version:** `v0.8.17-beta` (Stable Target: `v1.0.0`)
+**Test Suite Status:** 142/142 Tests Passing (100% Pass Rate via `python3 -m unittest discover -s tests`)
 
 ---
 
@@ -51,6 +51,10 @@ MoneyTrack bridges the gap between passive bookkeeping and active financial educ
 - **Client Scripting:** Vanilla JavaScript (ES6+ modular controllers in `static/js/app.js`)
 - **Visualization:** Chart.js 4.x (`static/vendor/chart.umd.min.js`) + Dynamic SVG charts
 - **Visual Reference Baseline:** `sample_ui/MoneyTrack Financial Planner(DEMO).html` and `doc/references/moneytrack-ui-reference.html`
+
+### Multilingual Status
+- Offline locale loading and language-switch refresh hooks are implemented for the six supported locales; all catalogs currently share 873 keys.
+- Localization is **not complete**: the latest catalog audit finds 125 Kannada, 126 Hindi, and 199 each Telugu, Tamil, and Malayalam entries identical to English, in addition to remaining hardcoded dynamic application text. Interactive end-to-end verification across all six locales remains outstanding.
 
 ---
 

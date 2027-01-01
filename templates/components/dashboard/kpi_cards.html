@@ -2,56 +2,56 @@
 <section class="mt-kpi-grid" aria-label="Key financial metrics">
   <article class="mt-card mt-kpi-card">
     <div class="mt-kpi-card__top">
-      <span id="dash-balance-label" class="mt-kpi-label">Net Balance</span>
-      <span id="dash-balance-pill" class="mt-delta-pill mt-delta-pill--neutral">Available</span>
+      <span id="dash-balance-label" class="mt-kpi-label" data-i18n="kpi.net_balance">Net Balance</span>
+      <span id="dash-balance-pill" class="mt-delta-pill mt-delta-pill--neutral" data-i18n="kpi.available">Available</span>
     </div>
     <div class="mt-kpi-value mt-tabular">
       <span class="currency-symbol dash-kpi-currency">₹</span><span id="dash-balance-val">{{ totals.total_balance if totals and totals.total_balance is defined else (totals.balance if totals else '0') }}</span>
     </div>
     <div class="mt-kpi-card__foot">
-      <span id="dash-balance-subtext" class="mt-kpi-sub">Liquid across accounts</span>
+      <span id="dash-balance-subtext" class="mt-kpi-sub" data-i18n="kpi.liquid_across_accounts">Liquid across accounts</span>
       <svg id="mt-spark-balance" class="mt-sparkline" viewBox="0 0 88 26" aria-hidden="true"></svg>
     </div>
   </article>
 
   <article class="mt-card mt-kpi-card">
     <div class="mt-kpi-card__top">
-      <span id="dash-income-label" class="mt-kpi-label">Total Income</span>
-      <span id="dash-income-trend-pill" class="mt-delta-pill mt-delta-pill--neutral">Steady</span>
+      <span id="dash-income-label" class="mt-kpi-label" data-i18n="kpi.total_income">Total Income</span>
+      <span id="dash-income-trend-pill" class="mt-delta-pill mt-delta-pill--neutral" data-i18n="kpi.steady">Steady</span>
     </div>
     <div class="mt-kpi-value mt-tabular">
       <span class="currency-symbol dash-kpi-currency">₹</span><span id="dash-income-val">{{ totals.income if totals else '0' }}</span>
     </div>
     <div class="mt-kpi-card__foot">
-      <span id="dash-income-subtext" class="mt-kpi-sub">Account inflows</span>
+      <span id="dash-income-subtext" class="mt-kpi-sub" data-i18n="kpi.account_inflows">Account inflows</span>
       <svg id="mt-spark-income" class="mt-sparkline" viewBox="0 0 88 26" aria-hidden="true"></svg>
     </div>
   </article>
 
   <article class="mt-card mt-kpi-card">
     <div class="mt-kpi-card__top">
-      <span id="dash-expense-label" class="mt-kpi-label">Total Expenses</span>
-      <span id="dash-expense-trend-pill" class="mt-delta-pill mt-delta-pill--neutral">Steady</span>
+      <span id="dash-expense-label" class="mt-kpi-label" data-i18n="kpi.total_expenses">Total Expenses</span>
+      <span id="dash-expense-trend-pill" class="mt-delta-pill mt-delta-pill--neutral" data-i18n="kpi.steady">Steady</span>
     </div>
     <div class="mt-kpi-value mt-tabular">
       <span class="currency-symbol dash-kpi-currency">₹</span><span id="dash-expense-val">{{ totals.expenses if totals else '0' }}</span>
     </div>
     <div class="mt-kpi-card__foot">
-      <span id="dash-expense-subtext" class="mt-kpi-sub">Account outflows</span>
+      <span id="dash-expense-subtext" class="mt-kpi-sub" data-i18n="kpi.account_outflows">Account outflows</span>
       <svg id="mt-spark-expense" class="mt-sparkline" viewBox="0 0 88 26" aria-hidden="true"></svg>
     </div>
   </article>
 
   <article class="mt-card mt-kpi-card">
     <div class="mt-kpi-card__top">
-      <span id="dash-savings-label" class="mt-kpi-label">Net Savings</span>
+      <span id="dash-savings-label" class="mt-kpi-label" data-i18n="kpi.net_savings">Net Savings</span>
       <span id="dash-savings-rate-pill" class="mt-delta-pill mt-delta-pill--pos"><span id="dash-savings-rate">{{ totals.savings_rate if totals else '0' }}</span>% rate</span>
     </div>
     <div class="mt-kpi-value mt-tabular">
       <span class="currency-symbol dash-kpi-currency">₹</span><span id="dash-savings-val">{{ totals.savings if totals else '0' }}</span>
     </div>
     <div class="mt-kpi-card__foot">
-      <span class="mt-kpi-sub">Retained balance</span>
+      <span class="mt-kpi-sub" data-i18n="kpi.retained_balance">Retained balance</span>
       <svg id="mt-spark-savings" class="mt-sparkline" viewBox="0 0 88 26" aria-hidden="true"></svg>
     </div>
   </article>

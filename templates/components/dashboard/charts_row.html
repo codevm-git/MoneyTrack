@@ -5,29 +5,29 @@
     <div class="mt-chart-card__header">
       <div>
         <div class="mt-chart-eyebrow">
-          <span id="mt-chart-title">Cashflow Overview</span>
+          <span id="mt-chart-title" data-i18n="dashboard.chart_cashflow_overview">Cashflow Overview</span>
           <span id="mt-chart-active-month-tag" class="mt-active-month-tag"></span>
         </div>
         <div class="mt-chart-headline-row">
           <strong id="mt-chart-headline-val" class="mt-chart-headline mt-tabular">₹0</strong>
           <span id="mt-chart-headline-delta" class="mt-delta-pill mt-delta-pill--neutral">—</span>
         </div>
-        <p id="mt-chart-subtitle" class="mt-kpi-sub">Smoothed monthly trend · hover to inspect</p>
+        <p id="mt-chart-subtitle" class="mt-kpi-sub" data-i18n="dashboard.chart_subtitle">Smoothed monthly trend · hover to inspect</p>
       </div>
 
       <div class="mt-chart-controls">
         <div id="mt-chart-mode-seg" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Line graph metric">
           <span class="mt-segmented__thumb" aria-hidden="true"></span>
-          <button type="button" class="mt-segmented__btn is-active" data-chart-mode="cashflow" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartMode('cashflow')">Cashflow</button>
-          <button type="button" class="mt-segmented__btn" data-chart-mode="networth" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('networth')">Net Worth</button>
-          <button type="button" class="mt-segmented__btn" data-chart-mode="expenses" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('expenses')">Expenses</button>
+          <button type="button" class="mt-segmented__btn is-active" data-chart-mode="cashflow" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartMode('cashflow')" data-i18n="dashboard.cashflow">Cashflow</button>
+          <button type="button" class="mt-segmented__btn" data-chart-mode="networth" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('networth')" data-i18n="dashboard.net_worth">Net Worth</button>
+          <button type="button" class="mt-segmented__btn" data-chart-mode="expenses" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartMode('expenses')" data-i18n="dashboard.expenses">Expenses</button>
         </div>
 
         <div id="mt-chart-range-seg" class="mt-segmented mt-segmented--sm" role="tablist" aria-label="Time range">
           <span class="mt-segmented__thumb" aria-hidden="true"></span>
-          <button type="button" class="mt-segmented__btn" data-range="3" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(3)">3M</button>
-          <button type="button" class="mt-segmented__btn is-active" data-range="6" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartRange(6)">6M</button>
-          <button type="button" class="mt-segmented__btn" data-range="12" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(12)">12M</button>
+          <button type="button" class="mt-segmented__btn" data-range="3" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(3)" data-i18n="dashboard.range_3m">3M</button>
+          <button type="button" class="mt-segmented__btn is-active" data-range="6" role="tab" aria-selected="true" onclick="MoneyTrackDashboard.setChartRange(6)" data-i18n="dashboard.range_6m">6M</button>
+          <button type="button" class="mt-segmented__btn" data-range="12" role="tab" aria-selected="false" onclick="MoneyTrackDashboard.setChartRange(12)" data-i18n="dashboard.range_12m">12M</button>
         </div>
       </div>
     </div>
@@ -39,8 +39,8 @@
     <div id="mt-line-chart-stage" class="mt-line-chart-stage" aria-label="Interactive financial line graph">
       <svg id="mt-line-chart-svg" class="mt-line-chart-svg" role="img" aria-label="Monthly trend line graph"></svg>
       <div id="mt-chart-empty" class="mt-chart-empty hidden">
-        <p>No activity recorded for this account yet.</p>
-        <button type="button" class="mt-text-link" onclick="MoneyTrackApp.navigateTo('money')">Go to Money &amp; Transactions →</button>
+        <p data-i18n="dashboard.chart_empty">No activity recorded for this account yet.</p>
+        <button type="button" class="mt-text-link" onclick="MoneyTrackApp.navigateTo('money')" data-i18n="dashboard.go_to_transactions">Go to Money &amp; Transactions →</button>
       </div>
       <div id="mt-chart-tooltip" class="mt-chart-tooltip hidden" role="status" aria-live="polite"></div>
     </div>
@@ -53,10 +53,10 @@
   <article class="mt-card mt-health-card">
     <div class="mt-card-head">
       <div>
-        <h3>Financial Health Score</h3>
-        <p class="mt-card-sub">3-pillar live index</p>
+        <h3 data-i18n="dashboard.health_score">Financial Health Score</h3>
+        <p class="mt-card-sub" data-i18n="dashboard.health_sub">3-pillar live index</p>
       </div>
-      <span id="health-status-badge" class="mt-pill mt-pill--brand">Healthy</span>
+      <span id="health-status-badge" class="mt-pill mt-pill--brand" data-i18n="dashboard.healthy">Healthy</span>
     </div>
 
     <div class="mt-health-hero">
@@ -72,7 +72,7 @@
     <div class="mt-pillars">
       <div>
         <div class="mt-pillar__meta">
-          <span>Savings Rate</span>
+          <span data-i18n="dashboard.savings_rate">Savings Rate</span>
           <strong id="health-sav-rate" class="mt-tabular">0%</strong>
         </div>
         <div class="mt-track">
@@ -82,7 +82,7 @@
 
       <div>
         <div class="mt-pillar__meta">
-          <span>Budget Control</span>
+          <span data-i18n="dashboard.budget_control">Budget Control</span>
           <strong id="health-bud-ctrl" class="mt-tabular">0%</strong>
         </div>
         <div class="mt-track">
@@ -92,7 +92,7 @@
 
       <div>
         <div class="mt-pillar__meta">
-          <span>Emergency Reserve</span>
+          <span data-i18n="dashboard.emergency_reserve">Emergency Reserve</span>
           <strong id="health-emg-res" class="mt-tabular">0.0 Months</strong>
         </div>
         <div class="mt-track">
@@ -101,7 +101,7 @@
       </div>
     </div>
 
-    <button type="button" onclick="MoneyTrackApp.openHealthAnalysisModal()" class="mt-btn mt-btn--subtle mt-btn--full">
+    <button type="button" onclick="MoneyTrackApp.openHealthAnalysisModal()" class="mt-btn mt-btn--subtle mt-btn--full" data-i18n="dashboard.view_detailed_analysis">
       View detailed analysis
     </button>
   </article>

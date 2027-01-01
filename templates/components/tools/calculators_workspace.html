@@ -4,15 +4,15 @@
   <!-- Focused Tool Sub-Switcher -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
     <div class="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 text-xs self-start">
-      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('emi')" id="tools-subtab-emi" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
+      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('emi')" id="tools-subtab-emi" data-i18n="tools.emi_calc" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
         Loan EMI Calculator
       </button>
-      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('inflation')" id="tools-subtab-inflation" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+      <button type="button" onclick="MoneyTrackCalculators.selectCalculatorTool('inflation')" id="tools-subtab-inflation" data-i18n="tools.inflation_calc" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
         Inflation &amp; Future Cost
       </button>
     </div>
 
-    <span class="text-[11px] text-slate-400">Showing one focused calculator at a time for clarity</span>
+    <span class="text-[11px] text-slate-400" data-i18n="tools.calc_sub">Showing one focused calculator at a time for clarity</span>
   </div>
 
   <!-- 1. LOAN EMI WORKSPACE (12-col Split: Inputs Left, Results & Chart Right) -->
@@ -23,14 +23,14 @@
       <div class="lg:col-span-5 space-y-5">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Loan EMI Calculator</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Calculate your fixed monthly payment and total interest cost.</p>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="tools.emi_calc">Loan EMI Calculator</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="tools.emi_card_sub">Calculate your fixed monthly payment and total interest cost.</p>
           </div>
         </div>
 
         <!-- Compact Example Selector -->
         <div>
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" data-i18n="tools.example_scenario">Example Scenario</label>
           <select onchange="MoneyTrackCalculators.applyPresetSelect('emi', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option value="">Custom values</option>
             <option value="2500000,8.5,240">Home Loan — 25L @ 8.5% for 20 yrs</option>
@@ -52,15 +52,15 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <div class="flex justify-between items-center mb-1.5">
-                <label for="calc-emi-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Interest Rate</label>
+                <label for="calc-emi-rate" class="text-xs font-semibold text-slate-700 dark:text-slate-300" data-i18n="tools.interest_rate">Interest Rate</label>
                 <span class="text-[11px] text-slate-400">% p.a.</span>
               </div>
               <input type="number" step="0.1" id="calc-emi-rate" value="10.5" min="0" max="100" oninput="MoneyTrackApp.calculateEMI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
             <div>
               <div class="flex justify-between items-center mb-1.5">
-                <label for="calc-emi-months" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Tenure</label>
-                <span class="text-[11px] text-slate-400">Months</span>
+                <label for="calc-emi-months" class="text-xs font-semibold text-slate-700 dark:text-slate-300" data-i18n="tools.tenure">Tenure</label>
+                <span class="text-[11px] text-slate-400" data-i18n="tools.months">Months</span>
               </div>
               <input type="number" id="calc-emi-months" value="36" min="1" max="600" oninput="MoneyTrackApp.calculateEMI()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
@@ -94,7 +94,7 @@
       <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gray-50/80 dark:bg-slate-900/50 border border-gray-200/80 dark:border-slate-800/80 flex flex-col justify-between space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Monthly Payment</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400" data-i18n="tools.monthly_payment">Monthly Payment</span>
             <div class="text-3xl font-extrabold text-brand-600 dark:text-brand-400 tabular-nums mt-0.5">
               <span class="currency-symbol">₹</span><span id="res-emi-monthly">16,251</span>
               <span class="text-xs font-medium text-slate-400">/ month</span>
@@ -159,7 +159,7 @@
         </div>
 
         <div>
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Example Scenario</label>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" data-i18n="tools.example_scenario">Example Scenario</label>
           <select onchange="MoneyTrackCalculators.applyPresetSelect('inflation', this.value)" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option value="">Custom values</option>
             <option value="50000,6.0,5">Near Term — 5 years @ 6%</option>

@@ -34,20 +34,22 @@ const MoneyTrackApp = {
 
   getGreeting: function() {
     const hour = new Date().getHours();
+    const tr = (k, fb) => (window.MoneyTrackI18n ? window.MoneyTrackI18n.t(k, fb) : fb);
     if (hour < 12) {
-      return "Good morning";
+      return tr('greeting.morning', 'Good morning');
     } else if (hour < 17) {
-      return "Good afternoon";
-    } else if (hour < 19){
-      return "Good evening";
+      return tr('greeting.afternoon', 'Good afternoon');
+    } else if (hour < 19) {
+      return tr('greeting.evening', 'Good evening');
     } else {
-      return "Good night";
+      return tr('greeting.night', 'Good night');
     }
   },
 
   getFormattedGreetingDate: function() {
     try {
-      return new Intl.DateTimeFormat('en-US', {
+      const loc = window.MoneyTrackI18n ? window.MoneyTrackI18n.getLocale() : 'en-IN';
+      return new Intl.DateTimeFormat(loc, {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
@@ -463,12 +465,14 @@ const MoneyTrackApp = {
     const pInput = document.getElementById('reg-password-input');
     const cpInput = document.getElementById('reg-confirm-password-input');
     const cInput = document.getElementById('reg-currency-input');
+    const lInput = document.getElementById('reg-language-input');
     const errEl = document.getElementById('auth-reg-error');
 
     const username = uInput ? uInput.value.trim() : '';
     const password = pInput ? pInput.value : '';
     const confirmPass = cpInput ? cpInput.value : '';
     const currency = cInput ? cInput.value : '₹';
+    const language = lInput ? lInput.value : 'en';
 
     if (!username) {
       if (errEl) {
@@ -505,7 +509,8 @@ const MoneyTrackApp = {
       body: JSON.stringify({
         username: username,
         password: password,
-        currency: currency
+        currency: currency,
+        language: language
       })
     })
       .then(r => r.json())
@@ -1015,6 +1020,13 @@ const MoneyTrackApp = {
 
     const settingCurr = document.getElementById('setting-currency-select');
     if (settingCurr) settingCurr.value = this.state.user.currency;
+
+    const settingLang = document.getElementById('setting-language-select');
+    if (settingLang) settingLang.value = (this.state.user.language || 'en');
+
+    if (window.MoneyTrackI18n) {
+      window.MoneyTrackI18n.syncWithUser(this.state.user);
+    }
   },
 
   renderDashboard: function(data) {
@@ -1028,15 +1040,22 @@ const MoneyTrackApp = {
     if (this.state.activeDashboardData) {
       this.renderDashboard(this.state.activeDashboardData);
     }
-    this.showToast('Alert Dismissed', 'Notification removed from your active dashboard view.', 'info', 2000);
+    this.showToast(
+      window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.alert_dismissed', 'Alert Dismissed') : 'Alert Dismissed',
+      window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.alert_dismissed_desc', 'Notification removed from your active dashboard view.') : 'Notification removed from your active dashboard view.',
+      'info',
+      2000
+    );
   },
 
   checkAndTriggerAlertNotifications: function(alerts) {
     if (!alerts || !Array.isArray(alerts)) return;
     const critical = alerts.filter(a => a.type === 'danger' && !this.state.dismissedAlertIds.has(a.id));
     critical.forEach(a => {
-      // Trigger notification toast
-      this.showToast(a.title, a.message, 'danger', 6000);
+      const localized = window.MoneyTrackDashboard && typeof window.MoneyTrackDashboard.resolveAlertText === 'function'
+        ? window.MoneyTrackDashboard.resolveAlertText(a)
+        : a;
+      this.showToast(localized.title, localized.message, 'danger', 6000);
     });
   },
 
@@ -1149,7 +1168,11 @@ const MoneyTrackApp = {
     const month = document.getElementById('budget-form-month').value;
 
     if (!category || isNaN(limit) || limit <= 0) {
-      this.showToast('Validation Error', 'Please enter a valid category and positive limit.', 'danger');
+      this.showToast(
+        window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.validation_error', 'Validation Error') : 'Validation Error',
+        'Please enter a valid category and positive limit.',
+        'danger'
+      );
       return;
     }
 
@@ -1161,7 +1184,11 @@ const MoneyTrackApp = {
       .then(r => r.json())
       .then(res => {
         if (res.success) {
-          this.showToast('Budget Saved', `Monthly limit of ${this.state.user.currency}${limit.toLocaleString()} set for ${category}.`, 'success');
+          this.showToast(
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.budget_saved', 'Budget Saved') : 'Budget Saved',
+            `Monthly limit of ${this.state.user.currency}${limit.toLocaleString()} set for ${category}.`,
+            'success'
+          );
           document.getElementById('budget-form-limit').value = '';
           this.renderBudgetManagerTable();
           this.refreshAllData();
@@ -1177,7 +1204,11 @@ const MoneyTrackApp = {
       .then(r => r.json())
       .then(res => {
         if (res.success) {
-          this.showToast('Budget Removed', 'Category spending limit removed.', 'info');
+          this.showToast(
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.budget_removed', 'Budget Removed') : 'Budget Removed',
+            'Category spending limit removed.',
+            'info'
+          );
           this.renderBudgetManagerTable();
           this.refreshAllData();
         }
@@ -1297,18 +1328,21 @@ const MoneyTrackApp = {
   },
 
   requestNotificationPermission: function() {
+    const t = (key, fallback) => window.MoneyTrackI18n
+      ? window.MoneyTrackI18n.t(key, fallback)
+      : fallback;
     if (!('Notification' in window)) {
-      this.showToast('Browser Unsupported', 'Web Notification API is not supported in this browser.', 'warning');
+      this.showToast(t('toast.browser_unsupported', 'Browser Unsupported'), t('toast.browser_unsupported_desc', 'Web Notification API is not supported in this browser.'), 'warning');
       return;
     }
     Notification.requestPermission().then(perm => {
       const label = document.getElementById('tab-notifs-btn-label');
       if (perm === 'granted') {
-        if (label) label.textContent = 'Tab Alerts Enabled (\u2713)';
-        this.showToast('Notifications Active', 'Live desktop notifications will now alert you even when switching browser tabs.', 'success');
+        if (label) label.textContent = t('toast.tab_alerts_enabled', 'Tab Alerts Enabled (\u2713)');
+        this.showToast(t('toast.notifications_active', 'Notifications Active'), t('toast.notifications_active_desc', 'Live desktop notifications will now alert you even when switching browser tabs.'), 'success');
       } else {
-        if (label) label.textContent = 'Tab Alerts Blocked';
-        this.showToast('Notifications Blocked', 'Permission denied by browser settings.', 'warning');
+        if (label) label.textContent = t('toast.tab_alerts_blocked', 'Tab Alerts Blocked');
+        this.showToast(t('toast.notifications_blocked', 'Notifications Blocked'), t('toast.notifications_blocked_desc', 'Permission denied by browser settings.'), 'warning');
       }
     });
   },
@@ -1382,6 +1416,12 @@ const MoneyTrackApp = {
   // ==========================================
   formatMoneyAmount: function(value) {
     const num = Number(value) || 0;
+    if (window.MoneyTrackI18n && typeof window.MoneyTrackI18n.formatNumber === 'function') {
+      return window.MoneyTrackI18n.formatNumber(Math.abs(num), {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
     return Math.abs(num).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
@@ -1597,7 +1637,7 @@ const MoneyTrackApp = {
 
       const subtitleText = isSavingsWallet
         ? this.escapeHtml(acc.savings_goal_name || String(acc.name || '').replace('Savings Wallet – ', ''))
-        : this.escapeHtml(acc.type_label || acc.account_type || 'Account');
+        : this.escapeHtml(window.MoneyTrackI18n ? window.MoneyTrackI18n.translateAccountType(acc.account_type, acc.type_label) : (acc.type_label || acc.account_type || 'Account'));
 
       const actionButtons = isSavingsWallet ? `
         <button type="button" onclick="event.stopPropagation(); MoneyTrackApp.openAddGoalMoneyModal(${acc.savings_goal_id})" title="Deposit to savings goal" aria-label="Deposit to ${safeName}" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
@@ -1681,8 +1721,10 @@ const MoneyTrackApp = {
         curFilterVal = 'ALL';
         this.state.selectedMoneyAccountId = 'ALL';
       }
-      filterSelect.innerHTML = '<option value="ALL">All Accounts</option>' +
-        this.state.accounts.map(acc => `<option value="${acc.id}">${this.escapeHtml(acc.name)} (${this.escapeHtml(acc.type_label || acc.account_type)})</option>`).join('');
+      const allAccLabel = window.MoneyTrackI18n ? window.MoneyTrackI18n.t('dashboard.all_accounts', 'All Accounts') : 'All Accounts';
+      const accTypeOf = (a) => window.MoneyTrackI18n ? window.MoneyTrackI18n.translateAccountType(a.account_type, a.type_label) : (a.type_label || a.account_type);
+      filterSelect.innerHTML = `<option value="ALL">${this.escapeHtml(allAccLabel)}</option>` +
+        this.state.accounts.map(acc => `<option value="${acc.id}">${this.escapeHtml(acc.name)} (${this.escapeHtml(accTypeOf(acc))})</option>`).join('');
       filterSelect.value = curFilterVal;
     }
 
@@ -1888,7 +1930,11 @@ const MoneyTrackApp = {
     }).then(r => r.json()).then(res => {
       if (res.success) {
         this.closeModal('add-account-modal');
-        this.showToast('Account Created', `Account "${name}" created successfully with initial balance ₹${initial_balance.toLocaleString()}.`, 'success');
+        this.showToast(
+          window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.account_created', 'Account Created') : 'Account Created',
+          `Account "${name}" created successfully with initial balance ₹${initial_balance.toLocaleString()}.`,
+          'success'
+        );
         this.refreshAllData();
       } else {
         this.showToast('Error', res.error || 'Failed to create account.', 'danger');
@@ -2038,7 +2084,11 @@ const MoneyTrackApp = {
       .then(res => {
         if (res.success) {
           this.closeModal('transfer-modal');
-          this.showToast('Transfer Completed', `Transferred ${this.state.user.currency}${amount.toLocaleString()} between accounts successfully.`, 'success');
+          this.showToast(
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.transfer_completed', 'Transfer Completed') : 'Transfer Completed',
+            `Transferred ${this.state.user.currency}${amount.toLocaleString()} between accounts successfully.`,
+            'success'
+          );
           this.refreshAllData();
         } else {
           const errMsg = res.error || 'Failed to complete transfer.';
@@ -2498,7 +2548,11 @@ const MoneyTrackApp = {
     }).then(r => r.json()).then(res => {
       if (res.success) {
         this.closeModal('add-tx-modal');
-        this.showToast('Transaction Saved', `${type === 'income' ? 'Income' : 'Expense'} of ${this.state.user.currency}${amount.toLocaleString()} saved.`, 'success');
+        this.showToast(
+          window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.tx_saved', 'Transaction Saved') : 'Transaction Saved',
+          `${type === 'income' ? 'Income' : 'Expense'} of ${this.state.user.currency}${amount.toLocaleString()} saved.`,
+          'success'
+        );
         this.refreshAllData();
       } else {
         this.showToast('Error', res.error || 'Failed to save transaction.', 'danger');
@@ -2658,7 +2712,11 @@ const MoneyTrackApp = {
       .then(res => {
         if (res.success) {
           this.closeModal('edit-tx-modal');
-          this.showToast('Transaction Updated', 'Transaction record and balances updated successfully.', 'success');
+          this.showToast(
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('toast.tx_updated', 'Transaction Updated') : 'Transaction Updated',
+            'Transaction record and balances updated successfully.',
+            'success'
+          );
           this.refreshAllData();
         } else {
           const errMsg = res.error || 'Failed to update transaction.';
@@ -2762,8 +2820,8 @@ const MoneyTrackApp = {
             </div>
 
             <div class="text-xl font-bold text-slate-900 dark:text-white">
-              ${this.state.user.currency}${goal.currentAmount.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-              <span class="text-xs text-slate-400 font-normal">/ ${this.state.user.currency}${goal.targetAmount.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+              ${this.state.user.currency}${this.formatMoneyAmount(goal.currentAmount)}
+              <span class="text-xs text-slate-400 font-normal">/ ${this.state.user.currency}${this.formatMoneyAmount(goal.targetAmount)}</span>
             </div>
 
             <div class="w-full bg-gray-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
@@ -2771,19 +2829,19 @@ const MoneyTrackApp = {
             </div>
 
             <div class="flex justify-between text-xs text-slate-400 pt-1">
-              <span>${this.state.user.currency}${goal.remaining.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})} remaining</span>
-              <span>Target: ${goal.date}</span>
+              <span>${window.MoneyTrackI18n ? window.MoneyTrackI18n.t('goals.remaining_amount', '{amount} remaining', { amount: this.state.user.currency + this.formatMoneyAmount(goal.remaining) }) : (this.state.user.currency + this.formatMoneyAmount(goal.remaining) + ' remaining')}</span>
+              <span>${window.MoneyTrackI18n ? window.MoneyTrackI18n.t('goals.target', 'Target') : 'Target'}: ${window.MoneyTrackI18n ? window.MoneyTrackI18n.formatDate(goal.date) : goal.date}</span>
             </div>
           </div>
 
           <div class="flex items-center space-x-2 pt-2 border-t border-gray-100 dark:border-slate-800">
             <button onclick="MoneyTrackApp.openAddGoalMoneyModal('${goal.id}')" class="flex-1 py-2 px-2.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-100 dark:hover:bg-brand-900/50 transition flex items-center justify-center space-x-1">
               <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Add Money</span>
+              <span>${window.MoneyTrackI18n ? window.MoneyTrackI18n.t('goals.add_money', 'Add Money') : 'Add Money'}</span>
             </button>
             <button onclick="MoneyTrackApp.openWithdrawGoalMoneyModal('${goal.id}')" class="flex-1 py-2 px-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-gray-200 dark:hover:bg-slate-700 transition flex items-center justify-center space-x-1" title="Withdraw Funds">
               <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Withdraw</span>
+              <span>${window.MoneyTrackI18n ? window.MoneyTrackI18n.t('goals.withdraw', 'Withdraw') : 'Withdraw'}</span>
             </button>
             <button onclick="MoneyTrackApp.openEditGoalModal('${goal.id}')" class="p-2 rounded-xl text-slate-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition" title="Edit Goal">
               <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -3375,7 +3433,7 @@ const MoneyTrackApp = {
           labels: res.months_labels || ['Now', 'Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6', 'Month 7', 'Month 8', 'Month 9', 'Month 10', 'Month 11', 'Month 12'],
           datasets: [
             {
-              label: 'Baseline Trajectory',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('sim.chart_baseline_traj', 'Baseline Trajectory') : 'Baseline Trajectory',
               data: res.baseline_trend || [],
               borderColor: '#94a3b8',
               backgroundColor: 'transparent',
@@ -3385,7 +3443,7 @@ const MoneyTrackApp = {
               pointRadius: 2.5
             },
             {
-              label: 'Simulated Scenario',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('sim.chart_sim_scenario', 'Simulated Scenario') : 'Simulated Scenario',
               data: res.simulated_trend || [],
               borderColor: lineColor,
               backgroundColor: areaColor,
@@ -3437,16 +3495,20 @@ const MoneyTrackApp = {
       this.simScenarioChart = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: ['Monthly Income', 'Monthly Expenses', 'Monthly Savings'],
+          labels: [
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('dashboard.monthly_income', 'Monthly Income') : 'Monthly Income',
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('dashboard.monthly_expenses', 'Monthly Expenses') : 'Monthly Expenses',
+            window.MoneyTrackI18n ? window.MoneyTrackI18n.t('dashboard.monthly_savings', 'Monthly Savings') : 'Monthly Savings'
+          ],
           datasets: [
             {
-              label: 'Current Baseline',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('sim.chart_curr_baseline', 'Current Baseline') : 'Current Baseline',
               data: [res.base_income || 0, res.base_expenses || 0, res.curr_savings || 0],
               backgroundColor: '#94a3b8',
               borderRadius: 6
             },
             {
-              label: 'Simulated Scenario',
+              label: window.MoneyTrackI18n ? window.MoneyTrackI18n.t('sim.chart_sim_scenario', 'Simulated Scenario') : 'Simulated Scenario',
               data: [res.sim_income || 0, res.sim_expenses || 0, res.sim_savings || 0],
               backgroundColor: ['#3b82f6', '#f43f5e', (res.sim_savings >= res.curr_savings ? '#16a34a' : '#f59e0b')],
               borderRadius: 6
@@ -3836,14 +3898,25 @@ const MoneyTrackApp = {
   saveProfileSettings: function() {
     const name = document.getElementById('setting-user-name').value;
     const currency = document.getElementById('setting-currency-select').value;
+    const langEl = document.getElementById('setting-language-select');
+    const language = langEl ? langEl.value : 'en';
 
     fetch('/api/settings/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, currency })
+      body: JSON.stringify({ name, currency, language })
     }).then(r => r.json()).then(res => {
       if (res.success) {
-        alert('Profile preferences updated.');
+        if (window.MoneyTrackI18n) {
+          this.showToast(
+            window.MoneyTrackI18n.t('toast.profile_saved', 'Profile Saved'),
+            window.MoneyTrackI18n.t('toast.profile_saved_desc', 'Your profile and preferences have been updated.'),
+            'success',
+            2500
+          );
+        } else {
+          alert('Profile preferences updated.');
+        }
         this.refreshAllData();
       }
     });

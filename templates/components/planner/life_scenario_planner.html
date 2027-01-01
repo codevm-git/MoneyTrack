@@ -7,38 +7,38 @@
   <!-- Top Controls Toolbar: 5 Segmented Tabs + Privacy Mask + Auto-Save Status -->
   <div class="lsp-toolbar">
     <div class="lsp-tabs" role="tablist" aria-label="Life Scenario Planner Sections">
-      <button type="button" role="tab" aria-selected="true" data-lsp-tab="scenarios" onclick="LifeScenarioPlanner.switchTab('scenarios')" class="lsp-tab-btn active">Scenarios</button>
-      <button type="button" role="tab" aria-selected="false" data-lsp-tab="customize" onclick="LifeScenarioPlanner.switchTab('customize')" class="lsp-tab-btn">Customize &amp; Goal</button>
-      <button type="button" role="tab" aria-selected="false" data-lsp-tab="analysis" onclick="LifeScenarioPlanner.switchTab('analysis')" class="lsp-tab-btn">Analysis</button>
-      <button type="button" role="tab" aria-selected="false" data-lsp-tab="compare" onclick="LifeScenarioPlanner.switchTab('compare')" class="lsp-tab-btn">What-If Compare</button>
+      <button type="button" role="tab" aria-selected="true" data-lsp-tab="scenarios" onclick="LifeScenarioPlanner.switchTab('scenarios')" data-i18n="planner.scenarios" class="lsp-tab-btn active">Scenarios</button>
+      <button type="button" role="tab" aria-selected="false" data-lsp-tab="customize" onclick="LifeScenarioPlanner.switchTab('customize')" data-i18n="planner.customize_goal" class="lsp-tab-btn">Customize &amp; Goal</button>
+      <button type="button" role="tab" aria-selected="false" data-lsp-tab="analysis" onclick="LifeScenarioPlanner.switchTab('analysis')" data-i18n="planner.analysis" class="lsp-tab-btn">Analysis</button>
+      <button type="button" role="tab" aria-selected="false" data-lsp-tab="compare" onclick="LifeScenarioPlanner.switchTab('compare')" data-i18n="planner.what_if_compare" class="lsp-tab-btn">What-If Compare</button>
       <button type="button" role="tab" aria-selected="false" data-lsp-tab="saved" onclick="LifeScenarioPlanner.switchTab('saved')" class="lsp-tab-btn">
-        Saved Plans <span id="lsp-saved-count" class="lsp-tab-count">0</span>
+        <span data-i18n="planner.saved_plans_tab">Saved Plans</span> <span id="lsp-saved-count" class="lsp-tab-count">0</span>
       </button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <span id="lsp-draft-status" class="lsp-save-pill" aria-live="polite">
         <span class="w-1.5 h-1.5 rounded-full bg-brand-600 inline-block"></span>
-        <span id="lsp-draft-status-text">Synced</span>
+        <span id="lsp-draft-status-text" data-i18n="planner.synced">Synced</span>
       </span>
 
       <button type="button" id="lsp-privacy-btn" onclick="LifeScenarioPlanner.togglePrivacyMask()" class="lsp-btn-secondary" title="Toggle Privacy Mask (hide ₹ amounts &amp; chart axes)">
         <svg id="lsp-privacy-icon-show" class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         <svg id="lsp-privacy-icon-hide" class="w-4 h-4 stroke-current fill-none stroke-2 hidden" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-        <span id="lsp-privacy-label">Hide ₹</span>
+        <span id="lsp-privacy-label" data-i18n="planner.hide_currency">Hide ₹</span>
       </button>
 
       <button type="button" onclick="LifeScenarioPlanner.openAssumptionsModal()" class="lsp-btn-secondary" title="Edit temporary stress-test overrides &amp; commitments">
         <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-        <span>Assumptions</span>
+        <span data-i18n="planner.assumptions">Assumptions</span>
       </button>
     </div>
   </div>
 
   <!-- Override Active Banner (visible only when stress-test overrides are active) -->
   <div id="lsp-override-banner" class="hidden flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs font-medium" style="background: var(--lsp-warn-bg); border-color: var(--lsp-warn-border); color: var(--lsp-warn-text);">
-    <span>Stress-test assumptions are overriding your live financial profile. Real accounts and transactions remain untouched.</span>
-    <button type="button" onclick="LifeScenarioPlanner.clearOverrides()" class="underline font-bold">Reset to Live Data</button>
+    <span data-i18n="planner.override_banner">Stress-test assumptions are overriding your live financial profile. Real accounts and transactions remain untouched.</span>
+    <button type="button" onclick="LifeScenarioPlanner.clearOverrides()" class="underline font-bold" data-i18n="planner.reset_live">Reset to Live Data</button>
   </div>
 
   <!-- Error Banner -->
@@ -50,12 +50,12 @@
   <section id="lsp-panel-scenarios" class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 class="text-lg font-bold tracking-tight" style="color: var(--lsp-text);">Choose a Life Scenario</h3>
-        <p class="text-xs" style="color: var(--lsp-muted);">Pick one of 9 seeded templates or create your own custom goal. Planning never alters your real bank balances.</p>
+        <h3 class="text-lg font-bold tracking-tight" style="color: var(--lsp-text);" data-i18n="planner.choose_scenario">Choose a Life Scenario</h3>
+        <p class="text-xs" style="color: var(--lsp-muted);" data-i18n="planner.choose_scenario_sub">Pick one of 9 seeded templates or create your own custom goal. Planning never alters your real bank balances.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.openCustomScenarioModal()" class="lsp-btn-primary">
         <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>New Custom Scenario</span>
+        <span data-i18n="planner.new_custom">New Custom Scenario</span>
       </button>
     </div>
 
@@ -74,15 +74,15 @@
     <div class="lsp-card space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Your Real Financial Profile</h4>
-          <p id="lsp-profile-source-note" class="text-[11px]" style="color: var(--lsp-muted);">Aggregated live from SQLite (trailing 3-month average, excluding dedicated goal wallets).</p>
+          <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.real_profile">Your Real Financial Profile</h4>
+          <p id="lsp-profile-source-note" class="text-[11px]" style="color: var(--lsp-muted);" data-i18n="planner.profile_source_note">Aggregated live from SQLite (trailing 3-month average, excluding dedicated goal wallets).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="LifeScenarioPlanner.openCsvImportModal()" class="lsp-btn-secondary text-xs">
             <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span>Import CSV Statement</span>
+            <span data-i18n="planner.import_csv">Import CSV Statement</span>
           </button>
-          <button type="button" onclick="LifeScenarioPlanner.openAssumptionsModal()" class="lsp-btn-secondary text-xs">Edit Assumptions</button>
+          <button type="button" onclick="LifeScenarioPlanner.openAssumptionsModal()" class="lsp-btn-secondary text-xs" data-i18n="planner.edit_assumptions">Edit Assumptions</button>
         </div>
       </div>
       <div id="lsp-profile-strip" class="lsp-profile-strip"></div>
@@ -94,21 +94,21 @@
       <div class="lsp-card space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 id="lsp-active-scenario-title" class="text-base font-bold" style="color: var(--lsp-text);">Scenario Expenses</h4>
+            <h4 id="lsp-active-scenario-title" class="text-base font-bold" style="color: var(--lsp-text);" data-i18n="planner.scenario_expenses">Scenario Expenses</h4>
             <p id="lsp-active-scenario-desc" class="text-xs" style="color: var(--lsp-muted);"></p>
           </div>
-          <button type="button" onclick="LifeScenarioPlanner.addExpenseRow()" class="lsp-btn-secondary text-xs">+ Add Item</button>
+          <button type="button" onclick="LifeScenarioPlanner.addExpenseRow()" class="lsp-btn-secondary text-xs" data-i18n="planner.add_item">+ Add Item</button>
         </div>
 
         <div id="lsp-expenses-list" class="space-y-2.5"></div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs font-semibold" style="border-color: var(--lsp-border);">
           <div class="flex flex-wrap gap-4">
-            <span style="color: var(--lsp-muted);">Essential: <strong id="lsp-essential-sum" class="num" style="color: var(--lsp-text);">₹0</strong></span>
-            <span style="color: var(--lsp-muted);">Optional: <strong id="lsp-optional-sum" class="num" style="color: #d97706;">₹0</strong></span>
+            <span style="color: var(--lsp-muted);"><span data-i18n="planner.essential">Essential:</span> <strong id="lsp-essential-sum" class="num" style="color: var(--lsp-text);">₹0</strong></span>
+            <span style="color: var(--lsp-muted);"><span data-i18n="planner.optional">Optional:</span> <strong id="lsp-optional-sum" class="num" style="color: #d97706;">₹0</strong></span>
           </div>
           <div class="text-sm font-bold" style="color: var(--lsp-text);">
-            Total Breakdown: <span id="lsp-expenses-total" class="num">₹0</span>
+            <span data-i18n="planner.total_breakdown">Total Breakdown:</span> <span id="lsp-expenses-total" class="num">₹0</span>
           </div>
         </div>
       </div>
@@ -116,40 +116,40 @@
       <!-- Right: Sticky Goal & Timeline Controls -->
       <div class="lsp-sticky-goal lsp-card space-y-4">
         <div class="flex items-center justify-between">
-          <h4 class="text-base font-bold" style="color: var(--lsp-text);">Goal &amp; Timeline</h4>
-          <span id="lsp-quick-feas-badge" class="lsp-badge badge-neutral">Calculating</span>
+          <h4 class="text-base font-bold" style="color: var(--lsp-text);" data-i18n="planner.goal_timeline">Goal &amp; Timeline</h4>
+          <span id="lsp-quick-feas-badge" class="lsp-badge badge-neutral" data-i18n="planner.calculating">Calculating</span>
         </div>
 
         <!-- Sync Budget Toggle -->
         <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border text-xs font-medium cursor-pointer" style="background: var(--lsp-subtle); border-color: var(--lsp-border);">
-          <span>Sync target budget to expense total</span>
+          <span data-i18n="planner.sync_budget_toggle">Sync target budget to expense total</span>
           <input id="lsp-sync-budget" type="checkbox" checked onchange="LifeScenarioPlanner.onGoalInputChange()" class="w-4 h-4 accent-green-600">
         </label>
 
         <div>
-          <label class="block text-xs font-semibold mb-1" style="color: var(--lsp-muted);" for="lsp-target-budget">Target Budget (₹)</label>
+          <label class="block text-xs font-semibold mb-1" style="color: var(--lsp-muted);" for="lsp-target-budget" data-i18n="planner.target_budget">Target Budget (₹)</label>
           <input id="lsp-target-budget" type="number" min="0" step="500" oninput="LifeScenarioPlanner.onGoalInputChange()" class="lsp-input num">
         </div>
 
         <div>
-          <label class="block text-xs font-semibold mb-1" style="color: var(--lsp-muted);" for="lsp-target-date">Target Date (YYYY-MM)</label>
+          <label class="block text-xs font-semibold mb-1" style="color: var(--lsp-muted);" for="lsp-target-date" data-i18n="planner.target_date">Target Date (YYYY-MM)</label>
           <input id="lsp-target-date" type="month" onchange="LifeScenarioPlanner.onGoalInputChange()" class="lsp-input num">
-          <p id="lsp-months-hint" class="text-[11px] mt-1" style="color: var(--lsp-muted);">— months remaining</p>
+          <p id="lsp-months-hint" class="text-[11px] mt-1" style="color: var(--lsp-muted);" data-i18n="planner.months_remaining">— months remaining</p>
         </div>
 
         <div>
           <div class="flex justify-between text-xs font-semibold mb-1">
-            <label for="lsp-goal-savings" style="color: var(--lsp-muted);">Already Saved for This Goal (₹)</label>
+            <label for="lsp-goal-savings" style="color: var(--lsp-muted);" data-i18n="planner.already_saved">Already Saved for This Goal (₹)</label>
             <span id="lsp-unalloc-hint" class="num text-[11px]" style="color: var(--lsp-brand-700);">Unallocated: ₹0</span>
           </div>
           <input id="lsp-goal-savings" type="number" min="0" step="500" oninput="LifeScenarioPlanner.onGoalInputChange(true)" class="lsp-input num">
           <input id="lsp-goal-savings-range" type="range" min="0" max="500000" step="1000" oninput="LifeScenarioPlanner.onSliderChange('goal', this.value)" class="lsp-range mt-2">
-          <p id="lsp-dip-warning" class="hidden text-[11px] font-semibold mt-1" style="color: var(--lsp-bad-text);">Warning: Allocation exceeds liquid savings and dips into your Emergency Reserve.</p>
+          <p id="lsp-dip-warning" class="hidden text-[11px] font-semibold mt-1" style="color: var(--lsp-bad-text);" data-i18n="planner.dip_warning">Warning: Allocation exceeds liquid savings and dips into your Emergency Reserve.</p>
         </div>
 
         <div>
           <div class="flex justify-between text-xs font-semibold mb-1">
-            <label for="lsp-planned-monthly" style="color: var(--lsp-muted);">Planned Monthly Savings (₹/mo)</label>
+            <label for="lsp-planned-monthly" style="color: var(--lsp-muted);" data-i18n="planner.planned_monthly">Planned Monthly Savings (₹/mo)</label>
             <span id="lsp-avail-hint" class="num text-[11px]" style="color: var(--lsp-muted);">Available: ₹0</span>
           </div>
           <input id="lsp-planned-monthly" type="number" min="0" step="500" oninput="LifeScenarioPlanner.onGoalInputChange(true)" class="lsp-input num">
@@ -166,7 +166,7 @@
         </label>
 
         <div class="p-3 rounded-xl border flex justify-between items-center text-xs" style="background: var(--lsp-brand-50); border-color: var(--lsp-brand-200);">
-          <span class="font-semibold" style="color: var(--lsp-brand-700);">Required Monthly Savings</span>
+          <span class="font-semibold" style="color: var(--lsp-brand-700);" data-i18n="planner.required_monthly">Required Monthly Savings</span>
           <strong id="lsp-required-preview" class="text-base num" style="color: var(--lsp-brand-700);">₹0/mo</strong>
         </div>
       </div>
@@ -185,12 +185,12 @@
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
-            <h4 class="text-base font-bold" style="color: var(--lsp-text);">Feasibility Assessment</h4>
+            <h4 class="text-base font-bold" style="color: var(--lsp-text);" data-i18n="planner.feasibility">Feasibility Assessment</h4>
             <span id="lsp-feas-badge" class="lsp-badge badge-neutral">—</span>
           </div>
           <p id="lsp-feas-summary" class="text-xs max-w-2xl" style="color: var(--lsp-text-sec);"></p>
         </div>
-        <button type="button" id="lsp-rules-toggle" onclick="LifeScenarioPlanner.toggleRulesDrawer()" class="lsp-btn-secondary text-xs">
+        <button type="button" id="lsp-rules-toggle" onclick="LifeScenarioPlanner.toggleRulesDrawer()" class="lsp-btn-secondary text-xs" data-i18n="planner.show_rules">
           Show Calculation Rules
         </button>
       </div>
@@ -213,22 +213,22 @@
     <!-- 4 Interactive Chart.js Visualizations -->
     <div class="lsp-charts-grid">
       <div class="lsp-card space-y-3">
-        <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Category Expense Distribution</h4>
+        <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.cat_dist">Category Expense Distribution</h4>
         <div class="lsp-chart-box"><canvas id="lsp-chart-categories"></canvas></div>
       </div>
 
       <div class="lsp-card space-y-3">
-        <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Savings Progress &amp; Milestones</h4>
+        <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.savings_progress">Savings Progress &amp; Milestones</h4>
         <div class="lsp-chart-box"><canvas id="lsp-chart-milestones"></canvas></div>
       </div>
 
       <div class="lsp-card space-y-3">
-        <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Monthly Savings Projection</h4>
+        <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.monthly_projection">Monthly Savings Projection</h4>
         <div class="lsp-chart-box"><canvas id="lsp-chart-projection"></canvas></div>
       </div>
 
       <div class="lsp-card space-y-3">
-        <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Available vs Planned vs Required</h4>
+        <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.available_vs_planned">Available vs Planned vs Required</h4>
         <div class="lsp-chart-box"><canvas id="lsp-chart-capacity"></canvas></div>
       </div>
     </div>
@@ -236,8 +236,8 @@
     <!-- Recommendations Grid -->
     <div class="space-y-3">
       <div class="flex items-center justify-between">
-        <h4 class="text-base font-bold" style="color: var(--lsp-text);">Rule-Based Recommendations</h4>
-        <span class="text-[11px]" style="color: var(--lsp-muted);">Transparent, deterministic one-click adjustments</span>
+        <h4 class="text-base font-bold" style="color: var(--lsp-text);" data-i18n="planner.recommendations">Rule-Based Recommendations</h4>
+        <span class="text-[11px]" style="color: var(--lsp-muted);" data-i18n="planner.recs_sub">Transparent, deterministic one-click adjustments</span>
       </div>
       <div id="lsp-recs-grid" class="lsp-recs-grid"></div>
     </div>
@@ -249,14 +249,14 @@
   <section id="lsp-panel-compare" class="hidden space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 class="text-lg font-bold" style="color: var(--lsp-text);">What-If Version Comparison</h3>
+        <h3 class="text-lg font-bold" style="color: var(--lsp-text);" data-i18n="planner.version_compare">What-If Version Comparison</h3>
         <p class="text-xs" style="color: var(--lsp-muted);">
-          Evaluating with active return assumption: <strong id="lsp-compare-return-note">0% p.a.</strong> (synced with Customize &amp; Analysis).
+          <span data-i18n="planner.compare_return_note">Evaluating with active return assumption:</span> <strong id="lsp-compare-return-note">0% p.a.</strong>
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="LifeScenarioPlanner.snapshotActiveToWhatIf()" class="lsp-btn-secondary">Snapshot Active Plan</button>
-        <button type="button" onclick="LifeScenarioPlanner.openWhatIfModal()" class="lsp-btn-primary">+ Add Version</button>
+        <button type="button" onclick="LifeScenarioPlanner.snapshotActiveToWhatIf()" class="lsp-btn-secondary" data-i18n="planner.snapshot_plan">Snapshot Active Plan</button>
+        <button type="button" onclick="LifeScenarioPlanner.openWhatIfModal()" class="lsp-btn-primary" data-i18n="planner.add_version">+ Add Version</button>
       </div>
     </div>
 
@@ -265,15 +265,15 @@
         <table class="lsp-table">
           <thead>
             <tr>
-              <th>Version</th>
-              <th>Budget</th>
-              <th>Goal Savings</th>
-              <th>Target Date</th>
-              <th>Required / mo</th>
-              <th>Planned / mo</th>
-              <th>ETA</th>
-              <th>Feasibility</th>
-              <th>Actions</th>
+              <th data-i18n="planner.col_version">Version</th>
+              <th data-i18n="planner.col_budget">Budget</th>
+              <th data-i18n="planner.col_goal_savings">Goal Savings</th>
+              <th data-i18n="planner.col_target_date">Target Date</th>
+              <th data-i18n="planner.col_req_mo">Required / mo</th>
+              <th data-i18n="planner.col_plan_mo">Planned / mo</th>
+              <th data-i18n="planner.col_eta">ETA</th>
+              <th data-i18n="planner.col_feasibility">Feasibility</th>
+              <th data-i18n="planner.col_actions">Actions</th>
             </tr>
           </thead>
           <tbody id="lsp-whatif-tbody"></tbody>
@@ -283,7 +283,7 @@
 
     <div class="lsp-card space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h4 class="text-sm font-bold" style="color: var(--lsp-text);">Required vs Planned Monthly Savings (with Available Monthly Reference Line)</h4>
+        <h4 class="text-sm font-bold" style="color: var(--lsp-text);" data-i18n="planner.whatif_chart_title">Required vs Planned Monthly Savings (with Available Monthly Reference Line)</h4>
         <span id="lsp-whatif-avail-badge" class="lsp-badge badge-info">Available: ₹0/mo</span>
       </div>
       <div class="lsp-chart-box" style="height: 270px;"><canvas id="lsp-chart-whatif"></canvas></div>
@@ -299,10 +299,10 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h3 class="text-lg font-bold" style="color: var(--lsp-text);">Saved Scenario Plans</h3>
-        <p class="text-xs" style="color: var(--lsp-muted);">Independent plans — saving never mutates your real account balances or transaction ledger.</p>
+        <h3 class="text-lg font-bold" style="color: var(--lsp-text);" data-i18n="planner.saved_plans">Saved Scenario Plans</h3>
+        <p class="text-xs" style="color: var(--lsp-muted);" data-i18n="planner.saved_plans_sub">Independent plans — saving never mutates your real account balances or transaction ledger.</p>
       </div>
-      <button type="button" onclick="LifeScenarioPlanner.openSavePlanModal()" class="lsp-btn-primary">Save Active Plan</button>
+      <button type="button" onclick="LifeScenarioPlanner.openSavePlanModal()" class="lsp-btn-primary" data-i18n="planner.save_active_plan">Save Active Plan</button>
     </div>
 
     <div id="lsp-saved-grid" class="lsp-saved-grid"></div>
@@ -313,19 +313,19 @@
   <!-- ==================================================================== -->
   <div class="lsp-dock" role="region" aria-label="Scenario Planner Action Bar">
     <div class="flex items-center gap-2">
-      <button type="button" id="lsp-dock-back" onclick="LifeScenarioPlanner.stepTab(-1)" class="lsp-btn-secondary">Back</button>
-      <button type="button" id="lsp-dock-next" onclick="LifeScenarioPlanner.stepTab(1)" class="lsp-btn-primary">Next</button>
+      <button type="button" id="lsp-dock-back" onclick="LifeScenarioPlanner.stepTab(-1)" class="lsp-btn-secondary" data-i18n="planner.back">Back</button>
+      <button type="button" id="lsp-dock-next" onclick="LifeScenarioPlanner.stepTab(1)" class="lsp-btn-primary" data-i18n="planner.next">Next</button>
     </div>
 
     <div class="text-xs text-center flex-1 min-w-[180px]" style="color: var(--lsp-muted);">
-      Active: <strong id="lsp-dock-name" style="color: var(--lsp-text);">—</strong>
-      &middot; Budget <strong id="lsp-dock-budget" class="num" style="color: var(--lsp-text);">₹0</strong>
-      &middot; Target <strong id="lsp-dock-date" style="color: var(--lsp-text);">—</strong>
+      <span data-i18n="planner.dock_active">Active:</span> <strong id="lsp-dock-name" style="color: var(--lsp-text);">—</strong>
+      &middot; <span data-i18n="planner.dock_budget">Budget</span> <strong id="lsp-dock-budget" class="num" style="color: var(--lsp-text);">₹0</strong>
+      &middot; <span data-i18n="planner.dock_target">Target</span> <strong id="lsp-dock-date" style="color: var(--lsp-text);">—</strong>
     </div>
 
     <div class="flex items-center gap-2">
-      <button type="button" onclick="LifeScenarioPlanner.resetActiveScenario()" class="lsp-btn-secondary">Reset</button>
-      <button type="button" onclick="LifeScenarioPlanner.openSavePlanModal()" class="lsp-btn-primary">Save Scenario</button>
+      <button type="button" onclick="LifeScenarioPlanner.resetActiveScenario()" class="lsp-btn-secondary" data-i18n="planner.reset">Reset</button>
+      <button type="button" onclick="LifeScenarioPlanner.openSavePlanModal()" class="lsp-btn-primary" data-i18n="planner.save_scenario">Save Scenario</button>
     </div>
   </div>
 </div>
@@ -339,8 +339,8 @@
   <div class="lsp-modal" role="dialog" aria-modal="true" aria-labelledby="lsp-custom-title">
     <div class="lsp-modal-header">
       <div class="min-w-0">
-        <h3 id="lsp-custom-title" class="text-base font-bold text-slate-900 dark:text-white">Create Custom Scenario</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Define a new life goal with an estimated budget.</p>
+        <h3 id="lsp-custom-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="planner.create_custom_title">Create Custom Scenario</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner.custom_modal_sub">Define a new life goal with an estimated budget.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-custom')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="Close modal">
         <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -349,21 +349,21 @@
     <form id="lsp-custom-form" onsubmit="LifeScenarioPlanner.submitCustomScenario(event)" class="lsp-modal-form">
       <div class="lsp-modal-body space-y-4">
         <div>
-          <label for="lsp-custom-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Scenario Name</label>
+          <label for="lsp-custom-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.scenario_name">Scenario Name</label>
           <input id="lsp-custom-name" type="text" required maxlength="60" placeholder="e.g. Solar Rooftop Setup" class="lsp-input">
         </div>
         <div>
-          <label for="lsp-custom-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Description</label>
+          <label for="lsp-custom-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.description">Description</label>
           <textarea id="lsp-custom-desc" rows="2" maxlength="240" placeholder="Optional short description" class="lsp-input"></textarea>
         </div>
         <div>
-          <label for="lsp-custom-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Initial Estimated Budget (₹)</label>
+          <label for="lsp-custom-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.est_budget">Initial Estimated Budget (₹)</label>
           <input id="lsp-custom-amount" type="number" min="1000" step="500" value="150000" required class="lsp-input num">
         </div>
       </div>
       <div class="lsp-modal-footer">
-        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-custom')" class="lsp-btn-secondary">Cancel</button>
-        <button type="submit" class="lsp-btn-primary">Create &amp; Open</button>
+        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-custom')" class="lsp-btn-secondary" data-i18n="common.cancel">Cancel</button>
+        <button type="submit" class="lsp-btn-primary" data-i18n="planner.create_and_open">Create &amp; Open</button>
       </div>
     </form>
   </div>
@@ -374,8 +374,8 @@
   <div class="lsp-modal lsp-modal-lg lsp-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="lsp-assump-title">
     <div class="lsp-sheet-header">
       <div class="min-w-0">
-        <h3 id="lsp-assump-title" class="text-base font-bold text-slate-900 dark:text-white">Assumptions, Commitments &amp; Emergency Reserve</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Configure stress-test overrides, protected reserves, and fixed monthly commitments.</p>
+        <h3 id="lsp-assump-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="planner.assumptions_title">Assumptions, Commitments &amp; Emergency Reserve</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner.assumptions_sub">Configure stress-test overrides, protected reserves, and fixed monthly commitments.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-assumptions')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="Close modal">
         <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -384,51 +384,51 @@
 
     <div class="lsp-sheet-body">
       <form id="lsp-assumptions-form" onsubmit="LifeScenarioPlanner.submitAssumptions(event)" class="space-y-4">
-        <div class="text-xs p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
+        <div class="text-xs p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-slate-600 dark:text-slate-400" data-i18n="planner.assumptions_note">
           Leave override fields blank to use live SQLite aggregates. Overrides are temporary stress-tests only and never alter your real accounts or transactions.
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="min-w-0">
-            <label for="lsp-ov-income" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Monthly Income Override (₹)</label>
+            <label for="lsp-ov-income" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.ov_income">Monthly Income Override (₹)</label>
             <input id="lsp-ov-income" type="number" min="0" step="500" placeholder="Use live avg" class="lsp-input num">
           </div>
           <div class="min-w-0">
-            <label for="lsp-ov-expense" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Monthly Expenses Override (₹)</label>
+            <label for="lsp-ov-expense" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.ov_expense">Monthly Expenses Override (₹)</label>
             <input id="lsp-ov-expense" type="number" min="0" step="500" placeholder="Use live avg" class="lsp-input num">
           </div>
           <div class="min-w-0">
-            <label for="lsp-ov-emergency" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Emergency Reserve Override (₹)</label>
+            <label for="lsp-ov-emergency" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.ov_emergency">Emergency Reserve Override (₹)</label>
             <input id="lsp-ov-emergency" type="number" min="0" step="1000" placeholder="Use protected accounts" class="lsp-input num">
           </div>
           <div class="min-w-0">
-            <label for="lsp-ov-return-pct" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Expected Annual Return (% p.a.)</label>
+            <label for="lsp-ov-return-pct" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.ov_return">Expected Annual Return (% p.a.)</label>
             <input id="lsp-ov-return-pct" type="number" min="0" max="30" step="0.25" value="6" class="lsp-input num">
           </div>
         </div>
         <div class="pt-1">
-          <button type="button" onclick="LifeScenarioPlanner.clearOverrides()" class="lsp-btn-secondary text-xs">Clear Overrides</button>
+          <button type="button" onclick="LifeScenarioPlanner.clearOverrides()" class="lsp-btn-secondary text-xs" data-i18n="planner.clear_overrides">Clear Overrides</button>
         </div>
       </form>
 
       <!-- Protected Emergency Accounts -->
       <div class="border-t border-gray-100 dark:border-slate-800 pt-4 space-y-2.5">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mark Protected Emergency Fund Accounts</h4>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="planner.protected_emergency_title">Mark Protected Emergency Fund Accounts</h4>
         <div id="lsp-emergency-accounts-list" class="space-y-2"></div>
       </div>
 
       <!-- Recurring Commitments CRUD -->
       <div class="border-t border-gray-100 dark:border-slate-800 pt-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recurring Commitments (EMI / Insurance / Fixed)</h4>
-          <button type="button" onclick="LifeScenarioPlanner.importCommitmentsFromCalendar()" class="lsp-btn-secondary text-[11px]">Import from Calendar</button>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="planner.commitments_title">Recurring Commitments (EMI / Insurance / Fixed)</h4>
+          <button type="button" onclick="LifeScenarioPlanner.importCommitmentsFromCalendar()" class="lsp-btn-secondary text-[11px]" data-i18n="planner.import_from_calendar">Import from Calendar</button>
         </div>
         <div id="lsp-commitments-list" class="space-y-2"></div>
         <form onsubmit="LifeScenarioPlanner.addCommitment(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
           <input id="lsp-comm-name" type="text" required placeholder="e.g. Home Loan EMI" class="lsp-input sm:col-span-2 min-w-0">
           <select id="lsp-comm-kind" class="lsp-select min-w-0">
-            <option value="emi">EMI</option>
-            <option value="insurance">Insurance</option>
-            <option value="recurring">Recurring</option>
+            <option value="emi" data-i18n="planner.comm_emi">EMI</option>
+            <option value="insurance" data-i18n="planner.comm_insurance">Insurance</option>
+            <option value="recurring" data-i18n="planner.comm_recurring">Recurring</option>
           </select>
           <div class="flex gap-1.5 min-w-0">
             <input id="lsp-comm-amount" type="number" min="1" step="100" required placeholder="₹/mo" class="lsp-input num min-w-0 flex-1">
@@ -439,8 +439,8 @@
     </div>
 
     <div class="lsp-sheet-footer">
-      <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-assumptions')" class="lsp-btn-secondary text-xs">Cancel</button>
-      <button type="submit" form="lsp-assumptions-form" class="lsp-btn-primary text-xs">Save Assumptions</button>
+      <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-assumptions')" class="lsp-btn-secondary text-xs" data-i18n="common.cancel">Cancel</button>
+      <button type="submit" form="lsp-assumptions-form" class="lsp-btn-primary text-xs" data-i18n="planner.save_assumptions">Save Assumptions</button>
     </div>
   </div>
 </div>
@@ -450,8 +450,8 @@
   <div class="lsp-modal lsp-modal-lg" role="dialog" aria-modal="true" aria-labelledby="lsp-csv-title">
     <div class="lsp-modal-header">
       <div class="min-w-0">
-        <h3 id="lsp-csv-title" class="text-base font-bold text-slate-900 dark:text-white">Import Bank Statement (CSV)</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Accepts Date, Description, and Amount (+ Type) or Debit / Credit columns. Duplicates are skipped.</p>
+        <h3 id="lsp-csv-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="planner.import_modal_title">Import Bank Statement (CSV)</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner.csv_sub">Accepts Date, Description, and Amount (+ Type) or Debit / Credit columns. Duplicates are skipped.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-csv')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="Close modal">
         <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -460,24 +460,24 @@
     <div class="lsp-modal-body space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="min-w-0">
-          <label for="lsp-csv-account" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Target Account</label>
+          <label for="lsp-csv-account" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.csv_target_acc">Target Account</label>
           <select id="lsp-csv-account" class="lsp-select"></select>
         </div>
         <div class="min-w-0">
-          <label for="lsp-csv-file" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Upload CSV File</label>
+          <label for="lsp-csv-file" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.csv_upload">Upload CSV File</label>
           <input id="lsp-csv-file" type="file" accept=".csv,text/csv" onchange="LifeScenarioPlanner.onCsvFileSelected(event)" class="lsp-input">
         </div>
       </div>
       <div>
-        <label for="lsp-csv-text" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Or Paste CSV Rows</label>
+        <label for="lsp-csv-text" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.csv_paste">Or Paste CSV Rows</label>
         <textarea id="lsp-csv-text" rows="4" placeholder="Date,Description,Amount,Type&#10;2026-12-01,Monthly Salary,85000,income&#10;2026-12-05,House Rent,22000,expense" class="lsp-input font-mono text-[11px]"></textarea>
       </div>
       <div id="lsp-csv-preview" class="hidden space-y-2"></div>
     </div>
     <div class="lsp-modal-footer">
-      <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-csv')" class="lsp-btn-secondary">Cancel</button>
-      <button type="button" onclick="LifeScenarioPlanner.runCsvImport(true)" class="lsp-btn-secondary">Preview</button>
-      <button type="button" onclick="LifeScenarioPlanner.runCsvImport(false)" class="lsp-btn-primary">Import Transactions</button>
+      <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-csv')" class="lsp-btn-secondary" data-i18n="common.cancel">Cancel</button>
+      <button type="button" onclick="LifeScenarioPlanner.runCsvImport(true)" class="lsp-btn-secondary" data-i18n="planner.preview">Preview</button>
+      <button type="button" onclick="LifeScenarioPlanner.runCsvImport(false)" class="lsp-btn-primary" data-i18n="planner.import_tx">Import Transactions</button>
     </div>
   </div>
 </div>
@@ -487,8 +487,8 @@
   <div class="lsp-modal" role="dialog" aria-modal="true" aria-labelledby="lsp-whatif-modal-title">
     <div class="lsp-modal-header">
       <div class="min-w-0">
-        <h3 id="lsp-whatif-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add What-If Version</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Compare alternative budgets, timelines, and monthly contributions.</p>
+        <h3 id="lsp-whatif-modal-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="planner.add_version_title">Add What-If Version</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner.whatif_modal_sub">Compare alternative budgets, timelines, and monthly contributions.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-whatif')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="Close modal">
         <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -498,31 +498,31 @@
       <div class="lsp-modal-body space-y-4">
         <input type="hidden" id="lsp-wi-id">
         <div>
-          <label for="lsp-wi-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Version Name</label>
+          <label for="lsp-wi-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.version_name">Version Name</label>
           <input id="lsp-wi-name" type="text" required maxlength="80" placeholder="e.g. Scenario D: Extended" class="lsp-input">
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label for="lsp-wi-budget" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Budget (₹)</label>
+            <label for="lsp-wi-budget" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.wi_budget">Budget (₹)</label>
             <input id="lsp-wi-budget" type="number" min="0" step="500" required class="lsp-input num">
           </div>
           <div>
-            <label for="lsp-wi-savings" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Goal Savings (₹)</label>
+            <label for="lsp-wi-savings" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.wi_savings">Goal Savings (₹)</label>
             <input id="lsp-wi-savings" type="number" min="0" step="500" value="0" required class="lsp-input num">
           </div>
           <div>
-            <label for="lsp-wi-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Target Date</label>
+            <label for="lsp-wi-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="goals.target_date">Target Date</label>
             <input id="lsp-wi-date" type="month" required class="lsp-input num">
           </div>
           <div>
-            <label for="lsp-wi-monthly" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Planned Monthly (₹/mo)</label>
+            <label for="lsp-wi-monthly" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.wi_monthly">Planned Monthly (₹/mo)</label>
             <input id="lsp-wi-monthly" type="number" min="0" step="500" value="0" required class="lsp-input num">
           </div>
         </div>
       </div>
       <div class="lsp-modal-footer">
-        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-whatif')" class="lsp-btn-secondary">Cancel</button>
-        <button type="submit" class="lsp-btn-primary">Save Version</button>
+        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-whatif')" class="lsp-btn-secondary" data-i18n="common.cancel">Cancel</button>
+        <button type="submit" class="lsp-btn-primary" data-i18n="planner.save_version">Save Version</button>
       </div>
     </form>
   </div>
@@ -533,8 +533,8 @@
   <div class="lsp-modal" role="dialog" aria-modal="true" aria-labelledby="lsp-save-modal-title">
     <div class="lsp-modal-header">
       <div class="min-w-0">
-        <h3 id="lsp-save-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Save Scenario Plan</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saves a read-only planning record without altering real balances.</p>
+        <h3 id="lsp-save-modal-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="planner.save_plan_title">Save Scenario Plan</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner.save_plan_sub">Saves a read-only planning record without altering real balances.</p>
       </div>
       <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-save')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="Close modal">
         <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -543,21 +543,21 @@
     <form id="lsp-save-form" onsubmit="LifeScenarioPlanner.submitSavePlan(event)" class="lsp-modal-form">
       <div class="lsp-modal-body space-y-4">
         <div>
-          <label for="lsp-save-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Plan Name</label>
+          <label for="lsp-save-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.plan_name">Plan Name</label>
           <input id="lsp-save-name" type="text" required maxlength="80" placeholder="e.g. Dream Home 2028" class="lsp-input">
         </div>
         <div>
-          <label for="lsp-save-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Notes / Description</label>
+          <label for="lsp-save-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="planner.plan_notes">Notes / Description</label>
           <textarea id="lsp-save-desc" rows="2" maxlength="240" placeholder="Optional notes about assumptions or timeline" class="lsp-input"></textarea>
         </div>
         <label id="lsp-save-update-row" class="hidden flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
           <input id="lsp-save-overwrite" type="checkbox" checked class="w-4 h-4 accent-green-600 shrink-0">
-          <span>Update the currently opened saved plan (instead of creating a new copy)</span>
+          <span data-i18n="planner.overwrite_label">Update the currently opened saved plan (instead of creating a new copy)</span>
         </label>
       </div>
       <div class="lsp-modal-footer">
-        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-save')" class="lsp-btn-secondary">Cancel</button>
-        <button type="submit" class="lsp-btn-primary">Save Plan</button>
+        <button type="button" onclick="LifeScenarioPlanner.closeModal('lsp-modal-save')" class="lsp-btn-secondary" data-i18n="common.cancel">Cancel</button>
+        <button type="submit" class="lsp-btn-primary" data-i18n="planner.save_plan">Save Plan</button>
       </div>
     </form>
   </div>

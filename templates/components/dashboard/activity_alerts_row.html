@@ -3,15 +3,15 @@
   <article class="mt-card">
     <div class="mt-card-head">
       <div>
-        <h3>Recent Transactions</h3>
-        <p id="dash-recent-tx-subtitle" class="mt-card-sub">Latest ledger entries across all accounts</p>
+        <h3 data-i18n="dashboard.recent_transactions">Recent Transactions</h3>
+        <p id="dash-recent-tx-subtitle" class="mt-card-sub" data-i18n="dashboard.recent_tx_sub">Latest ledger entries across all accounts</p>
       </div>
       <div class="mt-tx-controls">
         <div class="mt-search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-          <input id="mt-tx-search" type="search" placeholder="Filter entries..." aria-label="Filter recent transactions" oninput="MoneyTrackDashboard.setTransactionSearch(this.value)" />
+          <input id="mt-tx-search" type="search" data-i18n-placeholder="dashboard.filter_entries_placeholder" placeholder="Filter entries..." aria-label="Filter recent transactions" oninput="MoneyTrackDashboard.setTransactionSearch(this.value)" />
         </div>
-        <button type="button" onclick="MoneyTrackApp.navigateTo('money')" class="mt-text-link">View all</button>
+        <button type="button" onclick="MoneyTrackApp.navigateTo('money')" class="mt-text-link" data-i18n="dashboard.view_all">View all</button>
       </div>
     </div>
     <div id="dash-recent-transactions-list" class="mt-tx-list"></div>
@@ -21,10 +21,10 @@
     <article class="mt-card">
       <div class="mt-card-head">
         <div>
-          <h3>Savings Goals</h3>
-          <p class="mt-card-sub">Active target milestones</p>
+          <h3 data-i18n="dashboard.savings_goals">Savings Goals</h3>
+          <p class="mt-card-sub" data-i18n="dashboard.goals_sub">Active target milestones</p>
         </div>
-        <button type="button" onclick="MoneyTrackApp.navigateTo('goals')" class="mt-text-link">Target plan</button>
+        <button type="button" onclick="MoneyTrackApp.navigateTo('goals')" class="mt-text-link" data-i18n="dashboard.target_plan">Target plan</button>
       </div>
       <div id="dash-goals-snapshot" class="mt-clean-list"></div>
     </article>
@@ -33,9 +33,9 @@
       <div class="mt-card-head">
         <div class="mt-title-row">
           <span id="mt-alerts-indicator" class="mt-status-dot"></span>
-          <h3>Watchlist</h3>
+          <h3 data-i18n="dashboard.watchlist">Watchlist</h3>
         </div>
-        <button type="button" id="mt-btn-restore-alerts" class="mt-text-link hidden" onclick="MoneyTrackDashboard.restoreAlerts()">Restore</button>
+        <button type="button" id="mt-btn-restore-alerts" class="mt-text-link hidden" onclick="MoneyTrackDashboard.restoreAlerts()" data-i18n="dashboard.restore">Restore</button>
       </div>
       <div id="dashboard-alerts-list" class="mt-alerts-list"></div>
     </article>

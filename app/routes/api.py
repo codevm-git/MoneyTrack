@@ -2,6 +2,11 @@ from flask import Blueprint, request, jsonify, Response, session
 from app.services.financial_service import FinancialService, paise_to_rupees
 from app.services.calculator_service import calculate_emi, calculate_compound_interest, calculate_inflation, calculate_savings_growth
 from app.services.backup_service import BackupService
+from app.services.i18n_service import (
+    SUPPORTED_LANGUAGES,
+    get_language_translations,
+    normalize_language,
+)
 import json
 from datetime import datetime, timedelta
 
@@ -70,6 +75,7 @@ def auth_register():
     username = (data.get('username') or '').strip()
     password = data.get('password', '')
     currency = data.get('currency', '₹')
+    language = normalize_language(data.get('language'))
 
     if not username:
         return jsonify({'success': False, 'error': 'Username cannot be empty'}), 400
@@ -79,7 +85,7 @@ def auth_register():
         return jsonify({'success': False, 'error': 'Password must be at least 4 characters long'}), 400
 
     try:
-        new_id = fin_service.create_user_profile(username, currency, password)
+        new_id = fin_service.create_user_profile(username, currency, password, language=language)
         session['profile_id'] = new_id
         user = fin_service.get_user_profile(new_id)
         return jsonify({'success': True, 'profile_id': new_id, 'user': user}), 201
@@ -115,8 +121,9 @@ def create_profile():
     name = data.get('name')
     currency = data.get('currency', '₹')
     password = data.get('password')
+    language = normalize_language(data.get('language'))
     try:
-        new_id = fin_service.create_user_profile(name, currency, password)
+        new_id = fin_service.create_user_profile(name, currency, password, language=language)
         return jsonify({'success': True, 'id': new_id}), 201
     except Exception as e:
         return jsonify({'error': str(e)}), 400
@@ -770,11 +777,24 @@ def save_profile():
     data = request.get_json() or {}
     name = data.get('name')
     currency = data.get('currency')
+    language = data.get('language')
     try:
-        res = fin_service.update_user_profile(profile_id, name=name, currency=currency)
+        res = fin_service.update_user_profile(profile_id, name=name, currency=currency, language=language)
         return jsonify({'success': True, 'user': res})
     except Exception as e:
         return jsonify({'error': str(e)}), 400
+
+@api_bp.route('/i18n/<lang>', methods=['GET'])
+def get_i18n_dictionary(lang):
+    """Return only explicit locale entries so the client can audit missing keys."""
+    norm_lang = normalize_language(lang)
+    resp = jsonify({
+        'language': norm_lang,
+        'supported': SUPPORTED_LANGUAGES,
+        'translations': get_language_translations(norm_lang),
+    })
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
 
 @api_bp.route('/settings/export/json', methods=['GET'])
 def export_json():

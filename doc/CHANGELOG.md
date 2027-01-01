@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.8.17-beta] - 2027-01-01
+
+### Added
+- **Lightweight Offline Multilingual System (`app/services/i18n_service.py`, `app/translations/`, `static/js/i18n.js`):**
+  - Added offline localization infrastructure for **English (`en`, default)**, **Kannada (`kn`)**, **Hindi (`hi`)**, **Telugu (`te`)**, **Tamil (`ta`)**, and **Malayalam (`ml`)**, with 873 synchronized UTF-8 keys per language.
+  - Implemented lazy per-language loading and in-memory caching on both backend (`_TRANSLATION_CACHE`) and frontend (`MoneyTrackI18n._cache`), with English fallback and zero startup overhead when English is active.
+  - Added non-destructive `user_profiles.language` column migration in SQLite, `GET /api/i18n/<lang>` endpoint with cache headers, and language selectors in Account Creation (`#reg-language-input`) and Settings & Offline Data (`#setting-language-select`).
+  - Language switching updates registered static text and cached dashboard, calendar, analytics, calculator, and planner views without full-page reloads or financial data refetches.
+  - Added local Indian-script system font stack and wrapping safeguards in `static/css/custom.css`.
+  - Added missing-key diagnostics, catalog audit coverage, localized calendar actions, and expanded planner, calendar, analytics, affordability, simulator, and calculator copy.
+  - Added 16 focused i18n tests covering catalog integrity, localized key coverage, profile language persistence, user-data preservation, and locale formatting.
+- **Known localization work remaining:** All six catalogs have matching key sets, but the catalog audit still finds 125 Kannada, 126 Hindi, and 199 each Telugu, Tamil, and Malayalam values identical to English. Hardcoded dynamic copy also remains in application modules. Full translation coverage and interactive six-language UI verification are not complete.
+
+---
+
 ## [0.8.16-beta] - 2026-12-26
 
 ### Fixed

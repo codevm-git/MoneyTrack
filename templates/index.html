@@ -91,8 +91,8 @@
       <!-- VIEW A: USER LIST / ACCOUNT SELECTION -->
       <div id="auth-view-users" class="space-y-4">
         <div>
-          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Select Account</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Choose your username to enter your offline dashboard.</p>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="auth.select_account">Select Account</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="auth.select_account_desc">Choose your username to enter your offline dashboard.</p>
         </div>
 
         <!-- Scrollable accounts list -->
@@ -136,14 +136,13 @@
 
         <form onsubmit="MoneyTrackApp.submitLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Enter Password</label>
-            <input type="password" id="auth-password-input" required placeholder="Account password" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
-            <p id="auth-password-hint" class="text-[11px] text-slate-400 mt-1">Default demo password: <code class="text-brand-600 dark:text-brand-400 font-mono">password123</code></p>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.enter_password">Enter Password</label>
+            <input type="password" id="auth-password-input" required data-i18n-placeholder="auth.password_placeholder" placeholder="Account password" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
           </div>
 
           <div id="auth-login-error" class="hidden p-2.5 rounded-xl bg-accent-rose/10 border border-accent-rose/30 text-accent-rose text-xs font-medium"></div>
 
-          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">Sign In to Dashboard</button>
+          <button type="submit" data-i18n="auth.sign_in" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">Sign In to Dashboard</button>
         </form>
       </div>
 
@@ -158,28 +157,28 @@
         </div>
 
         <div>
-          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Create New Username</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Set up a unique offline profile and password.</p>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="auth.create_username">Create New Username</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="auth.create_username_desc">Set up a unique offline profile and password.</p>
         </div>
 
         <form onsubmit="MoneyTrackApp.submitRegister(event)" class="space-y-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Username</label>
-            <input type="text" id="reg-username-input" required minlength="3" maxlength="30" placeholder="e.g. John Doe or Alex" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.username">Username</label>
+            <input type="text" id="reg-username-input" required minlength="3" maxlength="30" data-i18n-placeholder="auth.username_placeholder" placeholder="e.g. John Doe or Alex" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Password</label>
-            <input type="password" id="reg-password-input" required minlength="4" placeholder="Min. 4 characters" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.password">Password</label>
+            <input type="password" id="reg-password-input" required minlength="4" data-i18n-placeholder="auth.password_min" placeholder="Min. 4 characters" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Confirm Password</label>
-            <input type="password" id="reg-confirm-password-input" required minlength="4" placeholder="Re-enter password" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.confirm_password">Confirm Password</label>
+            <input type="password" id="reg-confirm-password-input" required minlength="4" data-i18n-placeholder="auth.confirm_password_placeholder" placeholder="Re-enter password" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Primary Currency</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.primary_currency">Primary Currency</label>
             <select id="reg-currency-input" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
               <option value="₹">₹ (INR - Indian Rupee)</option>
               <option value="$">$ (USD - US Dollar)</option>
@@ -188,9 +187,21 @@
             </select>
           </div>
 
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="auth.preferred_language">Preferred Language</label>
+            <select id="reg-language-input" onchange="MoneyTrackI18n.previewLanguage(this.value)" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+              <option value="en" selected>English</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+            </select>
+          </div>
+
           <div id="auth-reg-error" class="hidden p-2.5 rounded-xl bg-accent-rose/10 border border-accent-rose/30 text-accent-rose text-xs font-medium"></div>
 
-          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">Create Account & Sign In</button>
+          <button type="submit" data-i18n="auth.create_and_sign_in" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">Create Account & Sign In</button>
         </form>
       </div>
 
@@ -216,43 +227,43 @@
 
     <nav class="flex-1 overflow-y-auto p-4 space-y-1 text-sm font-medium">
       <button onclick="MoneyTrackApp.navigateTo('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60 bg-gray-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-        <span>Dashboard</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span data-i18n="nav.dashboard" class="i18n-wrap text-left">Dashboard</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('money')" data-nav="money" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="12" cy="15" r="2"/></svg>
-        <span>Money & Transactions</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="12" cy="15" r="2"/></svg>
+        <span data-i18n="nav.money" class="i18n-wrap text-left">Money & Transactions</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('goals')" data-nav="goals" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-        <span>Savings Goals</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        <span data-i18n="dashboard.savings_goals" class="i18n-wrap text-left">Savings Goals</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('simulator')" data-nav="simulator" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        <span>Financial Planner</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span data-i18n="nav.planner" class="i18n-wrap text-left">Financial Planner</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('calendar')" data-nav="calendar" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        <span>Money Calendar</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span data-i18n="nav.calendar" class="i18n-wrap text-left">Money Calendar</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('analytics')" data-nav="analytics" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        <span>Analytics & Trends</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span data-i18n="nav.analytics" class="i18n-wrap text-left">Analytics & Trends</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('tools')" data-nav="tools" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/></svg>
-        <span>Financial Calculators</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/></svg>
+        <span data-i18n="nav.calculators" class="i18n-wrap text-left">Financial Calculators</span>
       </button>
 
       <button onclick="MoneyTrackApp.navigateTo('settings')" data-nav="settings" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/60">
-        <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Settings & Data</span>
+        <svg class="w-5 h-5 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav.settings" class="i18n-wrap text-left">Settings & Data</span>
       </button>
     </nav>
 
@@ -383,21 +394,21 @@
         <!-- A. Page Header & Consolidated Action Bar (Zero duplicate buttons) -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div class="space-y-1">
-            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Money &amp; Transactions</h2>
-            <p class="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">Track accounts, income, expenses, and transfers in one ledger.</p>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight" data-i18n="tx.title">Money &amp; Transactions</h2>
+            <p class="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400" data-i18n="tx.subtitle_short">Track accounts, income, expenses, and transfers in one ledger.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="MoneyTrackApp.openTransferModal()" class="py-2 px-3.5 rounded-xl border border-gray-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm active:scale-[0.98]">
               <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24"><path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L21 16M17 20L13 16"/></svg>
-              <span>Transfer</span>
+              <span data-i18n="tx.transfer_btn"><span>Transfer</span></span>
             </button>
             <button type="button" onclick="MoneyTrackApp.openAddTransactionModal('expense')" class="py-2 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm active:scale-[0.98]">
               <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Add Expense</span>
+              <span data-i18n="tx.add_expense"><span>Add Expense</span></span>
             </button>
             <button type="button" onclick="MoneyTrackApp.openAddTransactionModal('income')" class="py-2 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm active:scale-[0.98]">
               <svg class="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Add Income</span>
+              <span data-i18n="tx.add_income"><span>Add Income</span></span>
             </button>
           </div>
         </div>
@@ -406,27 +417,27 @@
         <div class="rounded-2xl bg-white dark:bg-slate-950 border border-gray-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
           <div class="px-4 sm:px-5 py-2.5 border-b border-gray-100 dark:border-slate-800/80 flex items-center justify-between bg-gray-50/60 dark:bg-slate-900/40">
             <div class="flex items-center space-x-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <span>Summary</span>
+              <span data-i18n="tx.summary">Summary</span>
               <span class="text-slate-300 dark:text-slate-700">&middot;</span>
-              <span id="summary-scope-label" class="text-slate-700 dark:text-slate-300 normal-case font-medium tracking-normal">All Accounts</span>
+              <span id="summary-scope-label" class="text-slate-700 dark:text-slate-300 normal-case font-medium tracking-normal" data-i18n="dashboard.all_accounts">All Accounts</span>
             </div>
             <span id="summary-entry-count" class="text-[11px] font-medium text-slate-400 tabular-nums">0 transactions</span>
           </div>
           <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-gray-100 dark:divide-slate-800/80">
             <div class="p-4 sm:p-5 border-r border-gray-100 dark:border-slate-800/80 lg:border-r-0">
-              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Total Balance</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="dashboard.total_balance">Total Balance</div>
               <div id="summary-balance" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums"><span class="currency-symbol">₹</span>0.00</div>
             </div>
             <div class="p-4 sm:p-5">
-              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Total Inflow</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="tx.total_inflow">Total Inflow</div>
               <div id="summary-inflow" class="text-lg sm:text-xl font-bold text-brand-600 dark:text-brand-400 tracking-tight tabular-nums">+<span class="currency-symbol">₹</span>0.00</div>
             </div>
             <div class="p-4 sm:p-5 border-r border-gray-100 dark:border-slate-800/80 lg:border-r-0">
-              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Total Outflow</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="tx.total_outflow">Total Outflow</div>
               <div id="summary-outflow" class="text-lg sm:text-xl font-bold text-slate-500 dark:text-slate-400 tracking-tight tabular-nums">-<span class="currency-symbol">₹</span>0.00</div>
             </div>
             <div class="p-4 sm:p-5">
-              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Net Cash Flow</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="tx.net_cashflow">Net Cash Flow</div>
               <div id="summary-net" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">+<span class="currency-symbol">₹</span>0.00</div>
             </div>
           </div>
@@ -458,15 +469,15 @@
           <!-- Toolbar Row 1: Segmented Tabs + Count + Reset -->
           <div class="p-4 border-b border-gray-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/60 dark:border-slate-800 overflow-x-auto no-scrollbar max-w-full">
-              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('all')" id="tab-btn-all" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm whitespace-nowrap transition">All</button>
-              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('income')" id="tab-btn-income" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Income</button>
-              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('expense')" id="tab-btn-expense" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Expenses</button>
-              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('transfer')" id="tab-btn-transfer" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Transfers</button>
-              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('subscriptions')" id="tab-btn-subscriptions" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Subscriptions</button>
+              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('all')" id="tab-btn-all" data-i18n="tx.all" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm whitespace-nowrap transition">All</button>
+              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('income')" id="tab-btn-income" data-i18n="tx.income" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Income</button>
+              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('expense')" id="tab-btn-expense" data-i18n="tx.expenses" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Expenses</button>
+              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('transfer')" id="tab-btn-transfer" data-i18n="tx.transfers" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Transfers</button>
+              <button type="button" onclick="MoneyTrackApp.filterTransactionsTab('subscriptions')" id="tab-btn-subscriptions" data-i18n="tx.subscriptions" class="money-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">Subscriptions</button>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
               <span id="tx-visible-count" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-gray-200/60 dark:border-slate-800 tabular-nums">0 entries</span>
-              <button type="button" id="tx-reset-filters-btn" onclick="MoneyTrackApp.resetAllFilters()" class="hidden text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline transition">Reset filters</button>
+              <button type="button" id="tx-reset-filters-btn" onclick="MoneyTrackApp.resetAllFilters()" data-i18n="tx.reset_filters" class="hidden text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline transition">Reset filters</button>
             </div>
           </div>
 
@@ -501,12 +512,12 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-gray-50/70 dark:bg-slate-900/50 border-b border-gray-100 dark:border-slate-800/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th class="py-3 px-4 whitespace-nowrap">Date</th>
-                  <th class="py-3 px-4">Transaction</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Category</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Account</th>
-                  <th class="py-3 px-4 text-right whitespace-nowrap">Amount</th>
-                  <th class="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                  <th class="py-3 px-4 whitespace-nowrap" data-i18n="tx.date">Date</th>
+                  <th class="py-3 px-4" data-i18n="tx.transaction">Transaction</th>
+                  <th class="py-3 px-4 whitespace-nowrap" data-i18n="tx.category">Category</th>
+                  <th class="py-3 px-4 whitespace-nowrap" data-i18n="tx.account">Account</th>
+                  <th class="py-3 px-4 text-right whitespace-nowrap" data-i18n="tx.amount">Amount</th>
+                  <th class="py-3 px-4 text-right whitespace-nowrap" data-i18n="tx.actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="transactions-table-body" class="divide-y divide-gray-100 dark:divide-slate-800/70 text-xs">
@@ -526,11 +537,11 @@
               <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
             </div>
             <div class="space-y-1">
-              <p id="tx-empty-title" class="text-sm font-semibold text-slate-800 dark:text-slate-200">No transactions recorded yet</p>
-              <p id="tx-empty-desc" class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">Add your first income or expense entry to start building your ledger.</p>
+              <p id="tx-empty-title" class="text-sm font-semibold text-slate-800 dark:text-slate-200" data-i18n="tx.empty_ledger_title">No transactions recorded yet</p>
+              <p id="tx-empty-desc" class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto" data-i18n="tx.empty_ledger_desc">Add your first income or expense entry to start building your ledger.</p>
             </div>
             <div class="pt-1">
-              <button type="button" id="tx-empty-action-btn" onclick="MoneyTrackApp.openAddTransactionModal('expense')" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm">Add First Transaction</button>
+              <button type="button" id="tx-empty-action-btn" onclick="MoneyTrackApp.openAddTransactionModal('expense')" data-i18n="tx.add_first" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow-sm">Add First Transaction</button>
             </div>
           </div>
         </div>
@@ -542,12 +553,12 @@
       <section id="view-goals" class="view-panel space-y-6 hidden">
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Savings Goals</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Plan and track target funds for major life milestones.</p>
+            <h2 class="text-2xl font-bold text-slate-900 dark:text-white" data-i18n="dashboard.savings_goals">Savings Goals</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="goals.subtitle">Plan and track target funds for major life milestones.</p>
           </div>
           <button onclick="MoneyTrackApp.openModal('add-goal-modal')" class="py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center space-x-2 transition shadow-sm">
             <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>Create Goal</span>
+            <span data-i18n="goals.create_btn">Create Goal</span>
           </button>
         </div>
 
@@ -564,15 +575,15 @@
       <!-- ========================================== -->
       <section id="view-simulator" class="view-panel space-y-8 hidden">
         <div>
-          <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Financial Planner</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Test hypothetical financial scenarios and evaluate real purchase affordability before spending.</p>
+          <h2 class="text-2xl font-bold text-slate-900 dark:text-white" data-i18n="nav.planner">Financial Planner</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="sim.subtitle">Test hypothetical financial scenarios and evaluate real purchase affordability before spending.</p>
         </div>
 
         <!-- Navigation Tabs for Financial Planner -->
         <div class="flex border-b border-gray-200 dark:border-slate-800 space-x-6 text-sm font-semibold overflow-x-auto">
-          <button onclick="MoneyTrackApp.switchSimulatorTab('planner')" id="sim-tab-btn-planner" class="pb-3 text-brand-600 dark:text-brand-400 border-b-2 border-brand-600 whitespace-nowrap">Life Scenario Planner</button>
-          <button onclick="MoneyTrackApp.switchSimulatorTab('scenario')" id="sim-tab-btn-scenario" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Quick What-If Simulator</button>
-          <button onclick="MoneyTrackApp.switchSimulatorTab('afford')" id="sim-tab-btn-afford" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Check Before You Buy</button>
+          <button onclick="MoneyTrackApp.switchSimulatorTab('planner')" id="sim-tab-btn-planner" data-i18n="sim.tab_life_planner" class="pb-3 text-brand-600 dark:text-brand-400 border-b-2 border-brand-600 whitespace-nowrap">Life Scenario Planner</button>
+          <button onclick="MoneyTrackApp.switchSimulatorTab('scenario')" id="sim-tab-btn-scenario" data-i18n="sim.tab_whatif" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Quick What-If Simulator</button>
+          <button onclick="MoneyTrackApp.switchSimulatorTab('afford')" id="sim-tab-btn-afford" data-i18n="sim.tab_affordability" class="pb-3 text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-300 whitespace-nowrap">Check Before You Buy</button>
         </div>
 
         <!-- TAB 0: LIFE SCENARIO PLANNER (PRIMARY 5-TAB MODULE) -->
@@ -585,23 +596,23 @@
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Controls Form -->
             <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 space-y-4">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Scenario Parameters</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="sim.params">Scenario Parameters</h3>
               
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Scenario Type</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="sim.scenario_type">Scenario Type</label>
                 <select id="sim-scenario-type" onchange="MoneyTrackApp.updateScenarioInputs()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none">
-                  <option value="expense_increase">Increase Monthly Expenses</option>
-                  <option value="income_decrease">Income Decreases</option>
-                  <option value="salary">Income Increases (Raise / Extra Income)</option>
-                  <option value="extra_savings">Save a Fixed Extra Amount Every Month</option>
-                  <option value="one_time_purchase">Purchase an Expensive Item (One-Time)</option>
-                  <option value="category_reduction">Reduce Spending in a Category</option>
+                  <option value="expense_increase" data-i18n="sim.type_expense_inc">Increase Monthly Expenses</option>
+                  <option value="income_decrease" data-i18n="sim.type_income_dec">Income Decreases</option>
+                  <option value="salary" data-i18n="sim.type_income_inc">Income Increases (Raise / Extra Income)</option>
+                  <option value="extra_savings" data-i18n="sim.type_save_extra">Save a Fixed Extra Amount Every Month</option>
+                  <option value="one_time_purchase" data-i18n="sim.type_one_time">Purchase an Expensive Item (One-Time)</option>
+                  <option value="category_reduction" data-i18n="sim.type_cat_reduce">Reduce Spending in a Category</option>
                 </select>
               </div>
 
               <!-- Dynamic Category Selector (Visible for category reduction) -->
               <div id="sim-cat-select-container" class="hidden">
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Target Expense Category</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="sim.target_cat">Target Expense Category</label>
                 <select id="sim-category-id" onchange="MoneyTrackApp.runSimulation()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none">
                   <!-- Populated by JS -->
                 </select>
@@ -609,41 +620,41 @@
 
               <!-- Real-time Baseline Financial Info -->
               <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-slate-900/60 border border-gray-200 dark:border-slate-800 space-y-2 text-xs">
-                <div class="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">Actual Financial Baseline</div>
+                <div class="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide" data-i18n="sim.actual_baseline">Actual Financial Baseline</div>
                 <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>Current Monthly Income:</span>
+                  <span data-i18n="sim.curr_income">Current Monthly Income:</span>
                   <span class="font-bold text-slate-800 dark:text-slate-200"><span class="currency-symbol">₹</span><span id="sim-curr-inc-lbl">0</span></span>
                 </div>
                 <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>Current Monthly Expenses:</span>
+                  <span data-i18n="sim.curr_expenses">Current Monthly Expenses:</span>
                   <span class="font-bold text-slate-800 dark:text-slate-200"><span class="currency-symbol">₹</span><span id="sim-curr-exp-lbl">0</span></span>
                 </div>
                 <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>Liquid Spending Balance:</span>
+                  <span data-i18n="sim.liquid_balance">Liquid Spending Balance:</span>
                   <span class="font-bold text-slate-800 dark:text-slate-200"><span class="currency-symbol">₹</span><span id="sim-curr-liquid-lbl">0</span></span>
                 </div>
               </div>
 
               <div>
-                <label id="sim-amt-label" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Simulated Monthly Change (<span class="currency-symbol">₹</span>)</label>
+                <label id="sim-amt-label" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="sim.sim_change">Simulated Monthly Change (<span class="currency-symbol">₹</span>)</label>
                 <input type="number" id="sim-change-amt" value="5000" min="0" oninput="MoneyTrackApp.runSimulation()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none">
               </div>
 
-              <button onclick="MoneyTrackApp.runSimulation()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">Run Simulation</button>
+              <button onclick="MoneyTrackApp.runSimulation()" data-i18n="sim.run_sim" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">Run Simulation</button>
             </div>
 
             <!-- Side by Side Metrics Result -->
             <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 lg:col-span-2 space-y-6">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Financial Position & Comparison</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="sim.pos_comparison">Financial Position & Comparison</h3>
 
               <div class="grid grid-cols-2 gap-4">
                 <div class="p-4 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-center">
-                  <span class="text-xs text-slate-400 font-semibold uppercase">Current Monthly Savings</span>
+                  <span class="text-xs text-slate-400 font-semibold uppercase" data-i18n="sim.curr_savings">Current Monthly Savings</span>
                   <div class="text-xl font-bold text-slate-900 dark:text-white mt-1"><span class="currency-symbol">₹</span><span id="sim-curr-savings">0</span></div>
                 </div>
 
                 <div id="sim-simulated-savings-card" class="p-4 rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-900/40 text-center transition-colors">
-                  <span id="sim-simulated-savings-label" class="text-xs text-brand-700 dark:text-brand-300 font-semibold uppercase">Simulated Monthly Savings</span>
+                  <span id="sim-simulated-savings-label" class="text-xs text-brand-700 dark:text-brand-300 font-semibold uppercase" data-i18n="sim.sim_savings">Simulated Monthly Savings</span>
                   <div id="sim-simulated-savings-num" class="text-xl font-bold text-brand-700 dark:text-brand-300 mt-1"><span class="currency-symbol">₹</span><span id="sim-simulated-savings">0</span></div>
                 </div>
               </div>
@@ -651,28 +662,28 @@
               <!-- Comparison Table -->
               <div class="space-y-3 text-xs">
                 <div class="flex justify-between py-2 border-b border-gray-100 dark:border-slate-800">
-                  <span class="text-slate-500">Monthly Net Cashflow Impact</span>
+                  <span class="text-slate-500" data-i18n="sim.monthly_impact">Monthly Net Cashflow Impact</span>
                   <span class="font-bold text-slate-900 dark:text-white" id="sim-diff-monthly-lbl">+<span class="currency-symbol">₹</span>0/month</span>
                 </div>
 
                 <div class="flex justify-between py-2 border-b border-gray-100 dark:border-slate-800">
-                  <span class="text-slate-500">Annual Net Cash Accumulation</span>
+                  <span class="text-slate-500" data-i18n="sim.annual_acc">Annual Net Cash Accumulation</span>
                   <span class="font-bold text-slate-900 dark:text-white"><span class="currency-symbol">₹</span><span id="sim-curr-annual">0</span> &rarr; <span class="currency-symbol">₹</span><span id="sim-simulated-annual">0</span></span>
                 </div>
 
                 <div class="flex justify-between py-2 border-b border-gray-100 dark:border-slate-800">
-                  <span class="text-slate-500">Savings Rate Impact</span>
+                  <span class="text-slate-500" data-i18n="sim.savings_rate_impact">Savings Rate Impact</span>
                   <span class="font-bold text-slate-900 dark:text-white"><span id="sim-curr-rate">0.0%</span> &rarr; <span id="sim-simulated-rate">0.0%</span></span>
                 </div>
 
                 <div class="flex justify-between py-2 border-b border-gray-100 dark:border-slate-800">
-                  <span class="text-slate-500">12-Month Projected Net Worth Delta</span>
+                  <span class="text-slate-500" data-i18n="sim.projected_nw_delta">12-Month Projected Net Worth Delta</span>
                   <span class="font-bold text-slate-900 dark:text-white" id="sim-diff-balance-lbl"><span class="currency-symbol">₹</span>0</span>
                 </div>
 
                 <div class="flex justify-between py-2 border-b border-gray-100 dark:border-slate-800">
-                  <span class="text-slate-500">Future Financial Impact / Timeline</span>
-                  <span id="sim-goal-accel-pill" class="font-bold text-brand-600 dark:text-brand-400"><span id="sim-goal-accel">No change</span></span>
+                  <span class="text-slate-500" data-i18n="sim.future_timeline">Future Financial Impact / Timeline</span>
+                  <span id="sim-goal-accel-pill" class="font-bold text-brand-600 dark:text-brand-400"><span id="sim-goal-accel" data-i18n="sim.no_change">No change</span></span>
                 </div>
               </div>
 
@@ -681,11 +692,11 @@
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                   <h4 class="text-xs font-bold text-slate-900 dark:text-white flex items-center space-x-1.5">
                     <svg class="w-4 h-4 text-brand-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                    <span>Financial Trajectory Analytics</span>
+                    <span data-i18n="sim.trajectory">Financial Trajectory Analytics</span>
                   </h4>
                   <div class="flex items-center space-x-1.5 text-[11px] font-semibold">
-                    <button type="button" id="sim-chart-mode-trend-btn" onclick="MoneyTrackApp.setScenarioChartMode('trend')" class="px-2.5 py-1 rounded-lg bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 transition">12-Month Trend</button>
-                    <button type="button" id="sim-chart-mode-cashflow-btn" onclick="MoneyTrackApp.setScenarioChartMode('cashflow')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Monthly Cashflow</button>
+                    <button type="button" id="sim-chart-mode-trend-btn" onclick="MoneyTrackApp.setScenarioChartMode('trend')" data-i18n="sim.trend_12m" class="px-2.5 py-1 rounded-lg bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 transition">12-Month Trend</button>
+                    <button type="button" id="sim-chart-mode-cashflow-btn" onclick="MoneyTrackApp.setScenarioChartMode('cashflow')" data-i18n="sim.monthly_cashflow" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Monthly Cashflow</button>
                   </div>
                 </div>
                 <div class="relative h-56 w-full">
@@ -701,21 +712,21 @@
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Purchase Form -->
             <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 space-y-4">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Purchase Evaluator</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="aff.evaluator">Purchase Evaluator</h3>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Item / Purchase Description</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="aff.item_desc">Item / Purchase Description</label>
                 <input type="text" id="afford-item-name" value="High Performance Laptop" placeholder="e.g. Work Laptop, Flight Tickets, Electronics" oninput="MoneyTrackApp.evaluateAffordability()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none">
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Purchase Amount (<span class="currency-symbol">₹</span>)</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="aff.purchase_amount">Purchase Amount (<span class="currency-symbol">₹</span>)</label>
                 <input type="number" id="afford-item-price" value="45000" min="0" oninput="MoneyTrackApp.evaluateAffordability()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none">
               </div>
 
               <!-- Payment Account / Wallet Selector -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Payment Account or Wallet</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="aff.payment_account">Payment Account or Wallet</label>
                 <select id="afford-account-id" onchange="MoneyTrackApp.evaluateAffordability()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none">
                   <!-- Dynamically populated with real accounts & balances -->
                 </select>
@@ -723,19 +734,19 @@
 
               <!-- Optional Category Budget Selection -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Category Budget Limit (Optional)</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="aff.cat_limit_opt">Category Budget Limit (Optional)</label>
                 <select id="afford-category-id" onchange="MoneyTrackApp.evaluateAffordability()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none">
-                  <option value="">No Category Budget Constraint</option>
+                  <option value="" data-i18n="aff.no_cat_constraint">No Category Budget Constraint</option>
                   <!-- Dynamically populated with user's categories/budgets -->
                 </select>
               </div>
 
-              <button onclick="MoneyTrackApp.evaluateAffordability()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">Evaluate Numerical Impact</button>
+              <button onclick="MoneyTrackApp.evaluateAffordability()" data-i18n="aff.evaluate_btn" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">Evaluate Numerical Impact</button>
             </div>
 
             <!-- Output Box -->
             <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 lg:col-span-2 space-y-5">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Affordability Analysis & Impact</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="aff.analysis_title">Affordability Analysis & Impact</h3>
 
               <!-- Prominent Verdict Banner (Fixed Green Highlight Bug) -->
               <div id="afford-verdict-banner" class="p-4 rounded-xl border transition-all flex items-start space-x-3.5 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
@@ -743,9 +754,9 @@
                   <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                 </div>
                 <div class="space-y-0.5">
-                  <span class="text-[10px] uppercase font-bold tracking-wider opacity-75">Affordability Result</span>
-                  <div id="afford-verdict-text" class="text-base font-bold text-slate-900 dark:text-white">You can afford this.</div>
-                  <p id="afford-summary-text" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-0.5">
+                  <span class="text-[10px] uppercase font-bold tracking-wider opacity-75" data-i18n="aff.result_label">Affordability Result</span>
+                  <div id="afford-verdict-text" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="aff.verdict_can">You can afford this.</div>
+                  <p id="afford-summary-text" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-0.5" data-i18n="aff.analyzing">
                     Analyzing real-time financial balances...
                   </p>
                 </div>
@@ -754,32 +765,32 @@
               <!-- Financial Impact Breakdown Grid -->
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Selected Account Balance</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.selected_bal">Selected Account Balance</span>
                   <div class="text-sm font-bold text-slate-900 dark:text-white mt-1"><span class="currency-symbol">₹</span><span id="afford-acc-balance">0</span></div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Remaining in Account</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.remaining_acc">Remaining in Account</span>
                   <div class="text-sm font-bold text-slate-900 dark:text-white mt-1" id="afford-acc-post-container"><span class="currency-symbol">₹</span><span id="afford-acc-post-balance">0</span></div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Total Liquid Spending Cash</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.total_liquid">Total Liquid Spending Cash</span>
                   <div class="text-sm font-bold text-slate-900 dark:text-white mt-1"><span class="currency-symbol">₹</span><span id="afford-total-liquid">0</span></div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Remaining Spending Cash</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.remaining_liquid">Remaining Spending Cash</span>
                   <div class="text-sm font-bold text-slate-900 dark:text-white mt-1" id="afford-post-liquid-container"><span class="currency-symbol">₹</span><span id="afford-total-post-liquid">0</span></div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Committed Bills / Calendar</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.committed_bills">Committed Bills / Calendar</span>
                   <div class="text-sm font-bold text-amber-600 dark:text-amber-400 mt-1"><span class="currency-symbol">₹</span><span id="afford-committed-expenses">0</span></div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
-                  <span class="text-slate-400 block font-semibold uppercase text-[10px]">Protected in Goal Wallets</span>
+                  <span class="text-slate-400 block font-semibold uppercase text-[10px]" data-i18n="aff.protected_goals">Protected in Goal Wallets</span>
                   <div class="text-sm font-bold text-brand-600 dark:text-brand-400 mt-1"><span class="currency-symbol">₹</span><span id="afford-goal-wallets-total">0</span></div>
                 </div>
               </div>
@@ -787,11 +798,11 @@
               <!-- Emergency Cushion & Budget Bounds -->
               <div class="flex flex-wrap items-center justify-between p-3.5 rounded-xl bg-gray-50 dark:bg-slate-900/60 border border-gray-200 dark:border-slate-800 text-xs gap-2">
                 <div>
-                  <span class="text-slate-400 font-semibold uppercase text-[10px] block">Emergency Expense Cushion:</span>
+                  <span class="text-slate-400 font-semibold uppercase text-[10px] block" data-i18n="aff.emergency_cushion">Emergency Expense Cushion:</span>
                   <span id="afford-coverage-container" class="font-bold text-slate-800 dark:text-slate-200"><span id="afford-months-cov">0 Months</span> <span id="afford-cov-badge" class="text-xs font-medium text-slate-400"></span></span>
                 </div>
                 <div id="afford-budget-status-container" class="text-right hidden">
-                  <span class="text-slate-400 font-semibold uppercase text-[10px] block">Category Budget Limit:</span>
+                  <span class="text-slate-400 font-semibold uppercase text-[10px] block" data-i18n="aff.cat_budget_limit">Category Budget Limit:</span>
                   <span id="afford-budget-status-text" class="font-bold text-slate-800 dark:text-slate-200"></span>
                 </div>
               </div>
@@ -800,7 +811,7 @@
               <div class="p-4 rounded-xl bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 space-y-3">
                 <h4 class="text-xs font-bold text-slate-900 dark:text-white flex items-center space-x-1.5">
                   <svg class="w-4 h-4 text-brand-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                  <span>Purchase & Reserve Impact Analytics</span>
+                  <span data-i18n="aff.impact_analytics">Purchase & Reserve Impact Analytics</span>
                 </h4>
                 <div class="relative h-56 w-full">
                   <canvas id="sim-afford-chart"></canvas>
@@ -818,13 +829,13 @@
         <!-- 1. Calm Page Header -->
         <div class="cal-header">
           <div class="cal-header-copy">
-            <h2 class="cal-title">Money Calendar</h2>
-            <p class="cal-subtitle">See what came in, went out, and what's coming up.</p>
+            <h2 class="cal-title" data-i18n="nav.calendar">Money Calendar</h2>
+            <p class="cal-subtitle" data-i18n="cal.subtitle_short">See what came in, went out, and what's coming up.</p>
           </div>
           <div class="cal-header-actions">
             <button type="button" id="open-add-event-btn" onclick="MoneyTrackApp.openCalendarEventModal()" class="cal-btn-primary">
               <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Add planned</span>
+              <span data-i18n="cal.add_planned">Add planned</span>
             </button>
           </div>
         </div>
@@ -843,7 +854,7 @@
                 <button type="button" id="cal-next-btn" onclick="MoneyTrackApp.navigateCalendarMonth(1)" class="cal-icon-btn" aria-label="Next month" title="Next month (Shift + →)">
                   <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
-                <button type="button" id="cal-today-btn" onclick="MoneyTrackApp.setCalendarToday()" class="cal-btn-today" title="Jump to today (T)">Today</button>
+                <button type="button" id="cal-today-btn" onclick="MoneyTrackApp.setCalendarToday()" class="cal-btn-today" title="Jump to today (T)" data-i18n="cal.today">Today</button>
               </div>
 
               <div class="cal-filters">
@@ -857,10 +868,10 @@
 
                 <!-- Type Filter Segmented Control -->
                 <div class="cal-segmented" role="tablist" aria-label="Filter by entry type">
-                  <button type="button" class="cal-seg-btn is-active" role="tab" aria-selected="true" data-cal-type="all" onclick="MoneyTrackApp.onCalendarTypeChange('all')">All</button>
-                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="income" onclick="MoneyTrackApp.onCalendarTypeChange('income')">In</button>
-                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="expense" onclick="MoneyTrackApp.onCalendarTypeChange('expense')">Out</button>
-                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="transfer" onclick="MoneyTrackApp.onCalendarTypeChange('transfer')">Transfers</button>
+                  <button type="button" class="cal-seg-btn is-active" role="tab" aria-selected="true" data-cal-type="all" onclick="MoneyTrackApp.onCalendarTypeChange('all')" data-i18n="tx.all">All</button>
+                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="income" onclick="MoneyTrackApp.onCalendarTypeChange('income')" data-i18n="cal.in">In</button>
+                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="expense" onclick="MoneyTrackApp.onCalendarTypeChange('expense')" data-i18n="cal.out">Out</button>
+                  <button type="button" class="cal-seg-btn" role="tab" aria-selected="false" data-cal-type="transfer" onclick="MoneyTrackApp.onCalendarTypeChange('transfer')" data-i18n="tx.transfers">Transfers</button>
                 </div>
                 <!-- Hidden select kept synced for compatibility -->
                 <select id="calendar-type-filter" onchange="MoneyTrackApp.onCalendarTypeChange(this.value)" class="sr-only" aria-hidden="true" tabindex="-1">
@@ -875,34 +886,34 @@
             <!-- Quiet Monthly Totals Strip -->
             <div class="cal-month-summary" aria-live="polite">
               <div class="cal-month-stat">
-                <span class="cal-stat-label">In</span>
+                <span class="cal-stat-label" data-i18n="cal.in">In</span>
                 <span id="cal-month-income" class="cal-stat-value is-income">₹0</span>
               </div>
               <span class="cal-stat-sep" aria-hidden="true"></span>
               <div class="cal-month-stat">
-                <span class="cal-stat-label">Out</span>
+                <span class="cal-stat-label" data-i18n="cal.out">Out</span>
                 <span id="cal-month-expenses" class="cal-stat-value is-expense">₹0</span>
               </div>
               <span class="cal-stat-sep" aria-hidden="true"></span>
               <div class="cal-month-stat">
-                <span class="cal-stat-label">Net</span>
+                <span class="cal-stat-label" data-i18n="cal.net">Net</span>
                 <span id="cal-month-net" class="cal-stat-value">₹0</span>
               </div>
               <div class="cal-month-count">
                 <span id="cal-month-tx-count">0</span>
-                <span id="cal-month-tx-word">items</span>
+                <span id="cal-month-tx-word" data-i18n="cal.item_plural">items</span>
               </div>
             </div>
 
             <!-- Weekday Header -->
             <div class="cal-weekdays" aria-hidden="true">
-              <div class="is-weekend">Sun</div>
-              <div>Mon</div>
-              <div>Tue</div>
-              <div>Wed</div>
-              <div>Thu</div>
-              <div>Fri</div>
-              <div class="is-weekend">Sat</div>
+              <div class="is-weekend" data-i18n="cal.sun">Sun</div>
+              <div data-i18n="cal.mon">Mon</div>
+              <div data-i18n="cal.tue">Tue</div>
+              <div data-i18n="cal.wed">Wed</div>
+              <div data-i18n="cal.thu">Thu</div>
+              <div data-i18n="cal.fri">Fri</div>
+              <div class="is-weekend" data-i18n="cal.sat">Sat</div>
             </div>
 
             <!-- Calendar Day Grid -->
@@ -911,11 +922,11 @@
             <!-- Minimal Legend -->
             <div class="cal-legend">
               <div class="cal-legend-items">
-                <span class="cal-legend-item"><i class="cal-dot cal-dot-income"></i>In</span>
-                <span class="cal-legend-item"><i class="cal-dot cal-dot-expense"></i>Out</span>
-                <span class="cal-legend-item"><i class="cal-dot cal-dot-transfer"></i>Transfer</span>
-                <span class="cal-legend-item"><i class="cal-dot cal-dot-planned"></i>Planned</span>
-                <span class="cal-legend-item"><i class="cal-dot cal-dot-today"></i>Today</span>
+                <span class="cal-legend-item"><i class="cal-dot cal-dot-income"></i><span data-i18n="cal.in">In</span></span>
+                <span class="cal-legend-item"><i class="cal-dot cal-dot-expense"></i><span data-i18n="cal.out">Out</span></span>
+                <span class="cal-legend-item"><i class="cal-dot cal-dot-transfer"></i><span data-i18n="tx.transfers">Transfer</span></span>
+                <span class="cal-legend-item"><i class="cal-dot cal-dot-planned"></i><span data-i18n="cal.planned">Planned</span></span>
+                <span class="cal-legend-item"><i class="cal-dot cal-dot-today"></i><span data-i18n="cal.today">Today</span></span>
               </div>
               <span class="cal-shortcut-hint">← → day · Shift + ← → month · T today</span>
             </div>
@@ -992,23 +1003,23 @@
       <section id="view-tools" class="view-panel space-y-6 hidden">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div class="space-y-1">
-            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Financial Calculators &amp; Wealth Planning</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Clear, beginner-friendly tools to plan loans, savings growth, compound interest, and future costs.</p>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight" data-i18n="tools.title">Financial Calculators &amp; Wealth Planning</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="tools.subtitle_short">Clear, beginner-friendly tools to plan loans, savings growth, compound interest, and future costs.</p>
           </div>
 
           <!-- Top Segmented Workspace Navigation -->
           <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 text-xs self-start lg:self-auto">
-            <button type="button" onclick="MoneyTrackCalculators.switchSection('overview')" id="tools-nav-overview" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
+            <button type="button" onclick="MoneyTrackCalculators.switchSection('overview')" id="tools-nav-overview" data-i18n="dashboard.overview" class="px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm transition">
               Overview
             </button>
-            <button type="button" onclick="MoneyTrackCalculators.switchSection('calculators')" id="tools-nav-calculators" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+            <button type="button" onclick="MoneyTrackCalculators.switchSection('calculators')" id="tools-nav-calculators" data-i18n="nav.calculators" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
               Calculators
             </button>
-            <button type="button" onclick="MoneyTrackCalculators.switchSection('wealth')" id="tools-nav-wealth" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+            <button type="button" onclick="MoneyTrackCalculators.switchSection('wealth')" id="tools-nav-wealth" data-i18n="tools.wealth_planning" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
               Wealth Planning
             </button>
             <button type="button" onclick="MoneyTrackCalculators.switchSection('plans')" id="tools-nav-plans" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition inline-flex items-center gap-1.5">
-              <span>My Plans</span>
+              <span data-i18n="tools.my_plans_btn">My Plans</span>
               <span id="tools-nav-plans-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">0</span>
             </button>
           </div>
@@ -1025,23 +1036,23 @@
       <!-- ========================================== -->
       <section id="view-settings" class="view-panel space-y-6 hidden">
         <div>
-          <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Settings & Offline Data</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Configure profile settings, currency symbols, and export/import offline JSON snapshots.</p>
+          <h2 class="text-2xl font-bold text-slate-900 dark:text-white" data-i18n="settings.title">Settings & Offline Data</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="settings.subtitle">Configure profile settings, currency symbols, and export/import offline JSON snapshots.</p>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
           <!-- User Profile Settings -->
           <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 space-y-4">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Profile & Preferences</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="settings.profile_prefs">Profile & Preferences</h3>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">User Full Name</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="settings.user_full_name">User Full Name</label>
               <input type="text" id="setting-user-name" value="Alex Taylor" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Default Currency Symbol</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="settings.default_currency">Default Currency Symbol</label>
               <select id="setting-currency-select" onchange="MoneyTrackApp.changeCurrency()" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
                 <option value="₹">₹ (INR - Indian Rupee)</option>
                 <option value="$">$ (USD - US Dollar)</option>
@@ -1050,19 +1061,32 @@
               </select>
             </div>
 
-            <button onclick="MoneyTrackApp.saveProfileSettings()" class="py-2.5 px-4 rounded-xl bg-brand-600 text-white text-xs font-semibold">Save Profile Settings</button>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="settings.language_label">Interface Language</label>
+              <select id="setting-language-select" onchange="MoneyTrackI18n.setLanguage(this.value)" class="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
+                <option value="en">English</option>
+                <option value="kn">ಕನ್ನಡ (Kannada)</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+                <option value="te">తెలుగు (Telugu)</option>
+                <option value="ta">தமிழ் (Tamil)</option>
+                <option value="ml">മലയാളം (Malayalam)</option>
+              </select>
+              <p class="text-[11px] text-slate-400 mt-1" data-i18n="settings.language_hint">Updates interface text immediately without reloading financial data.</p>
+            </div>
+
+            <button onclick="MoneyTrackApp.saveProfileSettings()" class="py-2.5 px-4 rounded-xl bg-brand-600 text-white text-xs font-semibold" data-i18n="settings.save_profile">Save Profile Settings</button>
 
             <!-- Account Management -->
             <div class="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Account Session</span>
-                <span class="block text-[11px] text-slate-400">Switch user or delete profile and records.</span>
+                <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300" data-i18n="settings.account_session">Account Session</span>
+                <span class="block text-[11px] text-slate-400" data-i18n="settings.account_session_desc">Switch user or delete profile and records.</span>
               </div>
               <div class="flex items-center space-x-2">
-                <button type="button" onclick="MoneyTrackApp.logout()" class="py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
+                <button type="button" onclick="MoneyTrackApp.logout()" data-i18n="nav.sign_out" class="py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition">
                   Sign Out
                 </button>
-                <button type="button" onclick="MoneyTrackApp.promptDeleteCurrentAccount()" class="py-1.5 px-3 rounded-xl bg-accent-rose/10 hover:bg-accent-rose/20 text-accent-rose text-xs font-semibold transition">
+                <button type="button" onclick="MoneyTrackApp.promptDeleteCurrentAccount()" data-i18n="auth.delete_account" class="py-1.5 px-3 rounded-xl bg-accent-rose/10 hover:bg-accent-rose/20 text-accent-rose text-xs font-semibold transition">
                   Delete Account
                 </button>
               </div>
@@ -1070,17 +1094,17 @@
 
             <!-- Application Information -->
             <div class="pt-4 border-t border-gray-100 dark:border-slate-800 space-y-2 text-xs">
-              <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Application Information</span>
+              <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider" data-i18n="settings.app_info">Application Information</span>
               <div class="flex items-center justify-between py-1 text-slate-600 dark:text-slate-400 border-b border-gray-100 dark:border-slate-800/60">
-                <span>Application Name</span>
+                <span data-i18n="settings.app_name_label">Application Name</span>
                 <span class="app-name-display font-semibold text-slate-900 dark:text-white">MoneyTrack</span>
               </div>
               <div class="flex items-center justify-between py-1 text-slate-600 dark:text-slate-400 border-b border-gray-100 dark:border-slate-800/60">
-                <span>Version</span>
+                <span data-i18n="app.version">Version</span>
                 <span class="app-version-display font-semibold text-slate-900 dark:text-white">v0.1.0</span>
               </div>
               <div class="flex items-center justify-between py-1 text-slate-600 dark:text-slate-400">
-                <span>Development Stage</span>
+                <span data-i18n="settings.dev_stage">Development Stage</span>
                 <span class="app-stage-display font-semibold text-slate-900 dark:text-white">Alpha</span>
               </div>
             </div>
@@ -1088,28 +1112,28 @@
 
           <!-- Local Storage Snapshot Export/Import -->
           <div class="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 space-y-4">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Offline Data Backup</h3>
-            <p class="text-xs text-slate-500">Your data never leaves this machine. You can download a JSON file snapshot to back up your records or export a CSV statement.</p>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="settings.backup_title">Offline Data Backup</h3>
+            <p class="text-xs text-slate-500" data-i18n="settings.backup_desc">Your data never leaves this machine. You can download a JSON file snapshot to back up your records or export a CSV statement.</p>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <button onclick="MoneyTrackApp.exportDataJSON()" class="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center space-x-1.5">
                 <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span>Export JSON</span>
+                <span data-i18n="settings.export_json_short">Export JSON</span>
               </button>
 
               <button onclick="MoneyTrackApp.exportDataCSV()" class="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center space-x-1.5">
                 <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                <span>Export CSV</span>
+                <span data-i18n="settings.export_csv_short">Export CSV</span>
               </button>
 
               <button onclick="MoneyTrackApp.openPrintReport()" class="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center space-x-1.5">
                 <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                <span>Print / PDF</span>
+                <span data-i18n="settings.print_pdf_short">Print / PDF</span>
               </button>
 
               <label class="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center space-x-1.5 cursor-pointer">
                 <svg class="w-4 h-4 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span>Import JSON</span>
+                <span data-i18n="settings.import_json_short">Import JSON</span>
                 <input type="file" id="import-json-file" accept=".json" onchange="MoneyTrackApp.importDataJSON(event)" class="hidden">
               </label>
             </div>
@@ -1131,8 +1155,8 @@
     <div class="modal-panel bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <div>
-          <h3 id="tx-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add Expense</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Record a new ledger entry and update account balance.</p>
+          <h3 id="tx-modal-title" class="text-base font-bold text-slate-900 dark:text-white" data-i18n="tx.add_expense">Add Expense</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="tx.modal_subtitle">Record a new ledger entry and update account balance.</p>
         </div>
         <button type="button" onclick="MoneyTrackApp.closeModal('add-tx-modal')" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
           <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1141,8 +1165,8 @@
 
       <!-- Segmented Expense / Income Switch -->
       <div class="grid grid-cols-2 p-1 rounded-xl bg-gray-100 dark:bg-slate-900 border border-gray-200/70 dark:border-slate-800">
-        <button type="button" id="add-tx-switch-expense" onclick="MoneyTrackApp.setAddTxType('expense')" class="py-2 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">Expense</button>
-        <button type="button" id="add-tx-switch-income" onclick="MoneyTrackApp.setAddTxType('income')" class="py-2 rounded-lg text-xs font-medium transition text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">Income</button>
+        <button type="button" id="add-tx-switch-expense" onclick="MoneyTrackApp.setAddTxType('expense')" data-i18n="tx.expense_single" class="py-2 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">Expense</button>
+        <button type="button" id="add-tx-switch-income" onclick="MoneyTrackApp.setAddTxType('income')" data-i18n="tx.income_single" class="py-2 rounded-lg text-xs font-medium transition text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">Income</button>
       </div>
 
       <form onsubmit="MoneyTrackApp.submitTransactionForm(event)" class="space-y-4">
@@ -1155,7 +1179,7 @@
         </div>
 
         <div>
-          <label for="tx-form-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Amount</label>
+          <label for="tx-form-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.amount">Amount</label>
           <div class="relative">
             <span class="currency-symbol absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-semibold text-slate-400 pointer-events-none">₹</span>
             <input type="number" id="tx-form-amount" required step="0.01" min="0.01" placeholder="0.00" class="mt-num-input w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-base sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
@@ -1163,30 +1187,30 @@
         </div>
 
         <div>
-          <label for="tx-form-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Description</label>
+          <label for="tx-form-desc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.description">Description</label>
           <input type="text" id="tx-form-desc" required placeholder="e.g. Grocery Store, Electric Bill" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="tx-form-category" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Category</label>
+            <label for="tx-form-category" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.category">Category</label>
             <select id="tx-form-category" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
-              <option value="Food & Dining">Food & Dining</option>
-              <option value="Transport">Transport</option>
-              <option value="Shopping">Shopping</option>
-              <option value="Bills & Utilities">Bills & Utilities</option>
-              <option value="Salary">Salary</option>
-              <option value="Other">Other</option>
+              <option value="Food & Dining" data-i18n="category.food_dining">Food & Dining</option>
+              <option value="Transport" data-i18n="category.transport">Transport</option>
+              <option value="Shopping" data-i18n="category.shopping">Shopping</option>
+              <option value="Bills & Utilities" data-i18n="category.bills_utilities">Bills & Utilities</option>
+              <option value="Salary" data-i18n="category.salary">Salary</option>
+              <option value="Other" data-i18n="category.other">Other</option>
             </select>
           </div>
           <div>
-            <label for="tx-form-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Date</label>
+            <label for="tx-form-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.date">Date</label>
             <input type="date" id="tx-form-date" required class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
           </div>
         </div>
 
         <div>
-          <label for="tx-form-account" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Account / Wallet</label>
+          <label for="tx-form-account" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="tx.account_wallet">Account / Wallet</label>
           <select id="tx-form-account" required class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition"></select>
         </div>
 
@@ -1195,18 +1219,18 @@
           <div class="grid grid-cols-2 gap-2.5">
             <label class="cursor-pointer">
               <input type="radio" name="tx_type_tag" value="necessary" checked class="peer sr-only">
-              <div class="py-2 px-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 text-center peer-checked:border-brand-500 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-900/30 peer-checked:text-brand-700 dark:peer-checked:text-brand-400 transition">Necessary (Need)</div>
+              <div data-i18n="tx.necessary_need" class="py-2 px-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 text-center peer-checked:border-brand-500 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-900/30 peer-checked:text-brand-700 dark:peer-checked:text-brand-400 transition">Necessary (Need)</div>
             </label>
             <label class="cursor-pointer">
               <input type="radio" name="tx_type_tag" value="optional" class="peer sr-only">
-              <div class="py-2 px-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 text-center peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-900/30 peer-checked:text-amber-700 dark:peer-checked:text-amber-400 transition">Optional (Want)</div>
+              <div data-i18n="tx.optional_want" class="py-2 px-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 text-center peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-900/30 peer-checked:text-amber-700 dark:peer-checked:text-amber-400 transition">Optional (Want)</div>
             </label>
           </div>
         </div>
 
         <div class="flex items-center justify-end space-x-2 pt-3 border-t border-gray-100 dark:border-slate-800">
-          <button type="button" onclick="MoneyTrackApp.closeModal('add-tx-modal')" class="py-2 px-4 rounded-xl bg-gray-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition">Cancel</button>
-          <button type="submit" id="tx-form-submit-btn" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">Save Expense</button>
+          <button type="button" onclick="MoneyTrackApp.closeModal('add-tx-modal')" data-i18n="common.cancel" class="py-2 px-4 rounded-xl bg-gray-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition">Cancel</button>
+          <button type="submit" id="tx-form-submit-btn" data-i18n="tx.save_expense" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">Save Expense</button>
         </div>
       </form>
     </div>
@@ -1855,8 +1879,8 @@
     <div class="modal-panel bg-white dark:bg-slate-950 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900 dark:text-white">Add Financial Account</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Track banks, wallets, cash, investments, or cards.</p>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="accounts.add_title">Add Financial Account</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="accounts.add_subtitle">Track banks, wallets, cash, investments, or cards.</p>
         </div>
         <button type="button" onclick="MoneyTrackApp.closeModal('add-account-modal')" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
           <svg class="w-5 h-5 stroke-current fill-none stroke-2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1865,24 +1889,24 @@
 
       <form onsubmit="MoneyTrackApp.submitAccountForm(event)" class="space-y-4">
         <div>
-          <label for="acc-form-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Account Name</label>
+          <label for="acc-form-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="accounts.name_label">Account Name</label>
           <input type="text" id="acc-form-name" required placeholder="e.g. HDFC Salary, SBI Savings, Cash Wallet" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="acc-form-type" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Account Type</label>
+            <label for="acc-form-type" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="accounts.type_label">Account Type</label>
             <select id="acc-form-type" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
-              <option value="savings">Savings Bank (Asset)</option>
-              <option value="current">Current / Checking (Asset)</option>
-              <option value="cash">Cash / Wallet (Asset)</option>
-              <option value="credit_card">Credit Card (Liability)</option>
-              <option value="wallet">Digital Wallet / UPI (Asset)</option>
-              <option value="investment">Investment / Demat (Asset)</option>
+              <option value="savings" data-i18n="accounts.type_savings">Savings Bank (Asset)</option>
+              <option value="current" data-i18n="accounts.type_current">Current / Checking (Asset)</option>
+              <option value="cash" data-i18n="accounts.type_cash">Cash / Wallet (Asset)</option>
+              <option value="credit_card" data-i18n="accounts.type_credit">Credit Card (Liability)</option>
+              <option value="wallet" data-i18n="accounts.type_wallet">Digital Wallet / UPI (Asset)</option>
+              <option value="investment" data-i18n="accounts.type_investment">Investment / Demat (Asset)</option>
             </select>
           </div>
           <div>
-            <label for="acc-form-balance" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Opening Balance</label>
+            <label for="acc-form-balance" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="accounts.opening_balance">Opening Balance</label>
             <div class="relative">
               <span class="currency-symbol absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 pointer-events-none">₹</span>
               <input type="number" id="acc-form-balance" step="0.01" min="0" placeholder="0.00" value="0.00" class="mt-num-input w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition">
@@ -1907,8 +1931,8 @@
         <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 cursor-pointer">
           <input type="checkbox" id="acc-form-default" class="text-brand-600 rounded">
           <div>
-            <span class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Set as Primary Account</span>
-            <span class="block text-[11px] text-slate-400">Used as the default selection when logging entries.</span>
+            <span class="block text-xs font-semibold text-slate-700 dark:text-slate-200" data-i18n="accounts.set_primary">Set as Primary Account</span>
+            <span class="block text-[11px] text-slate-400" data-i18n="accounts.set_primary_desc">Used as the default selection when logging entries.</span>
           </div>
         </label>
 
@@ -2014,6 +2038,14 @@
   </div>
 
   <!-- Local App Engine JavaScript -->
+  <script>
+    window.__MT_INITIAL_LANG__ = {{ (user_lang | default('en')) | tojson }};
+    window.__MT_I18N_DEBUG__ = {{ i18n_debug | default(false) | tojson }};
+    {% if initial_i18n %}
+    window.__MT_INITIAL_I18N__ = {{ initial_i18n | tojson }};
+    {% endif %}
+  </script>
+  <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
   <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
   <script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/calculators.js') }}"></script>

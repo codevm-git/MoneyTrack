@@ -53,10 +53,22 @@
     return document.documentElement.classList.contains('dark');
   }
 
+  function tr(key, fallback, vars) {
+    return (global.MoneyTrackI18n && typeof global.MoneyTrackI18n.t === 'function')
+      ? global.MoneyTrackI18n.t(key, fallback, vars)
+      : (fallback !== undefined ? fallback : key);
+  }
+
+  function fmtNum(val, opts) {
+    return (global.MoneyTrackI18n && typeof global.MoneyTrackI18n.formatNumber === 'function')
+      ? global.MoneyTrackI18n.formatNumber(val, opts)
+      : Number(val || 0).toLocaleString('en-IN', opts);
+  }
+
   function formatINRRaw(paise, showSign) {
     const val = Math.round((Number(paise) || 0) / 100);
     const sign = val < 0 ? '-' : (showSign && val > 0 ? '+' : '');
-    const formatted = Math.abs(val).toLocaleString('en-IN');
+    const formatted = fmtNum(Math.abs(val), { maximumFractionDigits: 0 });
     return sign + '₹' + formatted;
   }
 
@@ -350,6 +362,28 @@
       }
     },
 
+    onLanguageChanged() {
+      this.renderScenarios();
+      this.renderProfileStrip();
+      this.renderExpenses();
+      this.updateQuickIndicators();
+      this.updateDock();
+      this.renderAnalysis();
+      this.renderWhatIf();
+      this.renderSavedPlans();
+
+      const whatIfModal = document.getElementById('lsp-modal-whatif');
+      if (whatIfModal && !whatIfModal.classList.contains('hidden')) {
+        const id = document.getElementById('lsp-wi-id');
+        const title = document.getElementById('lsp-whatif-modal-title');
+        if (title) {
+          title.textContent = id && id.value
+            ? tr('planner.edit_version_title', 'Edit What-If Version')
+            : tr('planner.add_version_title', 'Add What-If Version');
+        }
+      }
+    },
+
     updateDock() {
       const tpl = this.getActiveTemplate();
       const nameEl = document.getElementById('lsp-dock-name');
@@ -368,7 +402,9 @@
       const idx = TAB_ORDER.indexOf(this.state.activeTab);
       if (backBtn) backBtn.disabled = idx <= 0;
       if (nextBtn) {
-        nextBtn.textContent = idx >= TAB_ORDER.length - 1 ? 'Done' : 'Next';
+        nextBtn.textContent = idx >= TAB_ORDER.length - 1
+          ? tr('planner.done', 'Done')
+          : tr('planner.next', 'Next');
         nextBtn.disabled = idx >= TAB_ORDER.length - 1;
       }
     },
@@ -382,7 +418,9 @@
       const lbl = document.getElementById('lsp-privacy-label');
       if (showIcon) showIcon.classList.toggle('hidden', this.state.privacyMask);
       if (hideIcon) hideIcon.classList.toggle('hidden', !this.state.privacyMask);
-      if (lbl) lbl.textContent = this.state.privacyMask ? 'Show ₹' : 'Hide ₹';
+      if (lbl) lbl.textContent = this.state.privacyMask
+        ? tr('planner.show_currency', 'Show ₹')
+        : tr('planner.hide_currency', 'Hide ₹');
     },
 
     async togglePrivacyMask() {
@@ -435,6 +473,8 @@
         const selected = t.slug === this.state.activeSlug;
         const iconSvg = SCENARIO_ICONS[t.icon] || SCENARIO_ICONS.custom;
         const count = (t.default_expenses || []).length;
+        const tplName = t.is_system ? tr('scenario.' + t.slug + '.name', t.name) : t.name;
+        const tplDesc = t.is_system ? tr('scenario.' + t.slug + '.desc', t.description) : t.description;
         return `
           <button type="button" onclick="LifeScenarioPlanner.selectScenario('${esc(t.slug)}')" class="lsp-scenario-card ${selected ? 'selected' : ''}">
             <div class="flex items-start justify-between gap-3 w-full">
@@ -444,11 +484,11 @@
               <span class="lsp-badge ${selected ? 'badge-ok' : 'badge-neutral'}">${selected ? 'Active' : (t.is_system ? 'Preset' : 'Custom')}</span>
             </div>
             <div>
-              <div class="text-sm font-bold" style="color: var(--lsp-text);">${esc(t.name)}</div>
-              <p class="text-xs mt-1 leading-relaxed" style="color: var(--lsp-muted);">${esc(t.description)}</p>
+              <div class="text-sm font-bold" style="color: var(--lsp-text);">${esc(tplName)}</div>
+              <p class="text-xs mt-1 leading-relaxed" style="color: var(--lsp-muted);">${esc(tplDesc)}</p>
             </div>
             <div class="flex items-center justify-between w-full pt-2 mt-auto border-t text-xs" style="border-color: var(--lsp-border);">
-              <span style="color: var(--lsp-muted);">${count} line item${count === 1 ? '' : 's'}</span>
+              <span style="color: var(--lsp-muted);">${esc(tr('planner.line_items', '{count} line items', { count: fmtNum(count) }))}</span>
               <strong class="num" style="color: var(--lsp-brand-700);">${this.fmt(t.default_total_paise)}</strong>
             </div>
           </button>
@@ -475,12 +515,12 @@
       if (!strip || !this.state.profile) return;
       const p = this.state.profile;
       const cells = [
-        { label: 'Monthly Income', val: this.fmt(p.monthly_income_paise), sub: p.overrides.income_override_paise != null ? 'Override active' : `${p.months_averaged}-mo avg` },
-        { label: 'Monthly Expenses', val: this.fmt(p.monthly_expenses_paise), sub: p.overrides.expense_override_paise != null ? 'Override active' : 'Non-commitment avg' },
-        { label: 'Commitments', val: this.fmt(p.existing_commitments_paise), sub: 'EMI / Insurance / Fixed' },
-        { label: 'Available Monthly', val: this.fmt(p.available_monthly_paise), sub: 'Income − Exp − Comm', color: p.available_monthly_paise <= 0 ? 'var(--lsp-bad-text)' : 'var(--lsp-brand-700)' },
-        { label: 'Emergency Reserve', val: this.fmt(p.emergency_reserve_paise), sub: `${Number(p.emergency_months || 0).toFixed(1)} mo coverage` },
-        { label: 'Unallocated Liquid', val: this.fmt(p.unallocated_liquid_paise), sub: `of ${this.fmt(p.liquid_savings_paise)} liquid` }
+        { label: tr('planner.kpi_monthly_income', 'Monthly Income'), val: this.fmt(p.monthly_income_paise), sub: p.overrides.income_override_paise != null ? tr('planner.assumptions', 'Override active') : `${fmtNum(p.months_averaged)}-mo avg` },
+        { label: tr('planner.kpi_monthly_expenses', 'Monthly Expenses'), val: this.fmt(p.monthly_expenses_paise), sub: p.overrides.expense_override_paise != null ? tr('planner.assumptions', 'Override active') : 'Non-commitment avg' },
+        { label: tr('planner.kpi_commitments', 'Commitments'), val: this.fmt(p.existing_commitments_paise), sub: 'EMI / Insurance / Fixed' },
+        { label: tr('planner.kpi_available_monthly', 'Available Monthly'), val: this.fmt(p.available_monthly_paise), sub: 'Income − Exp − Comm', color: p.available_monthly_paise <= 0 ? 'var(--lsp-bad-text)' : 'var(--lsp-brand-700)' },
+        { label: tr('planner.kpi_emergency_reserve', 'Emergency Reserve'), val: this.fmt(p.emergency_reserve_paise), sub: `${fmtNum(Number(p.emergency_months || 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mo` },
+        { label: tr('planner.kpi_unallocated_liquid', 'Unallocated Liquid'), val: this.fmt(p.unallocated_liquid_paise), sub: `${this.fmt(p.liquid_savings_paise)}` }
       ];
       strip.innerHTML = cells.map((c) => `
         <div class="lsp-hl-cell">
@@ -775,7 +815,8 @@
       const fSummary = document.getElementById('lsp-feas-summary');
       const fStats = document.getElementById('lsp-feas-stats');
       if (fBadge) {
-        fBadge.textContent = ev.feasibility.label;
+        const feasKey = ev.feasibility.key === 'ok' ? 'planner.feas_comfortable' : (ev.feasibility.key === 'warn' ? 'planner.feas_achievable' : 'planner.feas_challenging');
+        fBadge.textContent = tr(feasKey, ev.feasibility.label);
         fBadge.className = 'lsp-badge ' + ev.feasibility.badge_class;
       }
       if (fSummary) {
@@ -1097,20 +1138,20 @@
             labels,
             datasets: [
               {
-                label: 'Required / mo',
+                label: tr('planner.chart_req_mo', 'Required / mo'),
                 data: this.state.whatIf.map((v) => paiseToRupees(v.required_monthly_paise)),
                 backgroundColor: '#f59e0b',
                 borderRadius: 6
               },
               {
-                label: 'Planned / mo',
+                label: tr('planner.chart_plan_mo', 'Planned / mo'),
                 data: this.state.whatIf.map((v) => paiseToRupees(v.planned_monthly_paise)),
                 backgroundColor: '#16a34a',
                 borderRadius: 6
               },
               {
                 type: 'line',
-                label: 'Available Monthly',
+                label: tr('planner.chart_avail_mo', 'Available Monthly'),
                 data: availLine,
                 borderColor: '#3b82f6',
                 borderDash: [6, 4],
@@ -1165,7 +1206,9 @@
       const modal = document.getElementById('lsp-modal-whatif');
       if (!modal) return;
       const existing = versionId ? this.state.whatIf.find((v) => v.id === versionId) : null;
-      document.getElementById('lsp-whatif-modal-title').textContent = existing ? 'Edit What-If Version' : 'Add What-If Version';
+      document.getElementById('lsp-whatif-modal-title').textContent = existing
+        ? tr('planner.edit_version_title', 'Edit What-If Version')
+        : tr('planner.add_version_title', 'Add What-If Version');
       document.getElementById('lsp-wi-id').value = existing ? existing.id : '';
       document.getElementById('lsp-wi-name').value = existing ? existing.name : '';
       document.getElementById('lsp-wi-budget').value = existing ? paiseToRupees(existing.budget_paise) : 500000;
@@ -1243,16 +1286,16 @@
 
       if (summary) {
         summary.innerHTML = `
-          <div class="lsp-hl-cell"><div class="lsp-hl-label">Total Liquid Savings</div><div class="lsp-hl-value">${this.fmt(p.liquid_savings_paise)}</div><div class="lsp-hl-sub">Excl. Emergency Reserve</div></div>
-          <div class="lsp-hl-cell"><div class="lsp-hl-label">Emergency Reserve</div><div class="lsp-hl-value">${this.fmt(p.emergency_reserve_paise)}</div><div class="lsp-hl-sub">Protected</div></div>
-          <div class="lsp-hl-cell"><div class="lsp-hl-label">Allocated to Active Plans</div><div class="lsp-hl-value" style="color: var(--lsp-info-text);">${this.fmt(allocatedActive)}</div><div class="lsp-hl-sub">${this.state.savedPlans.filter((x) => x.status === 'active').length} active plan(s)</div></div>
-          <div class="lsp-hl-cell"><div class="lsp-hl-label">Remaining Unallocated</div><div class="lsp-hl-value" style="color: var(--lsp-brand-700);">${this.fmt(remaining)}</div><div class="lsp-hl-sub">Available for new goals</div></div>
+          <div class="lsp-hl-cell"><div class="lsp-hl-label">${esc(tr('planner.saved_total_liquid', 'Total Liquid Savings'))}</div><div class="lsp-hl-value">${this.fmt(p.liquid_savings_paise)}</div><div class="lsp-hl-sub">${esc(tr('planner.saved_emergency_res', 'Emergency Reserve'))}</div></div>
+          <div class="lsp-hl-cell"><div class="lsp-hl-label">${esc(tr('planner.saved_emergency_res', 'Emergency Reserve'))}</div><div class="lsp-hl-value">${this.fmt(p.emergency_reserve_paise)}</div><div class="lsp-hl-sub">${esc(tr('planner.protected_emergency_title', 'Protected'))}</div></div>
+          <div class="lsp-hl-cell"><div class="lsp-hl-label">${esc(tr('planner.saved_allocated', 'Allocated to Active Plans'))}</div><div class="lsp-hl-value" style="color: var(--lsp-info-text);">${this.fmt(allocatedActive)}</div><div class="lsp-hl-sub">${fmtNum(this.state.savedPlans.filter((x) => x.status === 'active').length)}</div></div>
+          <div class="lsp-hl-cell"><div class="lsp-hl-label">${esc(tr('planner.saved_remaining', 'Remaining Unallocated'))}</div><div class="lsp-hl-value" style="color: var(--lsp-brand-700);">${this.fmt(remaining)}</div><div class="lsp-hl-sub">${esc(tr('planner.saved_avail_new', 'Available for new goals'))}</div></div>
         `;
       }
 
       if (!grid) return;
       if (!this.state.savedPlans.length) {
-        grid.innerHTML = '<div class="lsp-card text-center text-xs col-span-full py-8" style="color: var(--lsp-muted);">No saved plans yet. Customize any scenario and click "Save Scenario" to save it here without touching your bank balances.</div>';
+        grid.innerHTML = `<div class="lsp-card text-center text-xs col-span-full py-8" style="color: var(--lsp-muted);">${esc(tr('planner.no_saved_plans_desc', 'No saved plans yet. Customize any scenario and click "Save Scenario" to save it here without touching your bank balances.'))}</div>`;
         return;
       }
 
