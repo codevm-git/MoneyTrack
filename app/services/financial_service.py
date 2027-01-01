@@ -79,17 +79,6 @@ class FinancialService:
                     VALUES (?, ?, ?, ?, 'Pro Planner');
                 """, (name.strip(), pw_hash, currency, language))
                 new_id = cur.lastrowid
-
-                # Seed initial starter accounts for the new user profile
-                starter_accounts = [
-                    (new_id, 'Main Savings Bank', 'savings', 0, '#3b82f6', 'bank', 1),
-                    (new_id, 'Cash in Hand', 'cash', 0, '#22c55e', 'cash', 0)
-                ]
-                conn.executemany("""
-                    INSERT INTO accounts (profile_id, name, account_type, initial_balance_paise, color, icon, is_default)
-                    VALUES (?, ?, ?, ?, ?, ?, ?);
-                """, starter_accounts)
-
                 return new_id
         finally:
             conn.close()

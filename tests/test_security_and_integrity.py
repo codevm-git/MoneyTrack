@@ -74,8 +74,9 @@ class TestSecurityAndDataIntegrity(unittest.TestCase):
     # --- 3. Multi-User Isolation and Cascade Deletion ---
     def test_multi_user_isolation_and_cascade_delete(self):
         """Verifies strict profile data isolation and ON DELETE CASCADE integrity."""
-        # Create user 2
+        # Create user 2 and an account for user 2
         p2_id = self.service.create_user_profile("Secondary User", "₹")
+        self.service.add_account(p2_id, "User 2 Bank", "savings", 0, is_default=True)
         
         # Add transaction for user 2
         tx2_id = self.service.add_transaction(

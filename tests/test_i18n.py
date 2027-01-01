@@ -115,6 +115,13 @@ class TestI18nSystem(unittest.TestCase):
             'aff.purchase_amount',
             'sim.actual_baseline',
             'sim.type_expense_inc',
+            'goals.deposit_amount',
+            'goals.withdraw_sub',
+            'modals.confirm_perm_delete',
+            'modals.do_not_close',
+            'accounts.type_credit',
+            'budgets.active_title',
+            'report.account_holder',
         )
         for code in ('kn', 'hi', 'te', 'ta', 'ml'):
             locale = i18n_service.get_language_translations(code)
@@ -205,6 +212,16 @@ class TestI18nSystem(unittest.TestCase):
         })
         pid = reg.get_json()['profile_id']
         headers = {'X-Profile-ID': str(pid)}
+
+        # Verify new profile starts with 0 accounts, then create one before adding transactions
+        self.assertEqual(self.client.get('/api/accounts', headers=headers).get_json()['accounts'], [])
+        acc_res = self.client.post('/api/accounts', headers=headers, json={
+            'name': 'My Wallet',
+            'account_type': 'cash',
+            'initial_balance': 1000,
+            'is_default': True,
+        })
+        self.assertEqual(acc_res.status_code, 201)
 
         # Add a transaction with user-entered description
         tx_res = self.client.post('/api/transactions', headers=headers, json={
@@ -392,6 +409,12 @@ class TestI18nSystem(unittest.TestCase):
         })
         pid = reg.get_json()['profile_id']
         headers = {'X-Profile-ID': str(pid)}
+        self.client.post('/api/accounts', headers=headers, json={
+            'name': 'Alert Test Bank',
+            'account_type': 'savings',
+            'initial_balance': 5000,
+            'is_default': True,
+        })
         self.client.post('/api/budgets', headers=headers, json={
             'category': 'Food & Dining',
             'limit': 500,

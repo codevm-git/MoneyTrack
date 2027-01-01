@@ -89,6 +89,7 @@ class TestUsernameAuthSystem(unittest.TestCase):
             'currency': '$'
         })
         u2_id = res2.get_json()['profile_id']
+        self.fin_service.add_account(u2_id, 'UserTwo Bank', 'savings', 0, is_default=True)
 
         # Add transaction for User 2
         self.fin_service.add_transaction(u2_id, '2026-10-18', 'Private Expense', 'Shopping', 'expense', 'necessary', 4500)
@@ -117,6 +118,7 @@ class TestUsernameAuthSystem(unittest.TestCase):
             'currency': '€'
         })
         del_uid = res.get_json()['profile_id']
+        self.fin_service.add_account(del_uid, 'Temp Bank', 'savings', 0, is_default=True)
         self.fin_service.add_transaction(del_uid, '2026-10-19', 'Temporary Ledger Entry', 'Other', 'expense', 'optional', 1000)
         self.fin_service.add_goal(del_uid, 'Temp Goal', 50000, 10000, '2027-01-01')
 

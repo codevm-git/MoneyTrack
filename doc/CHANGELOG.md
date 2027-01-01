@@ -16,9 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added non-destructive `user_profiles.language` column migration in SQLite, `GET /api/i18n/<lang>` endpoint with cache headers, and language selectors in Account Creation (`#reg-language-input`) and Settings & Offline Data (`#setting-language-select`).
   - Language switching updates registered static text and cached dashboard, calendar, analytics, calculator, and planner views without full-page reloads or financial data refetches.
   - Added local Indian-script system font stack and wrapping safeguards in `static/css/custom.css`.
-  - Added missing-key diagnostics, catalog audit coverage, localized calendar actions, and expanded planner, calendar, analytics, affordability, simulator, and calculator copy.
+  - Added missing-key diagnostics, catalog audit coverage, localized calendar actions, and expanded goal, notification/modal, planner, calendar, analytics, affordability, simulator, and calculator copy.
   - Added 16 focused i18n tests covering catalog integrity, localized key coverage, profile language persistence, user-data preservation, and locale formatting.
-- **Known localization work remaining:** All six catalogs have matching key sets, but the catalog audit still finds 125 Kannada, 126 Hindi, and 199 each Telugu, Tamil, and Malayalam values identical to English. Hardcoded dynamic copy also remains in application modules. Full translation coverage and interactive six-language UI verification are not complete.
+- **Known localization work remaining:** All six catalogs have matching key sets, but the catalog audit still finds 51 Kannada, 52 Hindi, and 125 each Telugu, Tamil, and Malayalam values identical to English. Hardcoded dynamic copy also remains in application modules. Full translation coverage and interactive six-language UI verification are not complete.
 
 ---
 

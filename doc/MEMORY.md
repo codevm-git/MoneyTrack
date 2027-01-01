@@ -54,7 +54,7 @@ MoneyTrack bridges the gap between passive bookkeeping and active financial educ
 
 ### Multilingual Status
 - Offline locale loading and language-switch refresh hooks are implemented for the six supported locales; all catalogs currently share 873 keys.
-- Localization is **not complete**: the latest catalog audit finds 125 Kannada, 126 Hindi, and 199 each Telugu, Tamil, and Malayalam entries identical to English, in addition to remaining hardcoded dynamic application text. Interactive end-to-end verification across all six locales remains outstanding.
+- Localization is **not complete**: the latest catalog audit finds 51 Kannada, 52 Hindi, and 125 each Telugu, Tamil, and Malayalam entries identical to English, in addition to remaining hardcoded dynamic application text. Interactive end-to-end verification across all six locales remains outstanding.
 
 ---
 

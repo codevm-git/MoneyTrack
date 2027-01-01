@@ -32,7 +32,8 @@ class TestEndToEndWorkflows(unittest.TestCase):
         new_uid = self.fin_service.create_user_profile("Rohan Sharma", "₹")
         self.assertGreater(new_uid, 1)
 
-        # 2. Verify begins with clean default values
+        # 2. Verify begins with clean default values and zero starter accounts
+        self.assertEqual(self.fin_service.get_accounts(new_uid), [])
         totals = self.fin_service.get_ledger_totals(new_uid)
         self.assertEqual(totals['income'], 0)
         self.assertEqual(totals['expenses'], 0)
@@ -43,7 +44,8 @@ class TestEndToEndWorkflows(unittest.TestCase):
         self.assertEqual(health['score'], 0)
         self.assertEqual(health['status'], 'Getting Started')
 
-        # 3. Add private record
+        # 3. Create user's first account and add private record
+        self.fin_service.add_account(new_uid, "Primary Bank", "savings", 0, is_default=True)
         self.fin_service.add_transaction(new_uid, '2026-10-17', 'Private Stipend', 'Salary', 'income', 'necessary', 15000)
 
         # Confirm isolation: Profile 1 cannot see this transaction
@@ -173,6 +175,7 @@ class TestEndToEndWorkflows(unittest.TestCase):
         Remaining balance: ₹7,000
         """
         pid = self.fin_service.create_user_profile("Audit Verifier", "₹")
+        self.fin_service.add_account(pid, "Audit Bank", "savings", 0, is_default=True)
         
         # Add Income ₹10,000
         self.fin_service.add_transaction(pid, '2026-10-01', 'Monthly Salary', 'Salary', 'income', 'necessary', 10000)
